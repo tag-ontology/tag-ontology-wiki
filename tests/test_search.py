@@ -230,10 +230,11 @@ def test_a_vault_that_git_refuses_is_not_searched(
     (root / ".gitignore").write_text("projects/private.md\n")
     log = recorder(tmp_path, monkeypatch)
     monkeypatch.chdir(root)
-    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    config = (root / ".git/config").read_bytes()
+    (root / ".git/config").write_bytes(b"[broken")
     assert tow.main(["search", "--body", "secret"]) == 1
     assert "vault was not searched" in capsys.readouterr().out
-    monkeypatch.delenv("GIT_TEST_ASSUME_DIFFERENT_OWNER")
+    (root / ".git/config").write_bytes(config)
     (root / ".git/index").write_bytes(b"broken")
     assert tow.main(["search", "--body", "secret"]) == 1
     assert "vault was not searched" in capsys.readouterr().out
