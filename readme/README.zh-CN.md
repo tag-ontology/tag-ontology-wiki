@@ -63,7 +63,7 @@ tow（本插件）             vault 约定检查、智能体技能
 
 | 技能 | 适用场景 | 修改范围 |
 | --- | --- | --- |
-| `tow-setup` | 设置 vault、连接 vault 供项目使用，或注册项目元数据 | 先检查名称；仅写入已批准的 `.tow/` 元数据或个人连接设置 |
+| `tow-setup` | 设置 vault、连接 vault 供项目使用，或注册项目元数据 | 先检查名称；仅写入已批准的 `tow/` 或 `.tow/` 文件，或个人连接设置 |
 | `tow-send-vault` | 将选定的项目内容发送到已连接的 vault | 经批准后创建新笔记；除非请求转换，否则保留选定正文 |
 | `tow-query` | 按自然语言条件、自定义属性、标签或文本查找文档 | 只读；一次 `tow search` 查询（AND、OR、NOT）搜索概念、标题、正文和字段；列出匹配项，并仅打开回答中要说明的笔记 |
 | `tow-check` | 检查 frontmatter、Markdown、数学公式、代码、表格和引用 | 先报告；选定的语法修正保留文字、内部内容和值 |
@@ -186,7 +186,7 @@ npx --yes tag-ontology@0.7.0 --version
 - [内容保留](../docs/preservation.md)与[可选的后续整理](../docs/post-curation.md)
 - [评估与验证限制](../docs/evaluation.md)
 
-详细指南以英文维护，各语言 README 共享同一套文档。
+详细指南以英文维护，韩文版位于 [`docs/ko/`](../docs/ko)。
 
 ## 参与贡献
 
