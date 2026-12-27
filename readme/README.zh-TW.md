@@ -43,7 +43,7 @@ TOW 是 Tag Ontology 生態系統的**AI 代理用戶端**——讓 Claude Code�
 - frontmatter 中的**分類欄位**：`category`、`type`、`status`、`kind`。
 - **概念標籤本體**：具有別名及上位／下位關係的標籤字典。
 
-設定時可選擇 PARA，也可保留自己的資料夾。一般搜尋及內文操作不需要字典，也不需要清理中繼資料。查詢以一次 `tow search` 將標籤字典中的概念、標題、標題行、內文和屬性用 AND、OR、NOT 組合搜尋，接著只開啟回答中要說明的筆記；現有屬性可提高查詢精確度。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一個 `tow search` 尋找筆記。完整慣例請見 [docs/methodology.md](../docs/methodology.md)。
+設定時可選擇 PARA，也可保留自己的資料夾。一般搜尋及內文操作不需要字典，也不需要清理中繼資料。查詢使用 `tow search`：依標題和內文中的詞為筆記排序，並以字典標籤和屬性篩選；結果不合適時會再次搜尋，接著只開啟回答中要說明的筆記；現有屬性可提高查詢精確度。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一個 `tow search` 尋找筆記。完整慣例請見 [docs/methodology.md](../docs/methodology.md)。
 
 TOW 會將十二個工作流程安裝至本機代理宿主。vault 專用流程管理 Obsidian 筆記；在專案中，`tow-query` 會同時搜尋已連接的 vault 和目前專案，`tow-send-vault` 則在核准後將選取內容建立為新的 vault 筆記。專案標籤和雜湊儲存在專案 `.tow/` 中繼資料中，不會修改專案文件。
 
@@ -65,7 +65,7 @@ tow (this plugin)         vault 慣例檢查、代理技能
 | --- | --- | --- |
 | `tow-setup` | 設定 vault、連接 vault 供專案使用，或註冊專案中繼資料 | 先檢查名稱；僅寫入已核准的 `tow/` 或 `.tow/` 檔案，或個人連接設定 |
 | `tow-send-vault` | 將選取的專案內容傳送到已連接的 vault | 核准後建立新筆記；除非要求轉換，否則保留選取的內文 |
-| `tow-query` | 以自然語言條件、自訂屬性、標籤或文字尋找文件 | 唯讀；一次 `tow search` 查詢（AND、OR、NOT）搜尋概念、標題、內文和欄位；列出符合項目，並僅開啟回答中要說明的筆記 |
+| `tow-query` | 以自然語言條件、自訂屬性、標籤或文字尋找文件 | 唯讀；以 `tow search` 搜尋標籤、屬性、標題和內文，最符合的排在前面；列出符合項目，並僅開啟回答中要說明的筆記 |
 | `tow-check` | 檢查 frontmatter、Markdown、數學公式、程式碼、表格及參照 | 先回報；所選的語法修正會保留文字、資料本體及值 |
 | `tow-tag-suggest` | 為所選筆記推薦概念標籤 | 只套用你選擇的新增／移除項目 |
 | `tow-tag-sync` | 登記新標籤、處理別名，或調整字典使其一致 | 先提出建議；套用核准的字典／標籤變更 |

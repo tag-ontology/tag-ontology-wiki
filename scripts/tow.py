@@ -979,19 +979,33 @@ def cmd_migrate_legacy(root: Path, apply: bool, remove_legacy: bool, scope: str 
     return 0
 
 
+def _strings(value: object) -> list[str]:
+    items = cast(list[object], value) if isinstance(value, list) else [value]
+    return [item for item in items if isinstance(item, str)]
+
+
 def cmd_find(
     root: Path, cfg: dict[str, str], prefix: str | None, filters: dict[str, str], include_archive: bool
 ) -> int:
-    from tow_search import find_query, matches_scan_query, parse_query
-
     extra = [] if include_archive or cfg["scope"] == "vault" else ["--exclude", f"**/{cfg['projectArchive']}"]
-    notes = scan(root, cfg, [], extra)["notes"]
-    query, warnings, _ = parse_query(find_query(prefix, filters))
-    if warnings or query is None:
-        raise ConfigError("could not translate find options into a search query")
-    for note_result in notes:
-        if note_result["frontmatter"] and matches_scan_query(query, note_result):
-            print(note_result["path"])
+    for note in scan(root, cfg, [], extra)["notes"]:
+        frontmatter = note["frontmatter"]
+        if (
+            frontmatter
+            and all(
+                filters[key].casefold() in {tag.casefold() for tag in note["tags"]}
+                if key == "tag"
+                else filters[key] in _strings(frontmatter.get(key))
+                for key in filters
+            )
+            and (
+                prefix is None
+                or any(
+                    value == prefix or value.startswith(f"{prefix}/") for value in _strings(frontmatter.get("category"))
+                )
+            )
+        ):
+            print(note["path"])
     return 0
 
 
@@ -1255,20 +1269,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("after", type=Path, help="candidate note inside the vault")
     p = sub.add_parser(
         "lookup",
-        help="find notes matching one concept in the vault and current project; shortcut of tow search tag:<tag>",
+        help="find notes matching one concept in the vault and current project",
     )
     p.add_argument("tag", help="tag name or alias")
     p.add_argument("--exact", action="store_true", help="match only this tag, not narrower concepts")
-    p = sub.add_parser("search", help="search notes with a query")
+    p = sub.add_parser("search", help="find notes in the vault and current project, best matches first")
     p.add_argument(
-        "query",
-        nargs="?",
-        default="",
-        help=(
-            "search notes with a query: terms, tag:, title:, heading:, text:, path:, category:, type:, status:, kind:, "
-            "source:; AND by space, OR, -NOT, ( ), quotes"
-        ),
+        "--tags", help="tags with AND, OR, NOT and ( ); a tag brings its aliases and narrower tags, =tag not"
     )
+    p.add_argument("--about", help="words in the title and description")
+    p.add_argument("--title", help="words the title or file name must have")
+    p.add_argument(
+        "--where",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="a frontmatter property, or NAME!=VALUE; repeatable",
+    )
+    p.add_argument("--path", help="a note, a folder or a glob")
+    p.add_argument("--body", help='words in the title and text; "quoted phrases" as written')
+    q = sub.add_parser("search-tags", help="find tags by name, alias or description, or list the most used")
+    q.add_argument("words", nargs="*")
+    for both in (p, q):
+        both.add_argument("--limit", help="results from each source (default: 10)")
+        both.add_argument("--offset", help="results to skip")
+        both.add_argument("--source", choices=("vault", "project"), help="search only this place")
     p = sub.add_parser("find", help="find notes by category prefix, frontmatter fields and tag")
     p.add_argument("prefix", nargs="?", help="category prefix: matches the category and everything below it")
     for key in FIND_FILTERS:
@@ -1278,35 +1303,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("cli_command")
     p.add_argument("cli_args", nargs=argparse.REMAINDER)
     arguments = list(sys.argv[1:] if argv is None else argv)
-    command_index = 0
-    while command_index < len(arguments):
-        if arguments[command_index] == "--root":
-            command_index += 2
-        elif arguments[command_index].startswith("--root=") or arguments[command_index].startswith("-"):
-            command_index += 1
-        else:
-            break
-    if command_index < len(arguments) and arguments[command_index] == "search":
-        query_arguments = arguments[command_index + 1 :]
-        if query_arguments == ["-h"] or query_arguments == ["--help"]:
-            args = parser.parse_args(arguments[: command_index + 1] + query_arguments)
-            search_query = None
-        else:
-            if query_arguments[:1] == ["--"]:
-                query_arguments = query_arguments[1:]
-            search_query = " ".join(query_arguments)
-            args = parser.parse_args(arguments[: command_index + 1])
-    else:
-        args = parser.parse_args(arguments)
-        search_query = None
+    args = parser.parse_args(arguments)
     filters: dict[str, str] = {}
     if args.command == "find":
         filters = {key: value for key in FIND_FILTERS if (value := getattr(args, key)) is not None}
         if args.prefix is None and not filters:
             parser.error("find needs a category prefix or at least one of --type, --status, --kind, --tag")
 
-    if args.command == "search" and not search_query:
-        parser.error("search needs a query")
+    conditions: list[str] = []
+    if args.command in ("search", "search-tags"):
+        # name=value keeps a value that starts with a dash from being read as an option.
+        named_values = [(key, getattr(args, key, None)) for key in ("tags", "about", "title", "path", "body")]
+        conditions = [f"--{key}={value}" for key, value in named_values if value is not None]
+        conditions += [f"--where={value}" for value in getattr(args, "where", [])]
+        if args.command == "search" and not conditions:
+            parser.error("search needs at least one of --tags, --about, --title, --where, --path, --body")
+        conditions += [f"--{key}={value}" for key in ("limit", "offset") if (value := getattr(args, key)) is not None]
 
     try:
         if args.command == "connect":
@@ -1331,7 +1343,7 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_project_concepts(args.project_path, vault, read_config(vault))
         vault_ref = resolve_vault(Path.cwd(), args.root, os.environ)
         root = vault_ref.root
-        if args.command in ("lookup", "search"):
+        if args.command in ("lookup", "search", "search-tags"):
             cfg = read_config(root)
             project = resolve_project(Path.cwd(), root)
             unregistered: Path | None = None
@@ -1352,9 +1364,10 @@ def main(argv: list[str] | None = None) -> int:
                     else None
                 )
                 return cmd_lookup(root, cfg, project, args.tag, args.exact, vault_args, skipped, unregistered)
-            query = search_query if search_query is not None else args.query
-            vault_args = ontology_args("show", ["--notes", "--json"], str(root), cfg, scope_excludes(root, cfg, []))
-            return cmd_search(root, cfg, project, query, vault_args, unregistered)
+            command = "search-docs" if args.command == "search" else "search-tags"
+            words = [] if args.command == "search" else ["--", *args.words]
+            vault_args = ["--root", str(root), *scope_excludes(root, cfg, [])]
+            return cmd_search(command, conditions, root, cfg, vault_args, project, unregistered, args.source, words)
         if args.command == "verify-body":
             return cmd_verify_body(root, args.before, args.after)
         cfg = read_config(root)

@@ -75,8 +75,8 @@ For release changes, keep versions consistent across the Python project and host
 
 When a release changes `tow search` or `tow-query`, run these requests on at least two hosts before tagging, and record counts in `docs/evaluation.md`:
 
-- a topic request ("find my notes about X"): one `tow search`, scope respected, at most five notes opened;
-- a user-given query with two misspelled tags (`tag:#ontolgy OR tag:#second-brian`): the shared `retry` is run as-is;
+- a topic request ("find my notes about X"): at most five searches, scope respected, at most five notes opened;
+- a request that names a misspelled tag (`ontolgy`): the similar tag from the error is tried;
 - the same topic request from a Git repository without `.tow/config.json`: the project is reported from `unavailable`, not skipped silently.
 
 ## License

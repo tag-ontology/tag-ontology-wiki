@@ -4,6 +4,21 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+### Breaking Changes
+
+- **`tow search` takes conditions instead of a query string:** `--tags`, `--about`, `--title`, `--where NAME=VALUE`, `--path` and `--body` replace `tag:`, `title:`, `text:`, `category:` and the other prefixes. The JSON holds note cards for each source. The skills use it for you; only scripts that call `tow search` need a change.
+
+### Added
+
+- **Best matches first:** Searches rank notes by the words in their title and text, and show the line that matched. Before, results were listed by path.
+- **Any property as a condition:** `--where` works with every frontmatter property, not only category, type, status and kind.
+- **`tow search-tags`:** Finds tags by name, alias or description, with their broader, narrower and related tags.
+
+### Changed & Performance
+
+- **One search for the ecosystem:** `tow search` uses tag-ontology's `search-docs` instead of its own rules, and `tow-query` searches again when the first results don't fit.
+- **Project documents outside Git:** An untracked or ignored document is searched only when it was tagged. The number left out is reported.
+
 ## 0.6.1 — 2026-12-22
 
 ### Changed & Performance

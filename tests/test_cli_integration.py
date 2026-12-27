@@ -257,17 +257,11 @@ def test_real_cli_project_tag_adds_missing_concepts_and_validates_them(
     assert snapshot(real_vault) == vault_before
 
 
-def test_real_cli_search_matches_tag_and_title(real_vault: Path) -> None:
+def test_real_cli_search_joins_conditions_and_knows_unknown_tags(real_vault: Path) -> None:
     before = snapshot(real_vault)
-    result = json.loads(run(real_vault, "search", "tag:rag title:search"))
-
-    assert [(item["path"], item["reasons"]) for item in result["results"]] == [
-        (
-            "Projects/Search.md",
-            [
-                {"clause": "tag:rag", "kind": "exact"},
-                {"clause": "title:search", "kind": "title"},
-            ],
-        )
-    ]
+    result = json.loads(run(real_vault, "search", "--tags", "rag", "--title", "search", "--where", "type=project"))
+    assert [item["path"] for item in result["sources"][0]["documents"]] == ["Projects/Search.md"]
+    assert json.loads(run(real_vault, "search-tags", "rag"))["sources"][0]["tags"][0]["tag"] == "rag"
+    assert json.loads(run(real_vault, "search", "--body", '"no such phrase"', code=1))["sources"][0]["total"] == 0
+    assert run(real_vault, "search", "--tags", "no-such-tag", code=2) == ""
     assert snapshot(real_vault) == before

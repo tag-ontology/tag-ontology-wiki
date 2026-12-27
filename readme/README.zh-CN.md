@@ -43,7 +43,7 @@ TOW 是 Tag Ontology 生态系统中的**AI 智能体客户端**——让 Claude
 - frontmatter 中的**分类字段**：`category`、`type`、`status`、`kind`。
 - **概念标签本体**：包含别名及上下位关系的标签词典。
 
-设置时可选择 PARA，也可保留自己的文件夹。普通搜索和正文操作不要求使用词典或先清理元数据。查询通过一次 `tow search` 将标签词典中的概念、标题、标题行、正文和属性按 AND、OR、NOT 组合搜索，然后只打开回答中要说明的笔记；现有属性可提高查询精度。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一个 `tow search` 查找笔记。完整约定见 [docs/methodology.md](../docs/methodology.md)。
+设置时可选择 PARA，也可保留自己的文件夹。普通搜索和正文操作不要求使用词典或先清理元数据。查询使用 `tow search`：按标题和正文中的词为笔记排序，并用词典标签和属性筛选；结果不合适时会再次搜索，然后只打开回答中要说明的笔记；现有属性可提高查询精度。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一个 `tow search` 查找笔记。完整约定见 [docs/methodology.md](../docs/methodology.md)。
 
 TOW 为本地智能体宿主安装十二项工作流程。vault 专用流程管理 Obsidian 笔记；在项目中，`tow-query` 会同时搜索已连接的 vault 和当前项目，`tow-send-vault` 则在批准后将选定内容创建为新的 vault 笔记。项目标签和哈希保存在项目 `.tow/` 元数据中，不会修改项目文档。
 
@@ -65,7 +65,7 @@ tow（本插件）             vault 约定检查、智能体技能
 | --- | --- | --- |
 | `tow-setup` | 设置 vault、连接 vault 供项目使用，或注册项目元数据 | 先检查名称；仅写入已批准的 `tow/` 或 `.tow/` 文件，或个人连接设置 |
 | `tow-send-vault` | 将选定的项目内容发送到已连接的 vault | 经批准后创建新笔记；除非请求转换，否则保留选定正文 |
-| `tow-query` | 按自然语言条件、自定义属性、标签或文本查找文档 | 只读；一次 `tow search` 查询（AND、OR、NOT）搜索概念、标题、正文和字段；列出匹配项，并仅打开回答中要说明的笔记 |
+| `tow-query` | 按自然语言条件、自定义属性、标签或文本查找文档 | 只读；用 `tow search` 搜索标签、属性、标题和正文，最匹配的排在前面；列出匹配项，并仅打开回答中要说明的笔记 |
 | `tow-check` | 检查 frontmatter、Markdown、数学公式、代码、表格和引用 | 先报告；选定的语法修正保留文字、内部内容和值 |
 | `tow-tag-suggest` | 为选定笔记推荐概念标签 | 仅应用你选定的添加或移除操作 |
 | `tow-tag-sync` | 注册新标签、处理别名或协调词典 | 先提出方案；仅应用已批准的词典或标签修改 |

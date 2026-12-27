@@ -21,7 +21,7 @@ All three supported agent hosts share the same twelve skills and conventions:
 
 ## 3. Searching Vault & Project Notes (`tow-query`)
 
-`tow-query` is strictly read-only. It runs a single `tow search` query combining concepts from the tag dictionary (including descendant roll-up and `AND` / `OR` / `NOT`), titles, headings, body text, and frontmatter properties, then opens only the matching notes needed to answer:
+`tow-query` is strictly read-only. It runs `tow search`, which ranks notes by the words in their title and text and filters them by dictionary tags (with their narrower tags and `AND` / `OR` / `NOT`) and any frontmatter property. It searches again when the results don't fit, then opens only the notes needed to answer:
 
 ```text
 Find project notes about RAG by concept or category, excluding superseded

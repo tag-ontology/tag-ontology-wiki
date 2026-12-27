@@ -3,13 +3,12 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import fake_cli
 
 import tow
-import tow_search
 
 CFG = {
     "projects": "projects",
@@ -43,326 +42,179 @@ def write_note(root: Path, relative: str, text: str) -> None:
     (root / relative).write_text(text, encoding="utf-8")
 
 
-def scan_notes(*items: tuple[str, dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "ok": True,
-        "notes": [
-            {
-                "path": path,
-                "frontmatter": frontmatter,
-                "tags": frontmatter.get("tags", []),
-                "bodyTags": [],
-                "headings": [],
-            }
-            for path, frontmatter in items
-        ],
-    }
+def git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
 
 
-def test_search_evaluates_and_or_not_and_reports_matching_clause_reasons(
+def make_project(tmp_path: Path) -> Path:
+    project = tmp_path / "project"
+    (project / ".tow").mkdir(parents=True)
+    (project / ".tow/config.json").write_text('{"kind": "project"}', encoding="utf-8")
+    (project / ".tow/tag-dictionary.json").write_text('{"ranking": {}}', encoding="utf-8")
+    return project
+
+
+def recorder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int = 0, stderr: str = "") -> Path:
+    """A CLI that also keeps the file list and the dictionary, which are gone after the call."""
+    script = tmp_path / "search_cli.py"
+    script.write_text(
+        "import json, pathlib, sys\n"
+        f"log = pathlib.Path({str(tmp_path / 'calls.jsonl')!r})\n"
+        "a = sys.argv[1:]\n"
+        "at = lambda name: a[a.index(name) + 1] if name in a else None\n"
+        "read = lambda name: json.loads(pathlib.Path(at(name)).read_text()) if at(name) else None\n"
+        "row = {'args': a, 'files': read('--files'), 'dictionary': read('--dictionary')}\n"
+        "log.open('a').write(json.dumps(row) + chr(10))\n"
+        f"sys.stderr.write({stderr!r})\n"
+        "docs = [{'path': p} for p in row['files']]\n"
+        "out = {'schemaVersion': 1, 'command': a[0], 'ok': True, 'issues': [], 'total': len(docs), 'documents': docs}\n"
+        f"print(json.dumps(out)) if {code} == 0 else None\n"
+        f"sys.exit({code})\n"
+    )
+    monkeypatch.setenv("TOW_TAG_ONTOLOGY", f"{__import__('sys').executable} {script}")
+    return tmp_path / "calls.jsonl"
+
+
+def calls(log: Path) -> list[dict[str, Any]]:
+    return [cast(dict[str, Any], json.loads(line)) for line in log.read_text().splitlines()]
+
+
+def test_search_passes_the_conditions_and_only_the_eligible_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = make_vault(tmp_path)
-    write_note(root, "projects/graph.md", "---\ntype: project\n---\n# Graph\nGenerator retrieved passages.\n")
-    write_note(root, "resources/overview.md", "# Overview\nA reference note.\n")
-    write_note(root, "areas/hidden.md", "# Overview\nGenerator retrieved passages.\n")
-    notes = [
-        ("projects/graph.md", {"type": "project"}),
-        ("resources/overview.md", {"type": "resource"}),
-        ("areas/hidden.md", {"type": "area"}),
-    ]
-    fake_cli(tmp_path, monkeypatch, scan_notes(*notes))
+    git(root, "init")
+    for name in ("projects/open.md", "projects/private.md", "projects/gone.md", "outside.md"):
+        write_note(root, name, "text\n")
+    (root / "projects/link.md").symlink_to(root / "outside.md")
+    (root / ".gitignore").write_text("projects/private.md\n")
+    git(root, "add", ".")
+    (root / "projects/gone.md").unlink()
+    log = recorder(tmp_path, monkeypatch)
     monkeypatch.chdir(root)
-    capsys.readouterr()
 
-    assert tow.main(["--root", str(root), "search", "title:graph text:generator OR heading:overview -path:areas"]) == 0
+    assert (
+        tow.main(["search", "--tags", "=rag NOT old", "--where", "status!=done", "--where", "type=x", "--limit", "3"])
+        == 0
+    )
 
+    [call] = calls(log)
+    assert call["files"] == ["projects/open.md"]
+    assert call["args"][:5] == [
+        "search-docs",
+        "--tags==rag NOT old",
+        "--where=status!=done",
+        "--where=type=x",
+        "--limit=3",
+    ]
+    assert "rag" in call["dictionary"]
     output = json.loads(capsys.readouterr().out)
     assert output == {
-        "query": {
-            "input": "title:graph text:generator OR heading:overview -path:areas",
-            "interpreted": "title:graph text:generator OR heading:overview -path:areas",
-        },
         "scope": ["projects", "areas", "resources"],
-        "results": [
-            {
-                "path": "projects/graph.md",
-                "title": "graph",
-                "source": "vault",
-                "reasons": [
-                    {"clause": "title:graph", "kind": "title"},
-                    {"clause": "text:generator", "kind": "text"},
-                ],
-            },
-            {
-                "path": "resources/overview.md",
-                "title": "overview",
-                "source": "vault",
-                "reasons": [{"clause": "heading:overview", "kind": "heading"}],
-            },
-        ],
-        "warnings": [],
+        "sources": [{"source": "vault", "total": 1, "documents": [{"path": "projects/open.md"}]}],
         "unavailable": [],
     }
 
 
-def test_search_field_clauses_use_scan_frontmatter_once(
+def test_search_reads_tracked_and_tagged_project_documents_with_both_dictionaries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = make_vault(tmp_path)
-    write_note(root, "projects/graph.md", "---\ntype: project\n---\n")
-    write_note(root, "resources/other.md", "---\ntype: resource\n---\n")
-    fake_dir = fake_cli(
-        tmp_path,
-        monkeypatch,
-        scan_notes(
-            ("projects/graph.md", {"category": ["ai/rag"], "type": "project", "status": "active"}),
-            ("resources/other.md", {"category": ["web"], "type": "resource", "status": "active"}),
-        ),
-    )
-    monkeypatch.chdir(root)
-    capsys.readouterr()
+    root, project = make_vault(tmp_path), make_project(tmp_path)
+    git(project, "init")
+    for name in ("tracked.md", "tagged.md", "untracked.md"):
+        write_note(project, name, "text\n")
+    (project / ".tow/documents.local.json").write_text('{"tagged.md": {"tags": ["ranking"]}}')
+    git(project, "add", "tracked.md")
+    log = recorder(tmp_path, monkeypatch)
+    monkeypatch.chdir(project)
 
-    assert tow.main(["--root", str(root), "search", "category:ai type:project status:active"]) == 0
+    assert tow.main(["--root", str(root), "search", "--body", "text"]) == 0
 
+    vault_call, project_call = calls(log)
+    assert vault_call["files"] == []
+    assert sorted(project_call["files"]) == ["tagged.md", "tracked.md"]
+    assert set(project_call["dictionary"]) == {"rag", "ranking"}
+    assert "--tags-file" in project_call["args"]
     output = json.loads(capsys.readouterr().out)
-    assert [(item["path"], item["reasons"]) for item in output["results"]] == [
-        (
-            "projects/graph.md",
-            [
-                {"clause": "category:ai", "kind": "category"},
-                {"clause": "type:project", "kind": "type"},
-                {"clause": "status:active", "kind": "status"},
-            ],
-        )
+    assert [source["source"] for source in output["sources"]] == ["vault", "project"]
+    assert output["unavailable"] == [
+        "project: 1 untracked or ignored document(s) not searched; tow project files lists them"
     ]
-    calls = json.loads((fake_dir / "calls.json").read_text(encoding="utf-8"))
-    assert sum(call[0] == "scan" for call in calls) == 1
 
 
-def test_search_unknown_tag_warns_with_cli_suggestions(
+def test_source_limits_the_search_to_one_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, project = make_vault(tmp_path), make_project(tmp_path)
+    log = recorder(tmp_path, monkeypatch)
+    monkeypatch.chdir(project)
+    for source in ("vault", "project"):
+        tow.main(["--root", str(root), "search", "--body", "x", "--source", source])
+    assert [call["args"][call["args"].index("--root") + 1] for call in calls(log)] == [str(root), str(project)]
+
+
+def test_search_tags_passes_words_last(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = make_vault(tmp_path)
+    log = recorder(tmp_path, monkeypatch)
+    monkeypatch.chdir(root)
+    tow.main(["search-tags", "vector", "db", "--limit", "5"])
+    [call] = calls(log)
+    assert call["args"][0] == "search-tags" and call["args"][-3:] == ["--", "vector", "db"]
+
+
+def test_a_refused_condition_is_an_error_and_not_an_empty_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = make_vault(tmp_path)
-    fake_cli(
-        tmp_path,
-        monkeypatch,
-        {"ok": True, "notes": []},
-    )
-
-    suggestion_calls: list[str] = []
-
-    def prefix_suggestions(arguments: list[str]) -> dict[str, Any]:
-        term = arguments[1]
-        suggestion_calls.append(term)
-        return {"matched": "onto", "suggestions": [{"tag": "ontology"}]}
-
-    def run_suggest(arguments: list[str], capture: bool) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(
-            args=arguments, returncode=0, stdout=json.dumps(prefix_suggestions(arguments)), stderr=""
-        )
-
-    monkeypatch.setattr(tow_search, "run_cli", run_suggest)
+    recorder(tmp_path, monkeypatch, 2, "tag-ontology: Unknown tag rga. Try: rag.\n")
     monkeypatch.chdir(root)
-    capsys.readouterr()
+    assert tow.main(["search", "--tags", "rga"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == "tow: Unknown tag rga. Try: rag.\n"
 
-    assert tow.main(["--root", str(root), "search", "tag:ontolgy OR title:other"]) == 1
 
+def test_a_cli_that_does_not_run_is_reported_as_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    recorder(tmp_path, monkeypatch, 1, "npm error code ENOTFOUND")
+    monkeypatch.chdir(root)
+    assert tow.main(["search", "--body", "x"]) == 1
     output = json.loads(capsys.readouterr().out)
-    assert output["warnings"] == [
-        {
-            "code": "unknown-tag",
-            "message": "Unknown tag 'ontolgy'. Similar dictionary tags: ontology. retry uses ontology.",
-            "retry": "tag:ontology OR title:other",
-        }
-    ]
-    assert output["results"] == []
-    assert suggestion_calls == ["ontolgy"]
+    assert output["sources"] == [] and output["unavailable"][0].startswith("vault: the tag-ontology CLI could not be")
 
 
-def test_search_unknown_tags_share_one_retry_that_fixes_them_all(
+def test_a_broken_dictionary_is_reported_with_its_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = make_vault(tmp_path)
-    fake_cli(tmp_path, monkeypatch, {"ok": True, "notes": []})
-    similar = {"ragg": "rag", "grph": None}
-
-    def run_suggest(arguments: list[str], capture: bool) -> subprocess.CompletedProcess[str]:
-        tag = similar[arguments[1]]
-        suggestions = [{"tag": tag}] if tag else []
-        return subprocess.CompletedProcess(
-            args=arguments, returncode=0, stdout=json.dumps({"suggestions": suggestions}), stderr=""
-        )
-
-    monkeypatch.setattr(tow_search, "run_cli", run_suggest)
+    fake_cli(tmp_path, monkeypatch, {"ok": False, "issues": [{"message": "cycle"}]})
     monkeypatch.chdir(root)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", "(tag:ragg OR tag:grph) title:x OR"]) == 1
-
-    warnings = json.loads(capsys.readouterr().out)["warnings"]
-    assert [warning["code"] for warning in warnings] == ["dangling-operator", "unknown-tag", "unknown-tag"]
-    assert {warning["retry"] for warning in warnings} == {"(tag:rag OR grph) title:x"}
+    assert tow.main(["search", "--body", "x"]) == 1
+    assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: cycle"]
 
 
-def test_search_reports_an_unregistered_project_as_not_searched(
+def test_search_reports_what_was_not_searched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = make_vault(tmp_path)
-    write_note(root, "projects/graph.md", "# Graph\n")
-    fake_cli(tmp_path, monkeypatch, {"ok": True, "notes": []})
+    recorder(tmp_path, monkeypatch)
     project = tmp_path / "repo"
     project.mkdir()
     monkeypatch.chdir(project)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", "title:graph"]) == 0
-
-    output = json.loads(capsys.readouterr().out)
-    assert [result["source"] for result in output["results"]] == ["vault"]
-    assert output["unavailable"] == [
+    assert tow.main(["--root", str(root), "search", "--body", "x"]) == 1
+    assert json.loads(capsys.readouterr().out)["unavailable"] == [
         f"project: {project.resolve()} has no .tow/config.json, so only the vault was searched; "
         "if the request covers this project, list its files with host file search"
     ]
-
-
-def test_search_unknown_tag_without_similar_tags_retries_as_a_bare_term(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = make_vault(tmp_path)
-    fake_cli(tmp_path, monkeypatch, {"ok": True, "notes": []})
-
-    def run_suggest(arguments: list[str], capture: bool) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(args=arguments, returncode=0, stdout='{"suggestions": []}', stderr="")
-
-    monkeypatch.setattr(tow_search, "run_cli", run_suggest)
+    for folder in ("projects", "areas", "resources"):
+        (root / folder).rmdir()
     monkeypatch.chdir(root)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", "tag:xyz OR title:other"]) == 1
-
-    warning = json.loads(capsys.readouterr().out)["warnings"][0]
-    assert warning == {
-        "code": "unknown-tag",
-        "message": (
-            "Unknown tag 'xyz'. No similar dictionary tag; retry searches 'xyz' as a word in titles, headings and text."
-        ),
-        "retry": "xyz OR title:other",
-    }
+    assert tow.main(["search", "--body", "x"]) == 1
+    assert "search scope is empty" in json.loads(capsys.readouterr().out)["unavailable"][0]
+    assert tow.main(["search", "--body", "x", "--source", "project"]) == 1
+    assert "no project to search" in json.loads(capsys.readouterr().out)["unavailable"][0]
 
 
-def test_search_keeps_text_results_when_concept_cli_is_unavailable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = make_vault(tmp_path)
-    write_note(root, "projects/generator.md", "Generator text remains searchable.\n")
-    fake_cli(
-        tmp_path,
-        monkeypatch,
-        {"ok": True, "notes": []},
-        {"show": json.dumps({"ok": False, "issues": [{"severity": "error", "message": "offline"}]})},
-    )
-    monkeypatch.chdir(root)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", "tag:rag OR text:generator"]) == 0
-
-    output = json.loads(capsys.readouterr().out)
-    assert [item["path"] for item in output["results"]] == ["projects/generator.md"]
-    assert output["results"][0]["reasons"] == [{"clause": "text:generator", "kind": "text"}]
-    assert output["unavailable"] == ["concepts: vault: offline"]
-
-
-def test_search_reports_interpreted_query_and_exit_codes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = make_vault(tmp_path)
-    write_note(root, "projects/graph.md", "Graph note.\n")
-    fake_cli(tmp_path, monkeypatch, {"ok": True, "notes": []})
-    monkeypatch.chdir(root)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", "(title:graph OR"]) == 0
-    output = json.loads(capsys.readouterr().out)
-    assert output["query"] == {"input": "(title:graph OR", "interpreted": "title:graph"}
-    assert output["warnings"][0]["code"] == "unclosed-group"
-    assert output["warnings"][0]["retry"] == "title:graph"
-
-    assert tow.main(["--root", str(root), "search", "title:absent"]) == 1
-    assert json.loads(capsys.readouterr().out)["results"] == []
-
+def test_search_without_a_condition_is_wrong_usage() -> None:
     with pytest.raises(SystemExit) as error:
-        tow.main(["--root", str(root), "search"])
+        tow.main(["search"])
     assert error.value.code == 2
-    assert "search needs a query" in capsys.readouterr().err
-
-
-def test_project_path_clause_does_not_match_absolute_project_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = make_vault(tmp_path)
-    project = tmp_path / "project"
-    (project / ".tow").mkdir(parents=True)
-    (project / ".tow" / "config.json").write_text('{"kind": "project"}\n', encoding="utf-8")
-    (project / "notes").mkdir()
-    (project / "notes" / "graph.md").write_text("# Graph\n", encoding="utf-8")
-    monkeypatch.chdir(project)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", f"path:{project}"]) == 1
-
-    assert json.loads(capsys.readouterr().out)["results"] == []
-
-
-@pytest.mark.parametrize(
-    ("query_arguments", "expected"),
-    [(["-tag:rag"], "-tag:rag"), (["a", "-b"], "a -b"), (["--", "-x"], "-x")],
-)
-def test_search_passes_remaining_arguments_as_one_query(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    query_arguments: list[str],
-    expected: str,
-) -> None:
-    root = make_vault(tmp_path)
-    monkeypatch.chdir(root)
-    capsys.readouterr()
-    observed: list[str] = []
-
-    def record_query(
-        vault: Path,
-        cfg: dict[str, str],
-        project: Path | None,
-        query: str,
-        vault_args: list[str],
-        unregistered: Path | None = None,
-    ) -> int:
-        observed.append(query)
-        return 0
-
-    monkeypatch.setattr(tow, "cmd_search", record_query)
-
-    assert tow.main(["search", *query_arguments]) == 0
-    assert observed == [expected]
-
-
-def test_search_help_is_not_treated_as_query() -> None:
-    with pytest.raises(SystemExit) as error:
-        tow.main(["search", "-h"])
-
-    assert error.value.code == 0
-
-
-def test_search_accepts_a_leading_not_clause(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = make_vault(tmp_path)
-    write_note(root, "projects/graph.md", "Graph note.\n")
-    monkeypatch.chdir(root)
-    capsys.readouterr()
-
-    assert tow.main(["--root", str(root), "search", "--", "-path:absent"]) == 0
-
-    output = json.loads(capsys.readouterr().out)
-    assert [(item["path"], item["reasons"]) for item in output["results"]] == [("projects/graph.md", [])]

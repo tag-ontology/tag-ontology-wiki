@@ -299,9 +299,9 @@ def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], ch
     """
     project_root = _project_root(project)
     documents, concepts = _read_changes(changes)
-    vault_tags = _read_object(vault / vault_cfg["tagDictionary"])
-    old = {name: _read_object(project_root / name, missing_ok=True) for name in (DOCUMENTS, LOCAL_DOCUMENTS)}
-    old_dictionary = _read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
+    vault_tags = read_object(vault / vault_cfg["tagDictionary"])
+    old = {name: read_object(project_root / name, missing_ok=True) for name in (DOCUMENTS, LOCAL_DOCUMENTS)}
+    old_dictionary = read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
 
     vault_names = {name.lower() for key, entry in vault_tags.items() for name in [key, *_strings(entry, "aliases")]}
     for tag in concepts:
@@ -394,14 +394,14 @@ def _known_tag(dictionary: Mapping[str, Any], tag: str) -> bool:
 
 def tag_is_known(vault: Path, cfg: Mapping[str, str], project: Path | None, tag: str) -> bool:
     """Whether a tag or alias is registered in the vault or current project dictionary."""
-    vault_dictionary = _read_object(vault.resolve() / cfg["tagDictionary"])
+    vault_dictionary = read_object(vault.resolve() / cfg["tagDictionary"])
     if _known_tag(vault_dictionary, tag):
         return True
     if project is None:
         return False
     try:
         project_root = _project_root(project)
-        project_dictionary = _read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
+        project_dictionary = read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
     except (CliError, ConfigError, OSError, ValueError):
         return False
     return _known_tag({**vault_dictionary, **project_dictionary}, tag)
@@ -421,7 +421,7 @@ def lookup_results(
     `vault_skipped` is why the vault has no notes to search; it is reported instead of an empty vault result.
     """
     vault_root = vault.resolve()
-    vault_dictionary = _read_object(vault_root / cfg["tagDictionary"])
+    vault_dictionary = read_object(vault_root / cfg["tagDictionary"])
     results: list[dict[str, Any]] = []
     unavailable: list[str] = []
 
@@ -499,9 +499,9 @@ def lookup_results(
     if project is not None:
         try:
             project_root = _project_root(project)
-            project_config = _read_object(project_root / ".tow" / "config.json")
+            project_config = read_object(project_root / ".tow" / "config.json")
             docs, excludes = _project_scope(project_config)
-            project_dictionary = _read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
+            project_dictionary = read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
         except (CliError, ConfigError, OSError, ValueError) as e:
             unavailable.append(f"project: {e}")
         else:
@@ -550,7 +550,7 @@ def cmd_lookup(
     results, unavailable = lookup_results(vault, cfg, project, tag, exact, vault_args, vault_skipped)
     if unregistered is not None:
         unavailable.append(unregistered_message(unregistered))
-    vault_known = _known_tag(_read_object(vault.resolve() / cfg["tagDictionary"]), tag)
+    vault_known = _known_tag(read_object(vault.resolve() / cfg["tagDictionary"]), tag)
     project_known = project is not None and tag_is_known(vault, cfg, project, tag)
     answered = (
         vault_known and vault_skipped is None and not any(item.startswith("vault: ") for item in unavailable)
@@ -562,15 +562,15 @@ def cmd_lookup(
 def cmd_project_status(project: Path, vault: Path | None = None, cfg: Mapping[str, str] | None = None) -> int:
     """Report stale project document metadata and tags absent from the project dictionary."""
     root = _project_root(project)
-    dictionaries = _read_object(root / PROJECT_DICTIONARY, missing_ok=True)
+    dictionaries = read_object(root / PROJECT_DICTIONARY, missing_ok=True)
     vault_dictionaries: set[str] = set()
     if vault is not None and cfg is not None:
-        vault_dictionaries = set(_read_object(vault / cfg["tagDictionary"]))
+        vault_dictionaries = set(read_object(vault / cfg["tagDictionary"]))
     else:
         print("vault dictionary not checked")
     mode = project_mode(root)
     overlays = [
-        (name, _read_object(root / name, missing_ok=True))
+        (name, read_object(root / name, missing_ok=True))
         for name in (DOCUMENTS, LOCAL_DOCUMENTS)
         if (root / name).is_file()
     ]
@@ -651,7 +651,7 @@ def _project_path_in_scope(key: str, docs: list[str], excludes: list[str]) -> bo
 def project_files(project: Path) -> list[tuple[Literal["tracked", "untracked", "ignored"], str]]:
     """List visible Markdown documents by Git status without opening their contents."""
     root = _project_root(project)
-    config = _read_object(root / ".tow" / "config.json")
+    config = read_object(root / ".tow" / "config.json")
     docs, excludes = _project_scope(config)
     files = {
         path.relative_to(root).as_posix()
@@ -698,8 +698,8 @@ def cmd_project_files(project: Path) -> int:
 
 def cmd_project_concepts(project: Path, vault: Path, cfg: Mapping[str, str]) -> int:
     """Print additions for project concepts that do not exist in the connected vault."""
-    project_dictionary = _read_object(_project_root(project) / PROJECT_DICTIONARY, missing_ok=True)
-    vault_dictionary = _read_object(vault.resolve() / cfg["tagDictionary"])
+    project_dictionary = read_object(_project_root(project) / PROJECT_DICTIONARY, missing_ok=True)
+    vault_dictionary = read_object(vault.resolve() / cfg["tagDictionary"])
     project_only: dict[str, dict[str, Any]] = {
         tag: cast(dict[str, Any], entry)
         for tag, entry in project_dictionary.items()
@@ -776,7 +776,7 @@ def _vault_additions(
     return added
 
 
-def _read_object(path: Path, missing_ok: bool = False) -> dict[str, Any]:
+def read_object(path: Path, missing_ok: bool = False) -> dict[str, Any]:
     try:
         raw: object = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -791,7 +791,7 @@ def _read_object(path: Path, missing_ok: bool = False) -> dict[str, Any]:
 
 
 def _read_changes(path: Path) -> tuple[dict[str, list[str]], dict[str, dict[str, Any]]]:
-    raw = _read_object(path)
+    raw = read_object(path)
     documents: object = raw.get("documents")
     concepts: object = raw.get("concepts", {})
     if (

@@ -875,14 +875,6 @@ def test_main_find_filters_without_a_prefix(
     assert capsys.readouterr().out.strip() == "03_Resources/a.md"
 
 
-def test_lookup_help_describes_search_shortcut(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit) as error:
-        tow.main(["--help"])
-
-    assert error.value.code == 0
-    assert "shortcut of tow search tag:<tag>" in capsys.readouterr().out
-
-
 def test_main_find_needs_a_prefix_or_a_filter(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         tow.main(["--root", str(vault(tmp_path)), "find"])
