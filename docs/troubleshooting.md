@@ -34,4 +34,4 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
 ## Obsidian CLI Native Search Unavailable
 
 - **Cause:** Obsidian is not running, the Obsidian CLI is not enabled, or the target vault is closed.
-- **Fix:** TOW automatically falls back to direct file search without failing. Enable Obsidian CLI and open the vault only if you want native Obsidian search.
+- **Fix:** Nothing is needed. `tow-query` searches with `tow search`, which does not use the Obsidian CLI. Enable the CLI and open the vault only if you want it as an optional way to speed up a vault search.

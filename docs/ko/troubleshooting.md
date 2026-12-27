@@ -34,4 +34,4 @@
 ## Obsidian CLI 네이티브 검색을 사용할 수 없음
 
 - **원인:** Obsidian이 실행 중이지 않거나, Obsidian CLI가 비활성화되어 있거나, 대상 볼트가 닫혀 있습니다.
-- **해결:** TOW는 오류를 내지 않고 자동으로 직접 파일 검색으로 폴백합니다. 네이티브 Obsidian 검색을 원할 때만 Obsidian CLI를 활성화하고 볼트를 열어 두세요.
+- **해결:** 따로 할 일은 없습니다. `tow-query`는 Obsidian CLI를 쓰지 않는 `tow search`로 검색합니다. 볼트 검색 속도를 높이는 선택 기능으로 쓰고 싶을 때만 Obsidian CLI를 활성화하고 볼트를 열어 두세요.

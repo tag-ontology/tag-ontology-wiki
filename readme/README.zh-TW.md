@@ -63,7 +63,7 @@ tow (this plugin)         vault 慣例檢查、代理技能
 
 | 技能 | 使用時機 | 變更 |
 | --- | --- | --- |
-| `tow-setup` | 設定 vault、連接 vault 供專案使用，或註冊專案中繼資料 | 先檢查名稱；僅寫入已核准的 `.tow/` 中繼資料或個人連接設定 |
+| `tow-setup` | 設定 vault、連接 vault 供專案使用，或註冊專案中繼資料 | 先檢查名稱；僅寫入已核准的 `tow/` 或 `.tow/` 檔案，或個人連接設定 |
 | `tow-send-vault` | 將選取的專案內容傳送到已連接的 vault | 核准後建立新筆記；除非要求轉換，否則保留選取的內文 |
 | `tow-query` | 以自然語言條件、自訂屬性、標籤或文字尋找文件 | 唯讀；一次 `tow search` 查詢（AND、OR、NOT）搜尋概念、標題、內文和欄位；列出符合項目，並僅開啟回答中要說明的筆記 |
 | `tow-check` | 檢查 frontmatter、Markdown、數學公式、程式碼、表格及參照 | 先回報；所選的語法修正會保留文字、資料本體及值 |
@@ -186,7 +186,7 @@ TOW 的 `lint` 僅應針對已採用的 TOW 中繼資料執行；字典檢查僅
 - [內容保留](../docs/preservation.md)及[選用的後續整理](../docs/post-curation.md)
 - [評估及驗證限制](../docs/evaluation.md)
 
-詳細指南以英文維護，由所有語言版本的 README 共用。
+詳細指南以英文維護，韓文版位於 [`docs/ko/`](../docs/ko)。
 
 ## 參與貢獻
 
