@@ -5,9 +5,11 @@
 <h1 align="center">TOW — Tag Ontology for Wiki</h1>
 
 <p align="center">
-  <a href="https://github.com/tag-ontology/tag-ontology-wiki/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/tag-ontology/tag-ontology-wiki?label=stars"></a>
-  <a href="https://github.com/tag-ontology/tag-ontology-wiki/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/tag-ontology/tag-ontology-wiki?label=release"></a>
-  <a href="../LICENSE"><img alt="license" src="https://img.shields.io/github/license/tag-ontology/tag-ontology-wiki?label=license"></a>
+  <a href="https://github.com/tag-ontology/tag-ontology-wiki/releases/latest"><img alt="TOW" src="https://img.shields.io/github/v/release/tag-ontology/tag-ontology-wiki?label=TOW&amp;color=D97757"></a>
+  <a href="https://github.com/tag-ontology/tag-ontology-wiki"><img alt="Stars" src="https://img.shields.io/github/stars/tag-ontology/tag-ontology-wiki?style=flat&amp;label=Stars&amp;color=E3B341"></a>
+  <a href="https://github.com/tag-ontology/tag-ontology-wiki/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/tag-ontology/tag-ontology-wiki/ci.yml?branch=main&amp;label=CI"></a>
+  <a href="https://tag-ontology.github.io/docs/tow/installation/"><img alt="docs" src="https://img.shields.io/badge/docs-tag--ontology-8B5CF6"></a>
+  <a href="../LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 </p>
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
@@ -18,7 +20,7 @@ Obsidian vault와 코딩 프로젝트를 연결해 개념으로 검색하고, pr
 
 ## 왜 TOW를 만들었나요?
 
-Tag Ontology 생태계는 문서를 청크로 자르거나 원문을 고쳐 쓰지 않고, **지도(개념 태그, 별칭, 설명, 계층 관계)**만 색인해 사람과 AI 에이전트가 같은 지도를 공유하는 것을 목표로 합니다([생태계 철학 보기](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)).
+**사람과 AI가 같은 색인으로, 답 조각이 아니라 읽을 책을 찾습니다.** Tag Ontology 생태계는 문서를 청크로 자르거나 원문을 고쳐 쓰지 않고, **지도(개념 태그, 별칭, 설명, 계층 관계)**만 색인해 사람과 AI 에이전트가 같은 지도를 공유하는 것을 목표로 합니다([생태계 철학 보기](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)).
 
 TOW는 PARA 기반 Obsidian 볼트의 Inbox 정리를 자동화하면서 시작했습니다. LLM이 원문을 재작성해 작성자의 의도와 맥락을 훼손하지 않도록 원문과 기존 구조를 보존한 채 지식을 검색·관리하고, 외부 코딩 프로젝트와 연결하는 에이전트 스킬로 확장했습니다.
 

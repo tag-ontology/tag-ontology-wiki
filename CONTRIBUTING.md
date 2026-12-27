@@ -57,7 +57,7 @@ Skills explicitly read `docs/methodology.md`, `docs/preservation.md`, and `docs/
 
 Keep their paths and relative links stable. Moving them, adding a language directory to their paths, or redirecting a skill to a translation requires checking every referring skill and the relocated-package test. Do not add a directory-wide read of `docs/` or `readme/` to load translations.
 
-`README.md` is the source for reader translations in `readme/README.<language>.md`. The maintained editions are Korean (`ko`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Spanish (`es`), and French (`fr`). Every edition links to the same English detailed guides. Separate language copies of `docs/` and the retired Korean installation guide are not maintained.
+`README.md` is the source for reader translations in `readme/README.<language>.md`. The maintained editions are Korean (`ko`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Spanish (`es`), and French (`fr`). The detailed guides also have a Korean edition in `docs/ko/`, for readers only; other editions link to the English guides.
 
 Translate the complete README and keep code commands, CLI flags, skill names, version requirements, and preservation/approval limits aligned with English. Translate example requests, but keep executable commands unchanged. Fix relative links for the `readme/` location and retain the language navigation. When changing shared README instructions, update every affected edition and run `uv run pytest tests/test_documentation.py`.
 

@@ -5,9 +5,11 @@
 <h1 align="center">TOW — Tag Ontology for Wiki</h1>
 
 <p align="center">
-  <a href="https://github.com/tag-ontology/tag-ontology-wiki/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/tag-ontology/tag-ontology-wiki?label=stars"></a>
-  <a href="https://github.com/tag-ontology/tag-ontology-wiki/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/tag-ontology/tag-ontology-wiki?label=release"></a>
-  <a href="../LICENSE"><img alt="license" src="https://img.shields.io/github/license/tag-ontology/tag-ontology-wiki?label=license"></a>
+  <a href="https://github.com/tag-ontology/tag-ontology-wiki/releases/latest"><img alt="TOW" src="https://img.shields.io/github/v/release/tag-ontology/tag-ontology-wiki?label=TOW&amp;color=D97757"></a>
+  <a href="https://github.com/tag-ontology/tag-ontology-wiki"><img alt="Stars" src="https://img.shields.io/github/stars/tag-ontology/tag-ontology-wiki?style=flat&amp;label=Stars&amp;color=E3B341"></a>
+  <a href="https://github.com/tag-ontology/tag-ontology-wiki/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/tag-ontology/tag-ontology-wiki/ci.yml?branch=main&amp;label=CI"></a>
+  <a href="https://tag-ontology.github.io/docs/tow/installation/"><img alt="docs" src="https://img.shields.io/badge/docs-tag--ontology-8B5CF6"></a>
+  <a href="../LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 </p>
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
@@ -18,7 +20,7 @@ Un plugin de habilidades para agentes que conecta una bóveda de Obsidian con un
 
 ## ¿Por qué TOW?
 
-En lugar de fragmentar o reescribir documentos para la recuperación con IA, el ecosistema Tag Ontology indexa únicamente el **mapa** —etiquetas conceptuales, alias, descripciones y su jerarquía— («indexa el mapa, no el texto») para que las personas y los agentes de IA compartan exactamente el mismo índice de navegación manteniendo intactas las notas originales. Lee la [Filosofía](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) completa.
+**Un mismo índice para que personas e IA encuentren el libro adecuado, no un fragmento.** En lugar de fragmentar o reescribir documentos para la recuperación con IA, el ecosistema Tag Ontology indexa únicamente el **mapa** —etiquetas conceptuales, alias, descripciones y su jerarquía— para que las personas y los agentes de IA compartan exactamente el mismo índice de navegación manteniendo intactas las notas originales. Lee la [Filosofía](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) completa.
 
 TOW nació para automatizar la organización del Inbox en una bóveda de Obsidian basada en PARA sin permitir que un LLM altere la intención del autor ni reescriba su prosa. Desde la organización del Inbox, creció hasta convertirse en un conjunto de habilidades para agentes orientadas a la búsqueda por conceptos, el mantenimiento del diccionario y la integración entre proyectos.
 

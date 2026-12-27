@@ -6,7 +6,7 @@
 
 ## TOW가 내 노트를 자동으로 다시 쓰거나 요약하거나 재구성하나요?
 
-아니요. 일반 유지 관리 워크플로(`tow-check`, `tow-tag-suggest`, `tow-tag-sync`, `tow-classify`, `tow-link`)는 문장, 수식·코드 내용, 표 값을 그대로 보존하며 스냅샷과 `tow verify-body`로 이를 검증합니다. 선택적 사후 관리 스킬(`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`)도 기본적으로 원문을 그대로 옮기며, 사용자가 명시적으로 선택한 경우와 지정한 템플릿 아래에서만 내용을 수정하거나 폐기합니다. 자세한 내용은 [내용 보존](../preservation.md)과 [사후 관리](../post-curation.md)를 참고하세요.
+아니요. 일반 유지 관리 워크플로(`tow-check`, `tow-tag-suggest`, `tow-tag-sync`, `tow-classify`, `tow-link`)는 문장, 수식·코드 내용, 표 값을 그대로 보존하며 스냅샷과 `tow verify-body`로 이를 검증합니다. 선택적 사후 관리 스킬(`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`)도 기본적으로 원문을 그대로 옮기며, 사용자가 명시적으로 선택한 경우와 지정한 템플릿 아래에서만 내용을 수정하거나 폐기합니다. 자세한 내용은 [내용 보존](preservation.md)과 [사후 관리](post-curation.md)를 참고하세요.
 
 ## TOW가 내 볼트를 외부 호스팅 서버로 전송하나요?
 
