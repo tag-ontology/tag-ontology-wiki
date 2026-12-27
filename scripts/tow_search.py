@@ -14,7 +14,9 @@ from typing import Any, Literal, cast
 from tow_core import CliError, ConfigError, run_cli, serialize_entries
 
 PARA = ("projects", "areas", "resources", "archives")
-GIT_UNAVAILABLE = "vault: git is not available, so .gitignore rules can't be applied; the vault was not searched"
+GIT_UNAVAILABLE = (
+    "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched"
+)
 
 
 @dataclass
@@ -75,7 +77,8 @@ def vault_candidates(root: Path, cfg: Mapping[str, str]) -> Candidates:
         if result.returncode == 0:
             return Candidates(sorted({path for path in result.stdout.split("\0") if path and visible(path)}), True, [])
 
-    return Candidates(walk(), True, [])
+    # Git refused, for example a vault of another owner or a broken index: its ignore rules can't be known.
+    return Candidates(walk(), not git_present, [] if not git_present else [GIT_UNAVAILABLE])
 
 
 def _plain_files(root: Path, paths: list[str]) -> list[str]:
@@ -158,6 +161,12 @@ def cmd_search(
         kept = {key: value for key, value in found.items() if key not in ("schemaVersion", "command", "ok", "issues")}
         sources.append({"source": name, **kept, **({"issues": found["issues"]} if found.get("issues") else {})})
 
+    def readable_files(name: str, root: Path, files: list[str]) -> list[str]:
+        allowed = [path for path in files if os.access(root / path, os.R_OK)]
+        if len(allowed) < len(files):
+            unavailable.append(f"{name}: no permission to read {len(files) - len(allowed)} document(s)")
+        return allowed
+
     if source != "project":
         candidates = vault_candidates(vault, cfg)
         if not scope:
@@ -167,7 +176,8 @@ def cmd_search(
         else:
             dictionary = vault / cfg["tagDictionary"]
             known = ["--dictionary", str(dictionary)] if dictionary.is_file() else []
-            search("vault", [*vault_args, *known], _plain_files(vault, candidates.paths))
+            files = _plain_files(vault, candidates.paths)
+            search("vault", [*vault_args, *known], readable_files("vault", vault, files))
 
     if source != "vault" and unregistered is not None:
         unavailable.append(unregistered_message(unregistered))
@@ -185,7 +195,8 @@ def cmd_search(
             # A document outside Git is read only when the user had it tagged.
             readable = [path for status, path in listed if status == "tracked" or path in approved]
             tags = [arg for overlay in overlays for arg in ("--tags-file", str(overlay))]
-            search("project", ["--root", str(root), *tags], _plain_files(root, readable), entries)
+            files = _plain_files(root, readable)
+            search("project", ["--root", str(root), *tags], readable_files("project", root, files), entries)
             if left := len(listed) - len(readable):
                 unavailable.append(
                     f"project: {left} untracked or ignored document(s) not searched; tow project files lists them"

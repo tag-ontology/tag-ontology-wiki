@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -218,3 +219,40 @@ def test_search_without_a_condition_is_wrong_usage() -> None:
     with pytest.raises(SystemExit) as error:
         tow.main(["search"])
     assert error.value.code == 2
+
+
+def test_a_vault_that_git_refuses_is_not_searched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    git(root, "init")
+    write_note(root, "projects/private.md", "secret")
+    (root / ".gitignore").write_text("projects/private.md\n")
+    log = recorder(tmp_path, monkeypatch)
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    assert tow.main(["search", "--body", "secret"]) == 1
+    assert "vault was not searched" in capsys.readouterr().out
+    monkeypatch.delenv("GIT_TEST_ASSUME_DIFFERENT_OWNER")
+    (root / ".git/index").write_bytes(b"broken")
+    assert tow.main(["search", "--body", "secret"]) == 1
+    assert "vault was not searched" in capsys.readouterr().out
+    assert not log.exists()
+
+
+def test_a_note_without_read_permission_does_not_stop_the_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    write_note(root, "projects/open.md", "text")
+    write_note(root, "projects/closed.md", "text")
+    log = recorder(tmp_path, monkeypatch)
+    monkeypatch.chdir(root)
+
+    def access(path: Path, mode: int) -> bool:
+        return path.name != "closed.md"
+
+    monkeypatch.setattr(os, "access", access)
+    assert tow.main(["search", "--body", "text"]) == 0
+    assert calls(log)[0]["files"] == ["projects/open.md"]
+    assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: no permission to read 1 document(s)"]

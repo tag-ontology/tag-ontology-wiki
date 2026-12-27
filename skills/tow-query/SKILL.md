@@ -25,7 +25,7 @@ From a project, search both the connected vault and the current project, unless 
    - `--tags "<condition>"`: tags with `AND`, `OR`, `NOT` and `( )`. A tag brings its aliases and narrower tags; `=tag` is that tag alone.
    - `--about "<words>"`: only the title and description. `--title "<words>"`: every word is in the title or file name.
    - `--where "<name>=<value>"` (or `!=`, repeatable): any frontmatter property. `category=dev` also finds `dev/git`.
-   - `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`.
+   - `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`. Write a value that starts with a dash as `--body=-x`.
 
    It applies the configured scope, project archives and Git ignore rules itself, so do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it. `sources` holds what the vault and the project each found: `total`, note cards (`title`, `description` or `excerpt`, `tags`, `properties`, and `match`, the line that fit) and `next`, searches that would find something else. Compare results within a source, not across sources.
 4. **Search again when the cards don't fit.** Judge the cards before opening a note. If none fits, change the search: other words or the other language, a tag from a promising card, a search from `next`, or fewer conditions. Stop when a note is confirmed or after five searches, and then say what you tried. When every match is needed, such as a count or a list by property, repeat with a `--limit` above `total` instead. Exit 1 means no match in what ran, not proof of absence when something is under `unavailable`; exit 2 names an unknown tag or a condition it can't read.
