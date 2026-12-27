@@ -88,7 +88,7 @@ TOW 0.6.0은 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습�
 }
 ```
 
-네 개의 PARA 폴더 이름은 볼트 루트의 직계 하위 폴더를 가리킵니다. `projectArchive`는 `Projects/Search/superseded/`처럼 프로젝트 안의 이력 폴더 이름을 지정하며, 검색 범위 안의 어떤 깊이에 있든 이름이 일치하는 폴더가 해당됩니다. 사전 경로는 볼트 루트 기준의 파일 경로를 지정하며 끝에 `/`가 붙으면 거부됩니다. 두 사전 모두 JSON 형식이며, 태그 사전은 개념을 저장하고 카테고리 사전은 등록된 분류 값을 저장합니다. 각 형식은 [규약](../methodology.md)을 참고하세요.
+네 개의 PARA 폴더 이름은 볼트 루트의 직계 하위 폴더를 가리킵니다. `projectArchive`는 `Projects/Search/superseded/`처럼 프로젝트 안의 이력 폴더 이름을 지정하며, 검색 범위 안의 어떤 깊이에 있든 이름이 일치하는 폴더가 해당됩니다. 사전 경로는 볼트 루트 기준의 파일 경로를 지정하며 끝에 `/`가 붙으면 거부됩니다. 두 사전 모두 JSON 형식이며, 태그 사전은 개념을 저장하고 카테고리 사전은 등록된 분류 값을 저장합니다. 각 형식은 [규약](methodology.md)을 참고하세요.
 
 `inbox`와 `misc` 역시 직계 하위 폴더 이름을 지정합니다. `attachments`와 `dailyNotes`는 볼트 내부의 비어 있지 않은 경로여야 하며, 절대 경로, `..`, 볼트 루트 자체는 거부됩니다. 다른 키를 변경해도 자동으로 바뀌지 않으므로 명시적으로 설정하세요. 이 값들은 기본 PARA 검색 범위를 넓히지 않으면서 수신함 정리, 첨부 파일 이동, 링크 제외 대상을 제어합니다.
 
@@ -190,7 +190,7 @@ VAULT="/absolute/path/to/vault"
 
 이 명령들은 볼트를 수정하지 않습니다. 단, npm이 패키지 캐시를 기록할 수는 있습니다. 규약이나 태그 관련 지적 사항은 볼트 내용에 관한 것이며 그 자체로 플러그인 설치 실패를 뜻하지 않습니다. frontmatter가 없는 노트는 헬퍼의 규약 lint에서 건너뛰며, `tow-check`가 직접 검사합니다. 서식, 링크, 태그 계층의 의미 검토에는 여전히 스킬의 확인이 필요합니다.
 
-경로를 생략한 위 점검 명령은 설정된 검색 범위(기본값은 PARA 폴더)를 스캔합니다. `scope: para`인데 PARA 폴더가 없으면 범위가 비어 있게 됩니다. 이 경우 `lint`, `find`, `ontology show`, `ontology scan`은 경고를 출력하고 볼트 레이아웃에 맞는 해결 방법을 안내하며, 경로 없는 `ontology usage`는 모든 태그를 미사용으로 잘못 표시하는 대신 종료 코드 2로 중단하고, `lookup`은 결과 없음 대신 볼트를 `unavailable` 항목에 표시합니다. 폴더나 노트 경로를 직접 지정하면 계속 동작합니다. CLI는 `.gitignore`를 자동으로 적용하지 않으므로, `lint`와 `ontology scan`에는 승인된 정확한 경로를 사용하세요. `usage <paths>`는 미사용 태그 감지를 위해 여전히 제외 항목을 뺀 전체 설정 범위를 읽으며, `show`도 `--notes` 없이 실행해도 동일합니다. 따라서 전체 읽기 범위가 승인되었거나 사전에 안전하게 제외된 경우에만 실행하세요. 그렇지 않다면 범위를 지정한 `scan`과 관련 사전 항목만 확인하고 전체 집계 검사는 수행 불가로 보고합니다. `find`에는 경로·제외 옵션이 없으므로 전체 검색 범위가 승인되지 않았을 때는 범위 지정 `ontology scan`을 사용하세요. 자세한 내용은 [범위 규칙](../methodology.md#scope-before-reading-note-contents)을 참고하세요.
+경로를 생략한 위 점검 명령은 설정된 검색 범위(기본값은 PARA 폴더)를 스캔합니다. `scope: para`인데 PARA 폴더가 없으면 범위가 비어 있게 됩니다. 이 경우 `lint`, `find`, `ontology show`, `ontology scan`은 경고를 출력하고 볼트 레이아웃에 맞는 해결 방법을 안내하며, 경로 없는 `ontology usage`는 모든 태그를 미사용으로 잘못 표시하는 대신 종료 코드 2로 중단하고, `lookup`은 결과 없음 대신 볼트를 `unavailable` 항목에 표시합니다. 폴더나 노트 경로를 직접 지정하면 계속 동작합니다. CLI는 `.gitignore`를 자동으로 적용하지 않으므로, `lint`와 `ontology scan`에는 승인된 정확한 경로를 사용하세요. `usage <paths>`는 미사용 태그 감지를 위해 여전히 제외 항목을 뺀 전체 설정 범위를 읽으며, `show`도 `--notes` 없이 실행해도 동일합니다. 따라서 전체 읽기 범위가 승인되었거나 사전에 안전하게 제외된 경우에만 실행하세요. 그렇지 않다면 범위를 지정한 `scan`과 관련 사전 항목만 확인하고 전체 집계 검사는 수행 불가로 보고합니다. `find`에는 경로·제외 옵션이 없으므로 전체 검색 범위가 승인되지 않았을 때는 범위 지정 `ontology scan`을 사용하세요. 자세한 내용은 [범위 규칙](methodology.md#노트-내용을-읽기-전에-범위-정하기)을 참고하세요.
 
 호스트에 동일한 점검을 요청할 수도 있습니다:
 
@@ -210,9 +210,9 @@ VAULT="/absolute/path/to/vault"
 "$TOW" --root "$VAULT" verify-body "$BATCH/before.md" "$BATCH/candidate.md"
 ```
 
-종료 코드 0은 본문 바이트가 동일함을, 1은 본문이 변경되었음을, 2는 비교가 유효하지 않거나 수행할 수 없음을 의미합니다. 두 파일 모두 볼트 내부에 있어야 하며 서로 독립적이어야 합니다(자기 자신 비교나 하드 링크 비교 불가). 이 명령은 Node, 사전, `tow.json` 없이도 동작하지만 YAML 변경의 유효성이나 서식 수정의 의미적 동등성까지는 검증하지 않습니다. 작업별 상세 검증 기준은 [정확한 보존 계약](../preservation.md)을 참고하세요.
+종료 코드 0은 본문 바이트가 동일함을, 1은 본문이 변경되었음을, 2는 비교가 유효하지 않거나 수행할 수 없음을 의미합니다. 두 파일 모두 볼트 내부에 있어야 하며 서로 독립적이어야 합니다(자기 자신 비교나 하드 링크 비교 불가). 이 명령은 Node, 사전, `tow.json` 없이도 동작하지만 YAML 변경의 유효성이나 서식 수정의 의미적 동등성까지는 검증하지 않습니다. 작업별 상세 검증 기준은 [정확한 보존 계약](preservation.md)을 참고하세요.
 
-`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`는 이름을 유지한 채 선택적 [사용자 주도 사후 관리](../post-curation.md) 워크플로로 사용합니다. 작업 종류, 대상 파일, 실제로 사용하는 템플릿·규칙을 명시하세요. 원문 그대로 파일 정리만 할 때는 선택한 목적지만 있으면 되며 작성 템플릿은 필요하지 않습니다. 본문 생성, 이미 작성된 절의 재작성, 병합·분할, 허브 노트 생성은 별도의 명시적 선택 사항이며 정리·lint·리뷰의 부수 효과로 실행되지 않습니다.
+`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`는 이름을 유지한 채 선택적 [사용자 주도 사후 관리](post-curation.md) 워크플로로 사용합니다. 작업 종류, 대상 파일, 실제로 사용하는 템플릿·규칙을 명시하세요. 원문 그대로 파일 정리만 할 때는 선택한 목적지만 있으면 되며 작성 템플릿은 필요하지 않습니다. 본문 생성, 이미 작성된 절의 재작성, 병합·분할, 허브 노트 생성은 별도의 명시적 선택 사항이며 정리·lint·리뷰의 부수 효과로 실행되지 않습니다.
 
 ## 스킬 사용하기
 
@@ -293,4 +293,4 @@ agy plugin list --json
 | `send destination must be … under a configured note folder` | `tow send`는 `"scope": "vault"`일 때도 `projects`, `areas`, `resources`, `inbox`로 지정된 폴더 아래에만 쓸 수 있습니다. 원하는 폴더로 보내려면 볼트 설정에서 이 키 중 하나를 해당 폴더 이름으로 지정하세요. |
 | 호스트 할당량 초과 또는 권한 거부 | 호스트에서 해결하되, 승인은 의도한 볼트와 명령 범위로만 제한해 유지하세요. |
 
-위 예시는 macOS의 Claude Code 2.1.310, Codex CLI 0.159.2, Antigravity CLI 1.4.12에서 확인되었습니다. 합성 볼트 검증 결과와 한계는 [평가](../evaluation.md)를 참고하세요. 설치 명령 공식 참고 자료: [Claude Code](https://code.claude.com/docs/en/plugins/publish), [Codex](https://developers.openai.com/plugins/build/plugins), [Antigravity](https://antigravity.google/docs/plugins).
+위 예시는 macOS의 Claude Code 2.1.310, Codex CLI 0.159.2, Antigravity CLI 1.4.12에서 확인되었습니다. 합성 볼트 검증 결과와 한계는 [평가](evaluation.md)를 참고하세요. 설치 명령 공식 참고 자료: [Claude Code](https://code.claude.com/docs/en/plugins/publish), [Codex](https://developers.openai.com/plugins/build/plugins), [Antigravity](https://antigravity.google/docs/plugins).

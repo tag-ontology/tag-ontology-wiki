@@ -2,7 +2,7 @@
 
 이 가이드는 Claude Code, Codex, Google Antigravity에서 **TOW(Tag Ontology for Wiki)**를 활용하는 일상적인 워크플로를 안내합니다.
 
-설치 및 호스트 설정은 [설치 가이드](installation.md)를, 12개 스킬 전체 목록과 헬퍼 명령은 [레퍼런스](reference.md)를 참고하세요. 스킬이 실행 시 직접 읽는 규약 문서는 [방법론](../methodology.md), [내용 보존](../preservation.md), [사후 관리](../post-curation.md)에서 확인할 수 있습니다.
+설치 및 호스트 설정은 [설치 가이드](installation.md)를, 12개 스킬 전체 목록과 헬퍼 명령은 [레퍼런스](reference.md)를 참고하세요. 스킬이 실행 시 직접 읽는 규약 문서는 [방법론](methodology.md), [내용 보존](preservation.md), [사후 관리](post-curation.md)에서 확인할 수 있습니다.
 
 ## 1. 호스트별 스킬 호출 방법
 
@@ -38,4 +38,4 @@
 
 ## 5. 선택적 사후 관리 워크플로
 
-`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`는 사용자가 지정한 템플릿과 건별 명시적 선택에 따라 동작하는 선택형 워크플로입니다. 기본적으로 캡처 정리와 병합은 문장을 다시 쓰거나 버리지 않고 원문을 그대로 옮깁니다. 정확한 경계는 [사후 관리](../post-curation.md)와 [내용 보존](../preservation.md)을 참고하세요.
+`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`는 사용자가 지정한 템플릿과 건별 명시적 선택에 따라 동작하는 선택형 워크플로입니다. 기본적으로 캡처 정리와 병합은 문장을 다시 쓰거나 버리지 않고 원문을 그대로 옮깁니다. 정확한 경계는 [사후 관리](post-curation.md)와 [내용 보존](preservation.md)을 참고하세요.

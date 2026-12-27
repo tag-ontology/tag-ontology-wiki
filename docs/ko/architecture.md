@@ -34,4 +34,4 @@ Obsidian Vault (tow/)  +  Coding Project (.tow/, source files untouched)
 3. **한 번의 검색, 최소한의 열기:** `tow-query`는 볼트와 프로젝트 범위에 걸쳐 `tow search`를 단 한 번 실행하고 답변에 필요한 일치 노트만 열어 전체 볼트 스캔이나 임베딩 파이프라인을 피합니다.
 4. **서드파티 Python 런타임 의존성 없음:** `scripts/tow.py`는 Python 3.10 이상 표준 라이브러리만 사용하므로 별도 가상 환경 없이 macOS, Linux, Windows 호스트에서 즉시 실행됩니다.
 
-로컬 테스트와 기여자 규칙은 [개발 가이드](development.md)와 [평가](../evaluation.md)를 참고하세요.
+로컬 테스트와 기여자 규칙은 [개발 가이드](development.md)와 [평가](evaluation.md)를 참고하세요.
