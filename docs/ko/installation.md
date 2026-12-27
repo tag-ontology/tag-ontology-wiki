@@ -50,7 +50,7 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 ## 볼트 설정하기
 
-TOW 0.6.0은 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다. 기존 `<vault>/.tow/config.json` 및 레거시 볼트도 마이그레이션하기 전까지 계속 읽을 수 있습니다. 설정 파일이 없을 때 적용되는 레거시 호환 기본값은 다음과 같습니다:
+TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다. 기존 `<vault>/.tow/config.json` 및 레거시 볼트도 마이그레이션하기 전까지 계속 읽을 수 있습니다. 설정 파일이 없을 때 적용되는 레거시 호환 기본값은 다음과 같습니다:
 
 ```json
 {
@@ -245,7 +245,7 @@ VAULT="/absolute/path/to/vault"
 "$TOW" --root "$VAULT" ontology show rag --notes --json
 ```
 
-첫 번째 명령은 `category` 필드로 필터링하고, 세 번째 명령은 개념 태그와 그 하위 개념을 따라갑니다. 예시 값은 실제 사전에 등록되어 있어야 합니다. 노트 스캔은 기본적으로 설정된 검색 범위를 사용합니다. PARA 범위에서는 `--all`을 추가하지 않으면 `find`와 `ontology show`가 프로젝트 아카이브 폴더를 건너뛰며, 자유 레이아웃(`vault`) 범위에서는 이력 이름의 폴더도 포함합니다. `find`는 frontmatter 태그만 다루고, `ontology scan`은 frontmatter와 본문 태그를 구분하며, `show`와 `usage`는 둘 다 집계합니다. `show --exact`는 출력되는 노트 경로만 좁히며 읽기 범위나 롤업 집계 수는 줄이지 않으므로 온톨로지 조회 전에 위의 범위 규칙을 따르세요. 자연어 `tow-query`는 속성·본문 태그·텍스트 검색에 네이티브 [Obsidian CLI 검색](https://obsidian.md/help/cli)을 우선 사용하고, 사용할 수 없으면 범위 지정 파일 검색으로 폴백한 뒤 정확한 조건을 검증합니다. 사전이나 초기 설정 없이도 동작하며, 사용자 지정 속성을 보존하고 추론된 후보를 구분해 보여 줍니다. 자세한 내용은 [검색 동작](../../skills/tow-query/SKILL.md)을 참고하세요.
+첫 번째 명령은 `category` 필드로 필터링하고, 세 번째 명령은 개념 태그와 그 하위 개념을 따라갑니다. 예시 값은 실제 사전에 등록되어 있어야 합니다. 노트 스캔은 기본적으로 설정된 검색 범위를 사용합니다. PARA 범위에서는 `--all`을 추가하지 않으면 `find`와 `ontology show`가 프로젝트 아카이브 폴더를 건너뛰며, 자유 레이아웃(`vault`) 범위에서는 이력 이름의 폴더도 포함합니다. `find`는 frontmatter 태그만 다루고, `ontology scan`은 frontmatter와 본문 태그를 구분하며, `show`와 `usage`는 둘 다 집계합니다. `show --exact`는 출력되는 노트 경로만 좁히며 읽기 범위나 롤업 집계 수는 줄이지 않으므로 온톨로지 조회 전에 위의 범위 규칙을 따르세요. 자연어로 요청하는 `tow-query`는 `tow search`를 한 번 실행하고, 그 검색이 `unavailable`로 보고한 부분만 범위를 정한 파일 검색으로 보충합니다. 볼트 검색 속도를 높이려고 선택 기능인 [Obsidian CLI](https://obsidian.md/help/cli)를 쓸 수도 있습니다. 사전이나 초기 설정 없이도 동작하며, 사용자 지정 속성을 보존하고 추론된 후보를 구분해 보여 줍니다. 자세한 내용은 [검색 동작](../../skills/tow-query/SKILL.md)을 참고하세요.
 
 ## 업데이트
 

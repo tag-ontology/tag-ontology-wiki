@@ -50,7 +50,7 @@ Confirm `tow`, version `0.6.1`, and its enabled state where shown. In the new se
 
 ## Configure the vault
 
-TOW 0.6.0 reads `<vault>/tow/config.json` with `"kind": "vault"`. Existing `<vault>/.tow/config.json` and legacy vaults remain readable until migrated. Without a config file, the effective legacy-compatible defaults are:
+TOW reads `<vault>/tow/config.json` with `"kind": "vault"`. Existing `<vault>/.tow/config.json` and legacy vaults remain readable until migrated. Without a config file, the effective legacy-compatible defaults are:
 
 ```json
 {
@@ -245,7 +245,7 @@ For manual searches:
 "$TOW" --root "$VAULT" ontology show rag --notes --json
 ```
 
-The first command filters the `category` field; the third follows concept tags and their narrower concepts. The sample values must exist in your own dictionaries. Note scans default to the configured search scope; In PARA scope, `find` and ontology `show` skip project archive folders unless you add `--all`. Free-form scope keeps history-named folders. `find` covers frontmatter tags only; ontology `scan` separates frontmatter/body tags, while `show` and `usage` aggregate both. `show --exact` narrows note paths, not read scope or rollup counts; use the scope rules above before ontology lookups. Natural-language `tow-query` prefers native [Obsidian CLI search](https://obsidian.md/help/cli) for properties/body tags/text and falls back to scoped file search, then verifies exact conditions. It works without dictionaries or setup, preserves custom properties and separates inferred candidates. See [query behavior](../skills/tow-query/SKILL.md).
+The first command filters the `category` field; the third follows concept tags and their narrower concepts. The sample values must exist in your own dictionaries. Note scans default to the configured search scope; In PARA scope, `find` and ontology `show` skip project archive folders unless you add `--all`. Free-form scope keeps history-named folders. `find` covers frontmatter tags only; ontology `scan` separates frontmatter/body tags, while `show` and `usage` aggregate both. `show --exact` narrows note paths, not read scope or rollup counts; use the scope rules above before ontology lookups. Natural-language `tow-query` runs one `tow search`, uses scoped file search only for the parts that search reports as `unavailable`, and can use the optional [Obsidian CLI](https://obsidian.md/help/cli) to speed up a vault search. It works without dictionaries or setup, preserves custom properties and separates inferred candidates. See [query behavior](../skills/tow-query/SKILL.md).
 
 ## Update
 

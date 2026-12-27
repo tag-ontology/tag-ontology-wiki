@@ -63,7 +63,7 @@ your Obsidian vault & coding projects
 
 | Skill | When to use it | Changes |
 | --- | --- | --- |
-| `tow-setup` | Set up a vault, connect it for project use, or register project metadata | Inspects names first; writes only approved `.tow/` metadata or personal connection settings |
+| `tow-setup` | Set up a vault, connect it for project use, or register project metadata | Inspects names first; writes only approved `tow/` or `.tow/` files or personal connection settings |
 | `tow-send-vault` | Send selected project content to the connected vault | Creates a new note after approval; preserves the selected body unless a transformation is requested |
 | `tow-query` | Find documents using natural-language conditions, custom properties, tags or text | Read-only; one `tow search` query (AND, OR, NOT) over concepts, titles, text and fields; lists matches and opens only the notes it describes in the answer |
 | `tow-check` | Check frontmatter, Markdown, math, code, tables and references | Reports first; selected syntax fixes preserve prose, payloads and values |
@@ -195,7 +195,7 @@ Run TOW `lint` only for adopted TOW metadata; dictionary checks apply only to in
 | [Content Preservation](docs/preservation.md) · [Post-Curation](docs/post-curation.md) | Byte-verified preservation rules and optional aftercare boundaries |
 | [Evaluation & Verification Limits](docs/evaluation.md) | Recorded host evaluation scenarios and verification scope |
 
-Detailed guides are maintained in English and shared by every README edition.
+Detailed guides are maintained in English, with a Korean edition in [`docs/ko/`](docs/ko).
 
 ## Contributing
 

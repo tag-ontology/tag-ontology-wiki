@@ -63,7 +63,7 @@ tu bóveda de Obsidian y proyectos de programación
 
 | Habilidad | Cuándo usarla | Cambios |
 | --- | --- | --- |
-| `tow-setup` | Configurar una bóveda, conectarla para usarla desde un proyecto o registrar metadatos del proyecto | Inspecciona primero los nombres; solo escribe metadatos `.tow/` aprobados o la conexión personal |
+| `tow-setup` | Configurar una bóveda, conectarla para usarla desde un proyecto o registrar metadatos del proyecto | Inspecciona primero los nombres; solo escribe archivos `tow/` o `.tow/` aprobados o la conexión personal |
 | `tow-send-vault` | Enviar contenido seleccionado del proyecto a la bóveda conectada | Crea una nota nueva tras la aprobación; conserva el cuerpo seleccionado salvo que se pida transformarlo |
 | `tow-query` | Buscar documentos mediante condiciones en lenguaje natural, propiedades personalizadas, etiquetas o texto | Solo lectura; una consulta de `tow search` (AND, OR, NOT) sobre conceptos, títulos, texto y campos; muestra coincidencias y solo abre las notas que describe en la respuesta |
 | `tow-check` | Comprobar frontmatter, Markdown, fórmulas, código, tablas y referencias | Primero informa; las correcciones de sintaxis seleccionadas conservan la prosa, el contenido y los valores |
@@ -187,7 +187,7 @@ Ejecuta `lint` de TOW solo para los metadatos de TOW que hayas adoptado; las com
 - [Conservación del contenido](../docs/preservation.md) y [curación posterior opcional](../docs/post-curation.md)
 - [Evaluación y límites de verificación](../docs/evaluation.md)
 
-Las guías detalladas se mantienen en inglés y son compartidas por todas las ediciones del README.
+Las guías detalladas se mantienen en inglés, con una edición en coreano en [`docs/ko/`](../docs/ko).
 
 ## Contribuir
 

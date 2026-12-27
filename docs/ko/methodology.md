@@ -69,7 +69,7 @@ TOW="<plugin-root>/scripts/tow.py"
 | `tow verify-body <before> <after>` | 메타데이터만 바꾼 뒤 볼트 안 스냅샷 둘의 본문을 바이트 단위로 정확히 비교합니다. 읽기 전용이며 CLI나 사전이 필요 없습니다 |
 | `tow lint [path…]` | 분류 필드와 태그 수를 검사합니다(레시피 §3, §4). 문제가 없으면 `OK`, 읽은 노트가 없으면 `no notes checked`를 출력합니다 |
 | `tow find [<prefix>] [--type …] [--status …] [--kind …] [--tag …] [--all]` | 카테고리 접두어, 프론트매터 필드, 태그의 모든 조건에 맞는 볼트 노트를 찾습니다. 해당하는 `tow search` 필드 질의의 단축 명령입니다. |
-| `tow ontology <command> [arg…]` | 볼트의 설정으로 [`tag-ontology` CLI](https://github.com/tag-ontology/obsidian-tag-ontology)를 실행합니다 |
+| `tow ontology <command> [arg…]` | 볼트의 설정으로 [`tag-ontology` CLI](https://github.com/tag-ontology/tag-ontology)를 실행합니다 |
 
 헬퍼는 다음 순서로 볼트를 찾습니다: `--root` → 가장 가까운 상위 볼트(`tow/config.json`, `.tow/config.json`, 0.4.x 표식 순) → `$TOW_VAULT` → `~/.tow/config.json`. 현재 볼트가 개인 연결보다 우선하고, `--root`는 명시적 지정입니다. 레거시 표식은 `tow.json`, 비어 있지 않은 `Tag-Dictionary.json`, `Category-Dictionary.md`입니다. 빈 `{}` `Tag-Dictionary.json`만 있으면 플러그인의 시작 파일이므로 표식이 아닙니다. 볼트도 개인 연결도 없으면 `no vault found; run tow-setup` 오류가 납니다. 상위 폴더 검색은 홈 폴더 아래에서 멈춥니다. 현재 폴더로 대체하거나 `.obsidian`으로 추론하지 않으며, Obsidian에서 열려 있는 볼트로 추측하지도 않습니다. 볼트 관리용 쓰기 명령은 볼트에서만 쓸 수 있고, `tow lookup`과 프로젝트 워크플로는 프로젝트에서 실행할 수 있습니다.
 

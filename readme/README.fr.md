@@ -63,7 +63,7 @@ votre coffre Obsidian et vos projets de développement
 
 | Compétence | Quand l'utiliser | Changements |
 | --- | --- | --- |
-| `tow-setup` | Configurer un coffre, le connecter pour un projet ou enregistrer les métadonnées du projet | Inspecte d'abord les noms ; écrit uniquement les métadonnées `.tow/` approuvées ou la connexion personnelle |
+| `tow-setup` | Configurer un coffre, le connecter pour un projet ou enregistrer les métadonnées du projet | Inspecte d'abord les noms ; écrit uniquement les fichiers `tow/` ou `.tow/` approuvés ou la connexion personnelle |
 | `tow-send-vault` | Envoyer le contenu sélectionné du projet vers le coffre connecté | Crée une nouvelle note après approbation ; préserve le corps sélectionné sauf transformation demandée |
 | `tow-query` | Trouver des documents à partir de conditions en langage naturel, de propriétés personnalisées, de tags ou de texte | Lecture seule ; une requête `tow search` (AND, OR, NOT) sur les concepts, titres, texte et champs ; liste les correspondances et n'ouvre que les notes qu'elle décrit dans la réponse |
 | `tow-check` | Vérifier le frontmatter, Markdown, les formules, le code, les tableaux et les références | Produit d'abord un rapport ; les corrections de syntaxe sélectionnées préservent le texte, le contenu et les valeurs |
@@ -187,7 +187,7 @@ Exécutez `lint` de TOW uniquement pour les métadonnées TOW adoptées ; les v�
 - [Préservation du contenu](../docs/preservation.md) et [curation ultérieure facultative](../docs/post-curation.md)
 - [Évaluation et limites de vérification](../docs/evaluation.md)
 
-Les guides détaillés sont maintenus en anglais et partagés par toutes les éditions du README.
+Les guides détaillés sont maintenus en anglais, avec une édition coréenne dans [`docs/ko/`](../docs/ko).
 
 ## Contribuer
 
