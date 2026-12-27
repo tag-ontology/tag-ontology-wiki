@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import subprocess
 import tempfile
 from collections.abc import Mapping
@@ -81,10 +82,28 @@ def vault_candidates(root: Path, cfg: Mapping[str, str]) -> Candidates:
     return Candidates(walk(), not git_present, [] if not git_present else [GIT_UNAVAILABLE])
 
 
-def _plain_files(root: Path, paths: list[str]) -> list[str]:
-    """Paths that are still files and not reached through a symbolic link, which the CLI refuses."""
+def _plain_files(root: Path, paths: list[str]) -> tuple[list[str], int]:
+    """Paths that are still files and not reached through a symbolic link, and how many can't be read.
+
+    The CLI refuses links, and stops at a document it can't read.
+    """
     real = Path(os.path.realpath(root))
-    return [path for path in paths if (real / path).is_file() and os.path.realpath(real / path) == str(real / path)]
+    files: list[str] = []
+    closed = 0
+    for path in paths:
+        try:
+            if not stat.S_ISREG(os.stat(real / path).st_mode) or os.path.realpath(real / path) != str(real / path):
+                continue
+        except PermissionError:
+            closed += 1
+            continue
+        except OSError:
+            continue
+        if os.access(real / path, os.R_OK):
+            files.append(path)
+        else:
+            closed += 1
+    return files, closed
 
 
 def _run(
@@ -161,11 +180,11 @@ def cmd_search(
         kept = {key: value for key, value in found.items() if key not in ("schemaVersion", "command", "ok", "issues")}
         sources.append({"source": name, **kept, **({"issues": found["issues"]} if found.get("issues") else {})})
 
-    def readable_files(name: str, root: Path, files: list[str]) -> list[str]:
-        allowed = [path for path in files if os.access(root / path, os.R_OK)]
-        if len(allowed) < len(files):
-            unavailable.append(f"{name}: no permission to read {len(files) - len(allowed)} document(s)")
-        return allowed
+    def readable_files(name: str, root: Path, paths: list[str]) -> list[str]:
+        files, closed = _plain_files(root, paths)
+        if closed:
+            unavailable.append(f"{name}: no permission to read {closed} document(s)")
+        return files
 
     if source != "project":
         candidates = vault_candidates(vault, cfg)
@@ -176,8 +195,8 @@ def cmd_search(
         else:
             dictionary = vault / cfg["tagDictionary"]
             known = ["--dictionary", str(dictionary)] if dictionary.is_file() else []
-            files = _plain_files(vault, candidates.paths)
-            search("vault", [*vault_args, *known], readable_files("vault", vault, files))
+            files = readable_files("vault", vault, candidates.paths)
+            search("vault", [*vault_args, *known], files)
 
     if source != "vault" and unregistered is not None:
         unavailable.append(unregistered_message(unregistered))
@@ -195,8 +214,8 @@ def cmd_search(
             # A document outside Git is read only when the user had it tagged.
             readable = [path for status, path in listed if status == "tracked" or path in approved]
             tags = [arg for overlay in overlays for arg in ("--tags-file", str(overlay))]
-            files = _plain_files(root, readable)
-            search("project", ["--root", str(root), *tags], readable_files("project", root, files), entries)
+            files = readable_files("project", root, readable)
+            search("project", ["--root", str(root), *tags], files, entries)
             if left := len(listed) - len(readable):
                 unavailable.append(
                     f"project: {left} untracked or ignored document(s) not searched; tow project files lists them"

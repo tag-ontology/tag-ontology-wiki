@@ -247,13 +247,25 @@ def test_a_note_without_read_permission_does_not_stop_the_search(
     root = make_vault(tmp_path)
     write_note(root, "projects/open.md", "text")
     write_note(root, "projects/closed.md", "text")
+    git(root, "init")
+    (root / "projects/folder").mkdir()
+    write_note(root, "projects/folder/inside.md", "text")
+    git(root, "add", ".")
     log = recorder(tmp_path, monkeypatch)
     monkeypatch.chdir(root)
 
     def access(path: Path, mode: int) -> bool:
         return path.name != "closed.md"
 
+    see = os.stat
+
+    def closed_folder(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        if str(path).endswith("inside.md"):
+            raise PermissionError(path)
+        return see(path, *args, **kwargs)
+
     monkeypatch.setattr(os, "access", access)
+    monkeypatch.setattr(os, "stat", closed_folder)
     assert tow.main(["search", "--body", "text"]) == 0
     assert calls(log)[0]["files"] == ["projects/open.md"]
-    assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: no permission to read 1 document(s)"]
+    assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: no permission to read 2 document(s)"]
