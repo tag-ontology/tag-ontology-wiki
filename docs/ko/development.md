@@ -51,4 +51,4 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist
 
 - **런타임 문서 경로 안정성 유지:** 스킬은 실행 시 `docs/methodology.md`, `docs/recipe.md`, `docs/preservation.md`, `docs/post-curation.md`를 직접 읽으며, `methodology.md`는 `docs/` 위치를 기준으로 플러그인 루트를 계산합니다.
 - **README 번역본 동기화 유지:** `tests/test_documentation.py`는 모든 `readme/README.<lang>.md` 번역본이 동일한 설치·업데이트 명령, 스킬 표, 유효한 상대 링크를 유지하는지 검증합니다.
-- **합성 픽스처로 스킬 동작 검증:** 자동화된 Python 검사만으로는 LLM이 프롬프트 규칙을 따르는지 증명할 수 없습니다. 스킬 지침을 수정할 때는 [평가](../evaluation.md)와 [보존 평가](../preservation-evaluation.md) 절차를 따르세요.
+- **합성 픽스처로 스킬 동작 검증:** 자동화된 Python 검사만으로는 LLM이 프롬프트 규칙을 따르는지 증명할 수 없습니다. 스킬 지침을 수정할 때는 [평가](evaluation.md)와 [보존 평가](../preservation-evaluation.md) 절차를 따르세요.

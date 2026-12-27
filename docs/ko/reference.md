@@ -1,6 +1,6 @@
 # 레퍼런스: 스킬, 헬퍼 CLI 및 규약
 
-**TOW(Tag Ontology for Wiki)**의 전체 스킬 색인과 파일·헬퍼 레퍼런스입니다. 스킬이 실행 시 직접 읽는 정확한 규칙은 [방법론](../methodology.md)과 [레시피](../recipe.md)를 참고하세요.
+**TOW(Tag Ontology for Wiki)**의 전체 스킬 색인과 파일·헬퍼 레퍼런스입니다. 스킬이 실행 시 직접 읽는 정확한 규칙은 [방법론](methodology.md)과 [레시피](../recipe.md)를 참고하세요.
 
 ## 전체 12개 에이전트 스킬
 
@@ -45,8 +45,8 @@ your Obsidian vault & coding projects
 
 ## 정규 런타임 규약 문서
 
-- [볼트 규약 및 헬퍼 명령 (`methodology.md`)](../methodology.md)
+- [볼트 규약 및 헬퍼 명령 (`methodology.md`)](methodology.md)
 - [선택적 정리 레시피 (`recipe.md`)](../recipe.md)
-- [내용 보존 계약 (`preservation.md`)](../preservation.md)
-- [선택적 사후 관리 규칙 (`post-curation.md`)](../post-curation.md)
-- [평가 및 검증 한계 (`evaluation.md`)](../evaluation.md)
+- [내용 보존 계약 (`preservation.md`)](preservation.md)
+- [선택적 사후 관리 규칙 (`post-curation.md`)](post-curation.md)
+- [평가 및 검증 한계 (`evaluation.md`)](evaluation.md)
