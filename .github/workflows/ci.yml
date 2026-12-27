@@ -33,6 +33,15 @@ jobs:
         with:
           python-version: "3.14"
       - run: uv sync --locked
+      # search-docs isn't on npm yet, so the core is built from the commit this branch was written for.
+      # Once it is published: raise DEFAULT_CLI, set TOW_TAG_ONTOLOGY to the same npx command and drop these two steps.
+      - uses: actions/checkout@v7
+        with:
+          repository: tag-ontology/tag-ontology
+          ref: fd25b29ff487b9d8b55a812390eced6c2b563089
+          path: core
+      - run: npm ci && npm run build
+        working-directory: core
       - run: uv run pytest tests/test_cli_integration.py
         env:
-          TOW_TAG_ONTOLOGY: npx --yes tag-ontology@0.7.0
+          TOW_TAG_ONTOLOGY: node ${{ github.workspace }}/core/packages/tag-ontology/dist/cli/main.js
