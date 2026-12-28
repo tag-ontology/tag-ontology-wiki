@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tag-ontology/tag-ontology
-          ref: 70555b7fe7d0eb2d4109682bc4132e2d7a9dbbbd
+          ref: 5ab5f0aeeb4e3cc5b8fcb2ae6681b00c4a51e819
           path: core
       - run: npm ci && npm run build
         working-directory: core
