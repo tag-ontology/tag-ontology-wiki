@@ -24,7 +24,7 @@ description: >-
 
 1. **Search once, then read.** Run one `tow search` with the conditions that fit and read its cards before you choose the next search. A note must meet every condition:
    - `--body "<words>"`: words in the title and text, best matches first. The usual start: two to five telling words, in the language of the notes, not the whole question. `'"exact phrase"'` finds text as written.
-   - `--tags "<condition>"`: `AND`, `OR`, `NOT`, `( )`. A tag brings its aliases and narrower tags; `=tag` is that tag alone.
+   - `--tags "<condition>"`: `AND`, `OR`, `NOT`, `( )`. A tag brings its aliases and narrower tags; `=tag` is that tag alone. Start here when the user names a tag, even one they aren't sure how to spell: an unknown tag is answered with similar ones to try.
    - `--where "<name>=<value>"` (or `!=`, repeatable): any frontmatter property. `category=dev` also finds `dev/git`.
    - `--title "<words>"`, `--about "<words>"` (title and description), `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`.
 

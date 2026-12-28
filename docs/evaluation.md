@@ -251,3 +251,17 @@ Natural requests without naming a skill file, so each host chose the installed s
 - The four skills pointed only to the shared search policy; 0.5.10 names a `tow search` query in each. With those skills, Flash used `tow search` in all four; Sonnet could not be rerun (quota).
 - When a run was given both the vault copy and the repository as workspace folders, Antigravity ran commands from the repository, resolved the real vault, and then looked through unrelated local folders while reconciling the two. No file was changed. Folder access outside the vault is a host permission matter; later runs gave only the copy.
 
+## Release requests — 0.7.0 candidate (2026-12-28)
+
+The three requests of [CONTRIBUTING.md](../CONTRIBUTING.md), once per host on a Git copy of the synthetic fixture vault, with a local build of `tag-ontology` 0.8.0. Claude Code ran `claude-haiku-5-5` with the candidate as a plugin. Codex ran `gpt-6-luna` (medium, `-s read-only`) and was pointed at the candidate's `SKILL.md`. No file changed.
+
+| Request | Claude Haiku 5.5 | GPT-6 Luna |
+| --- | --- | --- |
+| notes about RAG, in the vault | found both notes; 5 `tow search` and 1 `search-tags`, 5 notes opened | host search instead of `tow search`, saying it couldn't reach `tow.py`; listed 7 candidates with both notes, opened none |
+| "the tag was `chunkng`" | host search only; found the note | unknown tag, took the suggested `chunking`, then its broader tag; found the note |
+| notes about RAG, from an unregistered project | one search, one note opened, neither RAG note found; said the project was not searched | same |
+
+- The first round found two defects, fixed in the candidate: results from a project didn't say which folder their paths start from, so Luna could not open the note, and a misspelled tag got no suggestion. The table shows the round after the fixes; the misspelled-tag row was run once more after the skill said to start with `--tags` when the user names a tag.
+- In the first round Haiku found both RAG notes from the project with six searches, and used eight in the vault: more than the limit of five.
+- One word (`RAG`) finds only the note that has it in its text. The two RAG notes say "retrieval-augmented generation" or carry the tag, so a run that stops after one search misses them.
+- Comparisons with no skill on a real vault, on three small models and on Opus, did not show that TOW finds more notes. This release makes no such claim.
