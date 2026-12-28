@@ -233,3 +233,18 @@ test('a project keeps its own names for a tag that the vault renamed', context =
   assert.deepEqual(tags(project).gg?.aliases, ['retrieval-augmented-generation', 'rag', 'our-name']);
   assert.match(ok(['search', '--tags', 'our-name', '--source', 'project'], project), /docs\/a\.md/);
 });
+
+test('a project follows a vault rename that only changes the case', context => {
+  const { vault, project, tags, ok, tow, file } = setUp(context);
+  write(vault, { 'tow/tag-dictionary.json': { RAG: { description: 'r', broader: [] } } });
+  git(project, 'add', 'docs');
+  write(project, { '.tow/documents.json': {} });
+  ok(['set', 'docs/a.md', '--add', 'tags=RAG', '--apply'], project);
+  ok(['dict', 'edit', 'RAG', '--add', 'alias=our-name', '--apply'], project);
+  ok(['dict', 'rename', 'RAG', 'rag', '--apply']);
+  assert.match(tow(project, ['check'], { TOW_VAULT: vault }).out, /tow dict rename RAG rag follows it/);
+  ok(['dict', 'rename', 'RAG', 'rag', '--apply'], project);
+  assert.deepEqual(tags(project), { rag: { description: 'r', broader: [], aliases: ['our-name'] } });
+  assert.deepEqual((JSON.parse(file('.tow/documents.json', project)) as Record<string, { tags: string[] }>)['docs/a.md']?.tags, ['rag']);
+  assert.equal(tow(project, ['check'], { TOW_VAULT: vault }).code, 0);
+});

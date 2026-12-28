@@ -144,7 +144,8 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     const from = known(first);
     if (command === 'rename') {
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
-      if (vaults === to && !Object.hasOwn(now, to)) {
+      // A name that differs only in case is the same entry, and is renamed like any other below.
+      if (vaults === to && !Object.hasOwn(now, to) && from.toLowerCase() !== to.toLowerCase()) {
         if (taken !== undefined && taken !== from) throw new ConfigError(`${to} is another name of ${taken} in this project; tow dict edit ${taken} --remove alias=${to} frees it`);
         // The vault renamed it: the project takes the vault's entry in place of its old copy.
         const freed = { ...now, [from]: { ...now[from]!, aliases: aliasesOf(now[from]).filter(name => name.toLowerCase() !== to.toLowerCase()) } };

@@ -9846,7 +9846,7 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
     const from = known(first);
     if (command === "rename") {
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
-      if (vaults === to && !Object.hasOwn(now, to)) {
+      if (vaults === to && !Object.hasOwn(now, to) && from.toLowerCase() !== to.toLowerCase()) {
         if (taken !== void 0 && taken !== from) throw new ConfigError(`${to} is another name of ${taken} in this project; tow dict edit ${taken} --remove alias=${to} frees it`);
         const freed = { ...now, [from]: { ...now[from], aliases: aliasesOf(now[from]).filter((name) => name.toLowerCase() !== to.toLowerCase()) } };
         base = { ...freed, ...fromVault(above, freed, [to]) };
