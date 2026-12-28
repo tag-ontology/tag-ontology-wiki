@@ -55,6 +55,7 @@ test("another program's tow is left as it is", context => {
 test("another program's tow elsewhere in PATH is not hidden, and one whose disk is missing is not replaced", context => {
   const { tow, launcher, bin, at, PATH } = setUp(context);
   const other = write(join(at, 'other'), { [WINDOWS ? 'tow.cmd' : 'tow']: 'other' });
+  if (!WINDOWS) chmodSync(join(other, 'tow'), 0o755);
   for (const path of [`${PATH}${delimiter}${other}`, `${other}${delimiter}${PATH}`]) {
     for (const more of [[], ['--apply']]) {
       const { code, out } = tow(['install', '--agents', 'none', ...more], { PATH: path, Path: path });
@@ -69,6 +70,21 @@ test("another program's tow elsewhere in PATH is not hidden, and one whose disk 
   assert.match(tow(['install', '--agents', 'none', '--apply']).out, /belongs to another program/);
   assert.match(tow(['uninstall', '--apply']).out, /belongs to another program/);
   assert.equal(readlinkSync(launcher), join(at, 'missing', 'tow'));
+});
+
+test('folders and files that can\'t be read don\'t stop the installation', { skip: WINDOWS || process.getuid?.() === 0 }, context => {
+  const { tow, launcher, at, PATH } = setUp(context);
+  const locked = write(join(at, 'locked'), { tow: 'x' }), other = write(join(at, 'other'), { tow: 'x' }), data = write(join(at, 'data'), { tow: 'x' });
+  chmodSync(join(other, 'tow'), 0o111);
+  chmodSync(join(data, 'tow'), 0o644);
+  chmodSync(locked, 0);
+  try {
+    const path = `${locked}${delimiter}${data}${delimiter}${PATH}`;
+    assert.match(tow(['install', '--agents', 'none', '--apply'], { PATH: `${path}${delimiter}${other}` }).out, /tow already runs .*other/);
+    assert.equal(tow(['install', '--agents', 'none'], { PATH: path }).code, 0);
+    assert.match(tow(['install', '--agents', 'none', '--apply'], { PATH: path }).out, /registered at/);
+    assert.equal(existsSync(launcher), true);
+  } finally { chmodSync(locked, 0o755); }
 });
 
 test('the registered tow runs the newest plugin of any agent, also after an update', context => {
@@ -170,6 +186,7 @@ test('it says when typing tow would not find it', { skip: WINDOWS }, context => 
   assert.match(out, /is not in PATH.*export PATH/s);
   // Another program that comes to stand before it later.
   const other = write(join(at, 'other'), { tow: 'x' });
+  chmodSync(join(other, 'tow'), 0o755);
   assert.match(tow(['install', '--agents', 'none', '--apply'], { PATH: `${other}${delimiter}${PATH}` }).out, /typing tow runs .*other/);
 });
 

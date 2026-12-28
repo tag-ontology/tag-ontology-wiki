@@ -8123,7 +8123,7 @@ function matchingLine(body, query) {
 
 // src/agents.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { chmodSync, existsSync as existsSync2, lstatSync, mkdirSync, readdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, existsSync as existsSync2, lstatSync, mkdirSync, readdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { delimiter, join as join2 } from "node:path";
 
@@ -8371,11 +8371,19 @@ var compareVersions = (a, b) => {
 };
 var installed = (agent) => agent.folders().filter((folder2) => !existsSync2(join2(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
 var searchPath = () => (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+var runs = (file) => {
+  try {
+    accessSync(file, constants.X_OK);
+    return isFile(file);
+  } catch {
+    return false;
+  }
+};
 function onPath(command, suits = () => true) {
   const endings = WINDOWS ? [".exe", ".cmd", ".bat", ""] : [""];
   for (const folder2 of searchPath()) for (const ending of endings) {
     const file = join2(folder2, command + ending);
-    if (isFile(file) && suits(file)) return file;
+    if (runs(file) && suits(file)) return file;
   }
   return null;
 }
@@ -8394,6 +8402,13 @@ var current = (path) => {
   }
 };
 var isOurs = (text) => text.split("\n", 2).some((line) => line.includes(MARK.slice(3)));
+var isOurFile = (path) => {
+  try {
+    return isOurs(readFileSync2(path, "utf8"));
+  } catch {
+    return false;
+  }
+};
 function register(plugin2, apply) {
   const files = launchers(plugin2).map((file) => ({ ...file, now: current(file.path) }));
   const foreign = files.find(({ now }) => now !== null && !isOurs(now));
@@ -8401,7 +8416,7 @@ function register(plugin2, apply) {
     console.log(`tow command: not registered; ${foreign.path} belongs to another program and was left as it is`);
     return null;
   }
-  const other = files.every(({ now }) => now === null) ? onPath("tow", (file) => !isOurs(current(file) ?? "")) : null;
+  const other = files.every(({ now }) => now === null) ? onPath("tow", (file) => !isOurFile(file)) : null;
   if (other !== null) {
     console.log(`tow command: not registered; tow already runs ${other}, another program. TOW's skills work without the command`);
     return null;
@@ -8431,7 +8446,7 @@ function answers(path) {
     return false;
   }
   const first = onPath("tow");
-  if (first !== null && isOurs(current(first) ?? "")) return true;
+  if (first !== null && isOurFile(first)) return true;
   if (first !== null) console.log(`tow command: typing tow runs ${first}, another program; put ${folder()} before it in PATH`);
   else {
     console.log(`tow command: ${folder()} is not in PATH, so typing tow doesn't find it yet; add it yourself, then start a new terminal and agent session:`);
@@ -9066,7 +9081,7 @@ function readNotes(root, options = {}) {
 }
 
 // src/files.ts
-import { accessSync, constants, existsSync as existsSync3, readdirSync as readdirSync4, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
+import { accessSync as accessSync2, constants as constants2, existsSync as existsSync3, readdirSync as readdirSync4, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
 import { dirname as dirname3, join as join5 } from "node:path";
 var GIT_UNAVAILABLE = "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched";
 var byCodeUnit2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -9114,7 +9129,7 @@ function plainFiles(root, paths) {
     const file = join5(base, path);
     try {
       if (!statSync3(file).isFile() || realpathSync2(file) !== file) continue;
-      accessSync(file, constants.R_OK);
+      accessSync2(file, constants2.R_OK);
       files.push(path);
     } catch (error) {
       const code = error instanceof Error && "code" in error ? error.code : "";

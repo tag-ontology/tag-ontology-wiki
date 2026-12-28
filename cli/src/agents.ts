@@ -2,7 +2,7 @@
 // Agents copy a plugin into their own folder, so each one is asked with its own official commands; no settings of
 // theirs are edited here.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ConfigError, isFile, messageOf } from './places.ts';
@@ -68,11 +68,15 @@ const installed = (agent: Agent): string | null => agent.folders()
   .map(versionOf).filter(version => version !== null).sort(compareVersions).at(-1) ?? null;
 
 const searchPath = (): string[] => (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+// As a shell looks: it passes over folders it can't enter and files it can't run.
+const runs = (file: string): boolean => {
+  try { accessSync(file, constants.X_OK); return isFile(file); } catch { return false; }
+};
 function onPath(command: string, suits: (file: string) => boolean = () => true): string | null {
   const endings = WINDOWS ? ['.exe', '.cmd', '.bat', ''] : [''];
   for (const folder of searchPath()) for (const ending of endings) {
     const file = join(folder, command + ending);
-    if (isFile(file) && suits(file)) return file;
+    if (runs(file) && suits(file)) return file;
   }
   return null;
 }
@@ -93,6 +97,9 @@ const current = (path: string): string | null => {
   }
 };
 const isOurs = (text: string): boolean => text.split('\n', 2).some(line => line.includes(MARK.slice(3)));
+const isOurFile = (path: string): boolean => {
+  try { return isOurs(readFileSync(path, 'utf8')); } catch { return false; }
+};
 
 // Returns the launcher's path, or null when the place belongs to another program.
 function register(plugin: string, apply: boolean): string | null {
@@ -103,7 +110,7 @@ function register(plugin: string, apply: boolean): string | null {
     return null;
   }
   // Registering would hide the other program, or be hidden by it.
-  const other = files.every(({ now }) => now === null) ? onPath('tow', file => !isOurs(current(file) ?? '')) : null;
+  const other = files.every(({ now }) => now === null) ? onPath('tow', file => !isOurFile(file)) : null;
   if (other !== null) {
     console.log(`tow command: not registered; tow already runs ${other}, another program. TOW's skills work without the command`);
     return null;
@@ -135,7 +142,7 @@ function answers(path: string): boolean {
     return false;
   }
   const first = onPath('tow');
-  if (first !== null && isOurs(current(first) ?? '')) return true;
+  if (first !== null && isOurFile(first)) return true;
   if (first !== null) console.log(`tow command: typing tow runs ${first}, another program; put ${folder()} before it in PATH`);
   else {
     console.log(`tow command: ${folder()} is not in PATH, so typing tow doesn't find it yet; add it yourself, then start a new terminal and agent session:`);
