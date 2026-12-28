@@ -106,7 +106,7 @@ test('check finds what the vault renamed, and a project follows it', context => 
   write(project, { '.tow/documents.json': {} });
   ok(['set', 'docs/a.md', '--add', 'tags=rag', '--add', 'tags=search', '--apply'], project);
   const check = () => tow(project, ['check'], { TOW_VAULT: vault });
-  assert.deepEqual([check().code, check().out], [0, 'OK\n']);
+  assert.deepEqual([check().code, check().out.trim()], [0, 'OK']);
   ok(['dict', 'rename', 'rag', 'grounded-generation', '--apply']);
   ok(['dict', 'rename', 'search', 'finding', '--no-alias', '--apply']);
   ok(['dict', 'edit', 'ai', '--set', 'description=changed', '--apply']);
