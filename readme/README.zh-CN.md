@@ -16,7 +16,7 @@
 
 用于连接 Obsidian vault 与编码项目的智能体技能插件：无需建立索引即可按相关度搜索两处内容，在项目 `.tow/` 元数据中为文档添加标签，并将选定内容发送为新的 vault 笔记。项目文档不会被修改；vault 维护工作会保留内容。可在 Claude Code、Codex 和 Google Antigravity 中使用。
 
-> **版本：** 0.7.0。
+> **版本：** 0.8.0。
 
 ## 为什么创建 TOW？
 
@@ -47,13 +47,13 @@ TOW 是 Tag Ontology 生态系统中的**AI 智能体客户端**——让 Claude
 
 TOW 为本地智能体宿主安装十二项工作流程。vault 专用流程管理 Obsidian 笔记；在项目中，`tow-query` 会同时搜索已连接的 vault 和当前项目，`tow-send-vault` 则在批准后将选定内容创建为新的 vault 笔记。项目标签和哈希保存在项目 `.tow/` 元数据中，不会修改项目文档。
 
-插件包含技能、共享约定和 Python 辅助脚本 [`scripts/tow.py`](../scripts/tow.py)。该脚本检查分类规则，并调用 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm CLI 来解析笔记、查询标签及验证或修改词典。模型和文件工具由智能体宿主提供。
+插件包含技能、共享约定，以及供智能体使用的命令 `tow`（[`scripts/tow.js`](../scripts/tow.js)）。`tow` 搜索笔记和项目文档，检查分类规则，并通过包内自带的 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) 读取和修改标签词典。模型和文件工具由智能体宿主提供。
 
 将 TOW 与 [Obsidian 插件](https://github.com/tag-ontology/obsidian-tag-ontology)或 [VS Code 扩展](https://github.com/tag-ontology/vscode-tag-ontology)配合使用，即可在交互式图谱中直观探索和编辑同一套标签层级。
 
 ```text
-tag-ontology CLI          词典检查、查询、编辑和笔记解析
-      ▲  npx tag-ontology … --json
+tag-ontology              词典检查、查询、编辑和笔记解析
+      ▲  内置于 scripts/tow.js
 tow（本插件）             vault 约定检查、智能体技能
       ▲  Claude Code / Codex / Antigravity
 你的 Obsidian vault 与编码项目
@@ -88,11 +88,11 @@ tow（本插件）             vault 约定检查、智能体技能
 
 - 支持插件的 Claude Code、Codex 或 Google Antigravity
 - 从 GitHub 安装时需要 Git
-- 使用可选的 `tag-ontology` 解析或本体功能时，需要 Node.js 22.18 或更高版本，且 npm/npx 在 `PATH` 中
+- Node.js 22.18 或更高版本
 - Obsidian CLI 为可选项；原生搜索要求启用 CLI，且运行中的应用可访问目标 vault。没有 CLI 时仍可使用文件搜索
-- Python 3.10 或更高版本（仅使用标准库）
+- Python 3.10 或更高版本，用于搜索、安装和更新以外的命令（仅使用标准库）
 
-技能读取你限定范围内的 vault 文件，并仅应用你批准的修改。智能体宿主根据自身的模型和隐私设置处理打开的笔记内容。TOW 没有托管后端；npm 下载固定版本的 CLI，文件访问由宿主管理。
+技能读取你限定范围内的 vault 文件，并仅应用你批准的修改。智能体宿主根据自身的模型和隐私设置处理打开的笔记内容。TOW 没有托管后端；运行命令时不会下载任何内容，文件访问由宿主管理。
 
 ## 从 GitHub 安装
 
@@ -167,14 +167,14 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 ## CLI 与设置检查
 
-辅助脚本使用 `npx --yes tag-ontology@0.8.0`；npm 在需要时下载该确切版本。手动运行辅助命令时，使用已安装的 `scripts/tow.py` 路径。约定中的 `tow` 是该路径的简写。
+智能体使用 `tow` 命令。通过 `tow-setup` 注册一次后，它始终运行已安装的插件，因此更新插件就会更新命令。`tow install` 还会把 TOW 安装到你的其他智能体，`tow update` 会更新所有智能体中的 TOW；在加上 `--apply` 之前，两者都只显示计划。不注册也可以用 `node <plugin>/scripts/tow.js` 完成同样的操作。`tow help` 列出所有命令。项目命令在项目中运行；指定 vault 时使用 `--root <vault>`。
 
-TOW 0.7.0 和 `tag-ontology` 0.8.0 均没有 `doctor` 命令。先运行：
+TOW 0.8.0 和 `tag-ontology` 0.8.0 均没有 `doctor` 命令。先运行：
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
 仅对采用 TOW 元数据的笔记运行 TOW `lint`；词典检查仅适用于已初始化的本体功能。缺少未选用的可选元数据或词典，并不表示安装失败。然后按[设置检查](../docs/installation.md#check-the-setup)验证插件、配置、词典和笔记标签。`lint` 检查分类字段和标签数量，检查技能还逐篇检查格式与引用。仅有 lint 通过并不代表完成了技能的全部检查。

@@ -16,7 +16,7 @@
 
 Obsidian vault と開発プロジェクトを接続するエージェントスキルプラグインです。索引を作らずに両方を関連度の高い順に検索し、プロジェクトの `.tow/` メタデータで文書にタグを付け、選択した内容を新しい vault ノートとして送信します。プロジェクト文書は変更せず、vault の保守作業では内容を保持します。Claude Code、Codex、Google Antigravity で動作します。
 
-> **バージョン:** 0.7.0。
+> **バージョン:** 0.8.0。
 
 ## なぜ TOW を作ったのか
 
@@ -47,13 +47,13 @@ TOW は Tag Ontology エコシステムの **AI エージェントクライア�
 
 TOW は、ローカルのエージェントホストに 12 のワークフローをインストールします。vault 専用のワークフローは Obsidian ノートを管理します。プロジェクトでは `tow-query` が接続済み vault と現在のプロジェクトを検索し、`tow-send-vault` が承認後に選択した内容を新しい vault ノートとして作成します。プロジェクトのタグとハッシュは `.tow/` メタデータに保存し、プロジェクト文書は変更しません。
 
-パッケージには、スキル、共通規約、Python ヘルパー [`scripts/tow.py`](../scripts/tow.py) が含まれます。このヘルパーは分類ルールを検査し、ノートの解析、タグ検索、辞書の検証・変更のために [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm CLI を呼び出します。モデルとファイル操作ツールは、エージェントのホストが提供します。
+パッケージには、スキル、共通規約、エージェント用コマンド `tow`（[`scripts/tow.js`](../scripts/tow.js)）が含まれます。`tow` はノートとプロジェクト文書を検索し、分類ルールを検査し、パッケージに含まれる [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) でタグ辞書を読み書きします。モデルとファイル操作ツールは、エージェントのホストが提供します。
 
 TOW と [Obsidian プラグイン](https://github.com/tag-ontology/obsidian-tag-ontology)や [VS Code 拡張機能](https://github.com/tag-ontology/vscode-tag-ontology)を併用すると、同じタグ階層をインタラクティブなグラフで視覚的に探索・編集できます。
 
 ```text
-tag-ontology CLI          辞書の検査、検索、編集、ノートの解析
-      ▲  npx tag-ontology … --json
+tag-ontology              辞書の検査、検索、編集、ノートの解析
+      ▲  scripts/tow.js に内蔵
 tow (this plugin)         vault 規約の検査、エージェントスキル
       ▲  Claude Code / Codex / Antigravity
 ユーザーの Obsidian vault と開発プロジェクト
@@ -88,11 +88,11 @@ tow (this plugin)         vault 規約の検査、エージェントスキル
 
 - プラグインをサポートする Claude Code、Codex、または Google Antigravity
 - GitHub からのインストールに使用する Git
-- 任意の `tag-ontology` 解析・オントロジー機能を使う場合は、Node.js 22.18 以降と、`PATH` 上の npm/npx
+- Node.js 22.18 以降
 - Obsidian CLI は任意。ネイティブ検索には、CLI が有効で、実行中のアプリから対象 vault にアクセスできることが必要。CLI がなくてもファイル検索は利用可能
-- Python 3.10 以降（標準ライブラリのみ）
+- Python 3.10 以降（検索、インストール、更新以外のコマンドに必要。標準ライブラリのみ）
 
-スキルは指定された範囲の vault ファイルを読み取り、承認された変更のみを適用します。開いたノートの内容は、エージェントのホストが自身のモデルとプライバシー設定に従って処理します。TOW にホスト型バックエンドはありません。npm が固定バージョンの CLI をダウンロードし、ファイルへのアクセスはホストが制御します。
+スキルは指定された範囲の vault ファイルを読み取り、承認された変更のみを適用します。開いたノートの内容は、エージェントのホストが自身のモデルとプライバシー設定に従って処理します。TOW にホスト型バックエンドはありません。コマンドの実行時に何もダウンロードせず、ファイルへのアクセスはホストが制御します。
 
 ## GitHub からのインストール
 
@@ -167,14 +167,14 @@ vault の保守だけを行う場合は、vault をホストのワークスペ�
 
 ## CLI とセットアップの確認
 
-ヘルパーは `npx --yes tag-ontology@0.8.0` を使用します。必要に応じて npm がその正確なバージョンを取得します。ヘルパーを手動で実行するときは、インストールされた `scripts/tow.py` のパスを使います。規約中の `tow` は、そのパスの略記です。
+エージェントは `tow` コマンドを使います。`tow-setup` で一度登録すると、常にインストール済みのプラグインを実行するため、プラグインを更新すればコマンドも更新されます。`tow install` は他のエージェントにも TOW をインストールし、`tow update` はすべてのエージェントの TOW を更新します。どちらも `--apply` を付けるまでは予定を表示するだけです。登録しなくても `node <plugin>/scripts/tow.js` で同じことができます。コマンドの一覧は `tow help` にあります。プロジェクト用のコマンドはプロジェクトで実行し、vault を指定するときは `--root <vault>` を使います。
 
-TOW 0.7.0 にも `tag-ontology` 0.8.0 にも、`doctor` コマンドはありません。まず次を実行してください。
+TOW 0.8.0 にも `tag-ontology` 0.8.0 にも、`doctor` コマンドはありません。まず次を実行してください。
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
 TOW の `lint` は、採用した TOW メタデータだけを対象に実行してください。辞書の検査は、初期化済みのオントロジー機能だけに適用されます。任意のメタデータや辞書がなくても、インストールの失敗ではありません。続いて[セットアップの確認](../docs/installation.md#check-the-setup)に従い、インストール済みのプラグイン、設定、辞書、ノートのタグを検証してください。`lint` は分類フィールドとタグ数を対象とし、check スキルはノートごとの書式・参照の確認を追加します。lint の結果に問題がないだけでは、すべてのスキル検査を網羅したことにはなりません。

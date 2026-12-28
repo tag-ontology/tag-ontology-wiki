@@ -10,7 +10,7 @@ Use synthetic notes or redact examples before sharing them. Do not attach privat
 
 ## Development setup
 
-You need Git, Python 3.10+, and [uv](https://docs.astral.sh/uv/getting-started/installation/). Node.js 22.18+ and npm/npx are needed for real Tag Ontology CLI integration tests.
+You need Git, Python 3.10+, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Node.js 22.18+ with npm.
 
 Fork and clone the repository, then create a branch for your change. From the checkout root:
 
@@ -22,17 +22,11 @@ uv run pyright
 uv run pytest
 ```
 
-These are the checks used by [CI](.github/workflows/ci.yml). The runtime helper uses only the Python standard library; keep runtime dependencies out of documentation-only changes.
+These are the checks used by [CI](.github/workflows/ci.yml). For changes to the `tow` command, also run `npm ci`, `npm run build`, `npm run check` and `npm test` in `cli/`, and commit the built files in `scripts/`. `scripts/tow.py` uses only the Python standard library; keep runtime dependencies out of documentation-only changes.
 
-### Real CLI integration
+### Integration tests
 
-The helper calls `npx --yes tag-ontology@0.8.0`. The exact version makes the downloaded executable reproducible. It turns npm's fetch retries off (unless you set `npm_config_fetch_retries`), so an unreachable registry fails in about a second. Set `TOW_TAG_ONTOLOGY` to run integration tests:
-
-```bash
-TOW_TAG_ONTOLOGY="npx --yes tag-ontology@0.8.0" uv run pytest
-```
-
-You can also point it at a local build, for example `TOW_TAG_ONTOLOGY="node /absolute/path/to/cli.js"`. Without this variable, real CLI integration tests are skipped. Tests copy the [synthetic fixture vault](tests/fixtures/vault) into temporary directories; do not use a personal vault as a test fixture. npm may download the pinned package and write its cache.
+`tests/test_cli_integration.py` runs `scripts/tow.js` with the core command that the plugin ships. To run them with another build of the core, set `TOW_TAG_ONTOLOGY`, for example `TOW_TAG_ONTOLOGY="node /absolute/path/to/cli.js" uv run pytest`. The core version is pinned in `cli/package.json`. Tests copy the [synthetic fixture vault](tests/fixtures/vault) into temporary directories; do not use a personal vault as a test fixture.
 
 Python checks do not establish that an agent follows a skill correctly. For changes to skill instructions, describe the synthetic scenario, selected files, approval, observed changes, and preservation checks. Mark unavailable host/runtime coverage explicitly. See [evaluation](docs/evaluation.md) and [preservation evaluation](docs/preservation-evaluation.md) for existing scenarios and their limits.
 
@@ -46,7 +40,8 @@ Python checks do not establish that an agent follows a skill correctly. For chan
 | `docs/preservation.md` | Canonical content-preservation contract |
 | `docs/post-curation.md` | Canonical optional aftercare contract |
 | `docs/installation.md` | Human-facing installation, settings, and troubleshooting guide |
-| `scripts/` | Python helper and its modules |
+| `cli/` | TypeScript source and tests of the `tow` command |
+| `scripts/` | What the plugin runs: `tow.js` (built from `cli/`), `tow.py` and its modules |
 | `tests/` | Unit, packaging, documentation, and opt-in CLI integration checks |
 | `readme/` | Human-facing README translations |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | Host manifests and marketplaces |

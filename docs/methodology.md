@@ -41,17 +41,15 @@ For every skill's note discovery, apply the scope rules first. An exact word, na
 
 ## The `tow` command
 
-`tow` is the executable Python 3 script `scripts/tow.py` in the installed plugin. Resolve the plugin root from the absolute path of this document: it is the directory above `docs/` (also two directories above the loaded `skills/<name>/SKILL.md`). Use that installed location, independently of the agent host or the vault's working directory. When `tow config` reports that a legacy or `.tow/` vault can be moved, tell the user once and offer the optional `tow-setup` move-to-`tow/` flow; continue the requested work without waiting for migration.
+`tow` is the plugin's command, `scripts/tow.js`, run by Node.js 22.18 or later. `tow-setup` registers it once, and it then runs the newest installed plugin. When the shell finds no `tow`, run `node "<plugin-root>/scripts/tow.js"` with the same arguments: the plugin root is the directory above this document's `docs/` (also two directories above the loaded `skills/<name>/SKILL.md`). Use that installed location, independently of the agent host or the vault's working directory. When `tow config` reports that a legacy or `.tow/` vault can be moved, tell the user once and offer the optional `tow-setup` move-to-`tow/` flow; continue the requested work without waiting for migration.
 
-Run the helper from the relevant vault or project. Use `--root <vault>` for a vault-targeted command when needed. Replace `<plugin-root>` below with the installed plugin's absolute path, keep it in a variable, and quote it in zsh or bash:
-
-```bash
-TOW="<plugin-root>/scripts/tow.py"
-"$TOW" config
-```
+Run it from the relevant vault or project. Use `--root <vault>` before the command to name a vault. `tow help <command>` lists a command's options. Search needs only Node.js; the other commands also need Python 3.10 or later.
 
 | Command | What it does |
 | --- | --- |
+| `tow install [--agents <names>] [--apply]` | Register the `tow` command and install TOW in the other agents, with their own commands |
+| `tow update [--agents <names>] [--apply]` | Update TOW in every agent that has it |
+| `tow uninstall [--apply]` | Remove the registered command; the plugins stay |
 | `tow connect [<vault>] [--apply]` | Show the personal connection, preview a connection, or save it after approval in `~/.tow/config.json` |
 | `tow config` | Print effective vault settings and their source; warn if the Tag Ontology plugin dictionary path differs |
 | `tow category add <value> <description> [--apply]` | Preview/register a category dictionary entry; `--apply` writes it after approval |

@@ -7,19 +7,27 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
 - **Cause:** Agent hosts cache plugin manifests per session.
 - **Fix:** Start a brand-new Claude Code, Codex, or Antigravity session after installing or updating TOW, then check your host's plugin list to confirm the installed version.
 
-## `npx --yes tag-ontology@0.8.0` Fails or Times Out
+## `tow` Is Not Found
 
-- **Cause:** Node.js `< 22.18`, `npx` not on `PATH`, or an unreachable npm registry (TOW disables npm fetch retries by default so offline failures return quickly).
-- **Fix:**
-  1. Run `python3 --version`, `node --version`, and `npx --yes tag-ontology@0.8.0 --version` in your shell.
-  2. If working offline, warm the npm cache once while online or point `TOW_TAG_ONTOLOGY` to a local CLI binary.
+- **Cause:** The command isn't registered, or `~/.local/bin` isn't on the `PATH` of your terminal or agent.
+- **Fix:** Every skill also works without it, through `node <plugin>/scripts/tow.js`. To register it, select `tow-setup`, or run `node <plugin>/scripts/tow.js install --apply` and follow what it says about `PATH`. Then start a new terminal and agent session.
+
+## `tow` Says That No TOW Plugin 0.8.0 Is Installed
+
+- **Cause:** The registered command runs the plugin that an agent installed, and none is new enough or it was removed.
+- **Fix:** Update or install the TOW plugin in one agent, then run `tow install --apply` for the others.
+
+## `tow` Says That Node.js or Python Is Missing
+
+- **Cause:** `tow` needs Node.js 22.18 or later. Commands other than search, installation and updates also need Python 3.10 or later.
+- **Fix:** Check `node --version` and `python3 --version` (`py -3 --version` on Windows) in the shell that the agent uses.
 
 ## Vault vs. Project Scope Mismatch
 
 - **Cause:** A vault containing your current working directory takes precedence over `$TOW_VAULT` and `~/.tow/config.json`; inside a vault, queries stay vault-only.
 - **Fix:**
   1. For cross-project + vault search, open your **coding project** as the workspace rather than the vault.
-  2. Use `--root <vault>` when invoking `scripts/tow.py` manually to target a specific vault.
+  2. Use `tow --root <vault> <command>` to target a specific vault.
 
 ## Project Reported as `not searched` During `tow-query`
 

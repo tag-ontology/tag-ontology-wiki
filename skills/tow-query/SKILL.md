@@ -13,7 +13,7 @@ description: >-
 
 **Search → read the cards → search again if they don't fit → open only the notes you describe.** Read-only: this skill writes nothing.
 
-`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
+Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
 
 ## grep or tow
 
@@ -47,7 +47,7 @@ description: >-
 
 ## When something is missing
 
-- **`tow.py` can't run:** don't give up. Say why in one line, then use host file search under the rules below.
+- **`tow` can't run:** don't give up. Say why in one line, then use host file search under the rules below.
 - **`not searched:` lines (`unavailable` in `--json`):** use host file search only for what is listed there.
 - **Host file search:** follow the conventions' private/ignored rules before any content read. Stay inside the folders `tow config` names, or ask which folder when it names none. List file names first with a tool that skips Git-ignored files (`rg -l`, not `grep -r`). Never search `tow/` or `.tow/`, or ignored and private files. With `"scope": "para"`, also skip the inbox and project archives; with `"scope": "vault"`, search the whole vault. In an unregistered project, read untracked or ignored files only when the user selects them.
 - **Exit 1** means no match in what was searched; **exit 2** names an unknown tag, with similar ones, or a condition it can't read.

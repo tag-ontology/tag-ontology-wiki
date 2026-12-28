@@ -11,7 +11,7 @@ description: >-
 
 Read the [conventions](../../docs/methodology.md) and the [TOW recipe](../../docs/recipe.md) (§1–2 PARA layout). Branch on the current location: run `tow config` and use its reported vault root/layout; if no vault is resolved yet, use `tow --root <vault> config` only for a vault path the user identifies. In a project, register the project and vault connection without changing host configuration. Current vault files live in visible `tow/`; project metadata remains in `.tow/`.
 
-`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it.
+Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
 
 ## Workflow
 
@@ -27,4 +27,5 @@ Read the [conventions](../../docs/methodology.md) and the [TOW recipe](../../doc
    - Antigravity: `read_file(<vault>)` and, only if sending is wanted, `write_file(<vault>/<note folder>)` permission rules.
 
    State that skills and TOW do not provide an OS-level access boundary; host tools and shell can have different permissions. Never bypass access denial or edit host settings/configuration.
-7. **Verify and report.** Re-run the applicable `tow config`, `tow connect`, or `tow project status` and check only the approved setup changes. A remaining `search scope is empty` warning means helper searches still read no note; report it as unresolved. Confirm existing notes/project documents were untouched. Report skipped setup choices and the next useful `tow-query` or `tow-send-vault` action.
+7. **Register `tow` and reach the other agents.** Show `tow install`: it registers the `tow` command in `~/.local/bin` once, and installs TOW in the other agents it finds, with their own commands. Ask which agents the user wants, then run `tow install --agents <names> --apply` (`--agents none` for the command alone). It needs network access and permission to write in the home folder; when the host denies that, give the command to the user instead. Report what it says about `PATH`, and don't edit shell settings. It never replaces another program's `tow`. Later, `tow update --apply` updates TOW in every agent. Everything also works without registering.
+8. **Verify and report.** Re-run the applicable `tow config`, `tow connect`, or `tow project status` and check only the approved setup changes. A remaining `search scope is empty` warning means helper searches still read no note; report it as unresolved. Confirm existing notes/project documents were untouched. Report skipped setup choices and the next useful `tow-query` or `tow-send-vault` action.

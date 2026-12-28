@@ -1,0 +1,2 @@
+# Built or run as they are, on every system.
+scripts/*.js text eol=lf

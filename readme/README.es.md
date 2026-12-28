@@ -16,7 +16,7 @@
 
 Un plugin de habilidades para agentes que conecta una bóveda de Obsidian con un proyecto de programación: busca en ambos mostrando primero los mejores resultados y sin crear un índice, etiqueta documentos del proyecto mediante metadatos `.tow/` y envía el contenido seleccionado a la bóveda como una nota nueva. No modifica los documentos del proyecto y conserva el contenido en el mantenimiento de la bóveda. Funciona en Claude Code, Codex y Google Antigravity.
 
-> **Versión:** 0.7.0.
+> **Versión:** 0.8.0.
 
 ## ¿Por qué TOW?
 
@@ -47,13 +47,13 @@ Elige PARA durante la configuración o conserva tus propias carpetas. Las búsqu
 
 TOW instala doce flujos de trabajo en el entorno local de tu agente. Los flujos exclusivos de la bóveda gestionan notas de Obsidian; desde un proyecto, `tow-query` busca tanto en la bóveda conectada como en el proyecto actual, y `tow-send-vault` crea una nota nueva en la bóveda con el contenido seleccionado tras tu aprobación. Las etiquetas y los hashes del proyecto se guardan en los metadatos `.tow/` del proyecto; los documentos del proyecto no se modifican.
 
-El paquete contiene habilidades, convenciones compartidas y el auxiliar de Python [`scripts/tow.py`](../scripts/tow.py). Este auxiliar comprueba las reglas de clasificación y llama a la CLI de npm [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) para analizar notas, consultar etiquetas y validar o modificar el diccionario. El entorno de tu agente proporciona el modelo y las herramientas de archivos.
+El paquete contiene habilidades, convenciones compartidas y `tow`, un comando para agentes ([`scripts/tow.js`](../scripts/tow.js)). `tow` busca en tus notas y en los documentos del proyecto, comprueba las reglas de clasificación y lee y modifica el diccionario de etiquetas con [`tag-ontology`](https://github.com/tag-ontology/tag-ontology), incluido en el paquete. El entorno de tu agente proporciona el modelo y las herramientas de archivos.
 
 Combina TOW con el [plugin de Obsidian](https://github.com/tag-ontology/obsidian-tag-ontology) o la [extensión de VS Code](https://github.com/tag-ontology/vscode-tag-ontology) para explorar y editar visualmente la misma jerarquía de etiquetas en grafos interactivos.
 
 ```text
-tag-ontology CLI          comprobaciones del diccionario, consultas, ediciones, análisis de notas
-      ▲  npx tag-ontology … --json
+tag-ontology              comprobaciones del diccionario, consultas, ediciones, análisis de notas
+      ▲  incluido en scripts/tow.js
 tow (este plugin)         comprobaciones de las convenciones de la bóveda, habilidades de agente
       ▲  Claude Code / Codex / Antigravity
 tu bóveda de Obsidian y proyectos de programación
@@ -88,11 +88,11 @@ Los cambios que afectan solo a los metadatos utilizan instantáneas independient
 
 - Claude Code, Codex o Google Antigravity con compatibilidad con plugins
 - Git, para la instalación desde GitHub
-- Node.js 22.18 o posterior, con npm/npx en `PATH`, al utilizar las funciones opcionales de análisis u ontología de `tag-ontology`
+- Node.js 22.18 o posterior
 - Obsidian CLI es opcional; la búsqueda nativa requiere que esté habilitada y que la bóveda de destino sea accesible en la aplicación en ejecución. La búsqueda en archivos sigue disponible sin ella
-- Python 3.10 o posterior (solo biblioteca estándar)
+- Python 3.10 o posterior, para los comandos que no sean de búsqueda, instalación o actualización (solo biblioteca estándar)
 
-Las habilidades leen los archivos de la bóveda cuyo alcance delimites y aplican solo los cambios que apruebes. El entorno de tu agente procesa el contenido de las notas abiertas según sus propios ajustes de modelo y privacidad. TOW no tiene backend alojado; npm descarga la CLI con la versión fijada y el entorno controla el acceso a los archivos.
+Las habilidades leen los archivos de la bóveda cuyo alcance delimites y aplican solo los cambios que apruebes. El entorno de tu agente procesa el contenido de las notas abiertas según sus propios ajustes de modelo y privacidad. TOW no tiene backend alojado; no se descarga nada al ejecutar un comando y el entorno controla el acceso a los archivos.
 
 ## Instalar desde GitHub
 
@@ -168,14 +168,14 @@ Puedes buscar sin registrar el proyecto ni tener diccionarios; para etiquetar el
 
 ## CLI y comprobaciones de configuración
 
-El auxiliar utiliza `npx --yes tag-ontology@0.8.0`; npm obtiene esa versión exacta cuando hace falta. Los comandos manuales del auxiliar utilizan la ruta de `scripts/tow.py` instalado. El nombre `tow` en las convenciones es una abreviatura de esa ruta.
+Los agentes ejecutan `tow`. `tow-setup` lo registra una vez y, a partir de entonces, siempre ejecuta el plugin instalado, así que al actualizar el plugin se actualiza el comando. `tow install` también instala TOW en tus otros agentes y `tow update` lo actualiza en todos; ambos muestran su plan hasta que añades `--apply`. Sin registrarlo, `node <plugin>/scripts/tow.js` hace lo mismo. `tow help` muestra los comandos. Ejecuta los comandos de proyecto desde el proyecto; para indicar una bóveda, usa `--root <vault>`.
 
-Ni TOW 0.7.0 ni `tag-ontology` 0.8.0 tienen un comando `doctor`. Empieza con:
+Ni TOW 0.8.0 ni `tag-ontology` 0.8.0 tienen un comando `doctor`. Empieza con:
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
 Ejecuta `lint` de TOW solo para los metadatos de TOW que hayas adoptado; las comprobaciones del diccionario se aplican solo a las funciones de ontología inicializadas. La ausencia de metadatos o diccionarios opcionales no es un fallo de instalación. Después sigue las [comprobaciones de configuración](../docs/installation.md#check-the-setup) para verificar el plugin instalado, la configuración, los diccionarios y las etiquetas de las notas. `lint` cubre los campos de clasificación y el recuento de etiquetas; la habilidad de comprobación añade la revisión del formato y las referencias nota por nota. Un resultado limpio de lint por sí solo no cubre todas las comprobaciones de las habilidades.

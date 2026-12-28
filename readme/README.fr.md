@@ -16,7 +16,7 @@
 
 Un plugin de compétences pour agents qui relie un coffre Obsidian à un projet de développement : recherche dans les deux en affichant d'abord les meilleurs résultats, sans index à créer, étiquette les documents du projet au moyen des métadonnées `.tow/` et envoie le contenu sélectionné dans le coffre sous forme de nouvelle note. Il ne modifie pas les documents du projet et préserve le contenu lors de la maintenance du coffre. Il fonctionne dans Claude Code, Codex et Google Antigravity.
 
-> **Version :** 0.7.0.
+> **Version :** 0.8.0.
 
 ## Pourquoi TOW ?
 
@@ -47,13 +47,13 @@ Choisissez PARA lors de la configuration ou conservez vos propres dossiers. La r
 
 TOW installe douze workflows dans l'environnement local de votre agent. Les workflows réservés au coffre gèrent les notes Obsidian ; depuis un projet, `tow-query` recherche à la fois dans le coffre connecté et dans le projet actuel, et `tow-send-vault` crée une nouvelle note dans le coffre avec le contenu sélectionné après votre approbation. Les tags et empreintes du projet sont stockés dans les métadonnées `.tow/` du projet ; les documents du projet ne sont pas modifiés.
 
-Le paquet contient des compétences, des conventions partagées et l'utilitaire Python [`scripts/tow.py`](../scripts/tow.py). Cet utilitaire vérifie les règles de classification et appelle la CLI npm [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) pour analyser les notes, interroger les tags et valider ou modifier le dictionnaire. L'environnement de votre agent fournit le modèle et les outils de gestion de fichiers.
+Le paquet contient des compétences, des conventions partagées et `tow`, une commande destinée aux agents ([`scripts/tow.js`](../scripts/tow.js)). `tow` recherche dans vos notes et les documents du projet, vérifie les règles de classification, et lit et modifie le dictionnaire de tags avec [`tag-ontology`](https://github.com/tag-ontology/tag-ontology), inclus dans le paquet. L'environnement de votre agent fournit le modèle et les outils de gestion de fichiers.
 
 Associez TOW au [plugin Obsidian](https://github.com/tag-ontology/obsidian-tag-ontology) ou à l'[extension VS Code](https://github.com/tag-ontology/vscode-tag-ontology) pour explorer visuellement et éditer la même hiérarchie de tags dans des graphes interactifs.
 
 ```text
-tag-ontology CLI          vérifications du dictionnaire, requêtes, modifications, analyse des notes
-      ▲  npx tag-ontology … --json
+tag-ontology              vérifications du dictionnaire, requêtes, modifications, analyse des notes
+      ▲  inclus dans scripts/tow.js
 tow (ce plugin)           vérifications des conventions du coffre, compétences d'agent
       ▲  Claude Code / Codex / Antigravity
 votre coffre Obsidian et vos projets de développement
@@ -88,11 +88,11 @@ Les changements limités aux métadonnées utilisent des instantanés indépenda
 
 - Claude Code, Codex ou Google Antigravity avec prise en charge des plugins
 - Git, pour l'installation depuis GitHub
-- Node.js 22.18 ou version ultérieure, avec npm/npx dans `PATH`, pour utiliser les fonctions facultatives d'analyse ou d'ontologie de `tag-ontology`
+- Node.js 22.18 ou version ultérieure
 - Obsidian CLI est facultative ; la recherche native exige son activation et l'accès au coffre cible dans l'application en cours d'exécution. La recherche de fichiers reste disponible sans elle
-- Python 3.10 ou version ultérieure (bibliothèque standard uniquement)
+- Python 3.10 ou version ultérieure, pour les commandes autres que la recherche, l'installation et la mise à jour (bibliothèque standard uniquement)
 
-Les compétences lisent les fichiers du coffre compris dans le périmètre que vous définissez et n'appliquent que les changements que vous approuvez. L'environnement de votre agent traite le contenu des notes ouvertes selon ses propres paramètres de modèle et de confidentialité. TOW n'a pas de backend hébergé ; npm télécharge la CLI à la version fixée et l'environnement contrôle l'accès aux fichiers.
+Les compétences lisent les fichiers du coffre compris dans le périmètre que vous définissez et n'appliquent que les changements que vous approuvez. L'environnement de votre agent traite le contenu des notes ouvertes selon ses propres paramètres de modèle et de confidentialité. TOW n'a pas de backend hébergé ; rien n'est téléchargé lors de l'exécution d'une commande et l'environnement contrôle l'accès aux fichiers.
 
 ## Installer depuis GitHub
 
@@ -168,14 +168,14 @@ La recherche est possible sans enregistrer le projet ni disposer de dictionnaire
 
 ## CLI et vérifications de configuration
 
-L'utilitaire utilise `npx --yes tag-ontology@0.8.0` ; npm récupère cette version exacte lorsque c'est nécessaire. Les commandes manuelles de l'utilitaire utilisent le chemin du fichier `scripts/tow.py` installé. Dans les conventions, le nom `tow` est une abréviation de ce chemin.
+Les agents exécutent `tow`. `tow-setup` l'enregistre une fois ; il exécute ensuite toujours le plugin installé, si bien que mettre à jour le plugin met à jour la commande. `tow install` installe aussi TOW dans vos autres agents et `tow update` le met à jour dans tous ; les deux affichent leur plan tant que vous n'ajoutez pas `--apply`. Sans enregistrement, `node <plugin>/scripts/tow.js` fait la même chose. `tow help` liste les commandes. Exécutez les commandes de projet depuis le projet ; pour désigner un coffre, utilisez `--root <vault>`.
 
-Ni TOW 0.7.0 ni `tag-ontology` 0.8.0 ne possèdent de commande `doctor`. Commencez par :
+Ni TOW 0.8.0 ni `tag-ontology` 0.8.0 ne possèdent de commande `doctor`. Commencez par :
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
 Exécutez `lint` de TOW uniquement pour les métadonnées TOW adoptées ; les vérifications du dictionnaire s'appliquent uniquement aux fonctions d'ontologie initialisées. L'absence de métadonnées ou de dictionnaires facultatifs n'est pas un échec d'installation. Suivez ensuite les [vérifications de configuration](../docs/installation.md#check-the-setup) pour vérifier le plugin installé, la configuration, les dictionnaires et les tags des notes. `lint` couvre les champs de classification et le nombre de tags ; la compétence de vérification ajoute l'examen de la mise en forme et des références, note par note. Un résultat lint sans erreur ne couvre pas à lui seul toutes les vérifications des compétences.

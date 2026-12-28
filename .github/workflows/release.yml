@@ -37,12 +37,14 @@ jobs:
         with:
           node-version: "22"
       - uses: astral-sh/setup-uv@v10.3.3
-      - name: Test with the core version the release will download
+      - name: Test what the release will hold
         run: |
           uv sync --locked
-          TOW_TAG_ONTOLOGY="$(uv run python -c 'import sys; sys.path.insert(0, "scripts"); import tow_core; print(tow_core.DEFAULT_CLI)')"
-          export TOW_TAG_ONTOLOGY
-          uv run pytest tests/test_cli_integration.py
+          uv run pytest
+          cd cli
+          npm ci
+          npm run check
+          npm test
 
   draft:
     needs: test

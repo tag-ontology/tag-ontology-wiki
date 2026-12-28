@@ -1,6 +1,6 @@
 # Architecture
 
-**TOW (`tag-ontology-wiki`)** combines host-agnostic agent skills, canonical runtime policy documents, a zero-dependency Python helper, and the deterministic `tag-ontology` npm CLI.
+**TOW (`tag-ontology-wiki`)** combines host-agnostic agent skills, canonical runtime policy documents, and `tow`, a deterministic command with the `tag-ontology` core inside.
 
 ## Layered Execution Flow
 
@@ -10,18 +10,21 @@ Agent Host (Claude Code · Codex · Google Antigravity)
   ▼
 skills/<skill>/SKILL.md
   │  reads canonical runtime contracts directly from docs/:
-  │  • docs/methodology.md   (scope, tow search, helper path resolution)
+  │  • docs/methodology.md   (scope, tow search, how `tow` is found)
   │  • docs/recipe.md        (optional PARA / classification / ontology recipe)
   │  • docs/preservation.md  (snapshot + verify-body contract)
   │  • docs/post-curation.md (opt-in aftercare boundaries)
   ▼
-scripts/tow.py  (Python 3.10+ stdlib only)
+tow  (~/.local/bin/tow runs the newest installed plugin; or node <plugin>/scripts/tow.js)
+  │  scripts/tow.js: search, install, update; the tag-ontology core is built in
   │  • vault & project scope resolution (tow/ vs .tow/ vs ~/.tow/config.json)
   │  • unified `tow search` (tags + properties + titles + text, ranked by the core)
+  ▼  the other commands, until they are in tow.js too
+scripts/tow.py  (Python 3.10+ stdlib only)
   │  • byte-exact `verify-body` snapshot verification
-  │  • classification lint & starter templates
-  ▼  npx --yes tag-ontology@0.8.0 … --json
-tag-ontology CLI
+  │  • classification lint, project metadata & starter templates
+  ▼  node scripts/tag-ontology.js … --json
+tag-ontology command
   │  deterministic note parsing, hierarchy roll-up, dictionary validation & plan/apply
   ▼
 Obsidian Vault (tow/)  +  Coding Project (.tow/, source files untouched)
@@ -29,9 +32,10 @@ Obsidian Vault (tow/)  +  Coding Project (.tow/, source files untouched)
 
 ## Key Architectural Properties
 
-1. **Deterministic Core + Model Judgment Split:** The LLM interprets user intent, picks candidate concepts, and explains results; deterministic code (`scripts/tow.py` + `tag-ontology` CLI) executes hierarchy roll-ups, boolean `AND`/`OR`/`NOT` matching, and byte-level body verification.
+1. **Deterministic Core + Model Judgment Split:** The LLM interprets user intent, picks candidate concepts, and explains results; deterministic code (`tow` + the `tag-ontology` core) executes hierarchy roll-ups, boolean `AND`/`OR`/`NOT` matching, and byte-level body verification.
 2. **Runtime Documentation as Code:** `docs/methodology.md`, `docs/recipe.md`, `docs/preservation.md`, and `docs/post-curation.md` are read at runtime by skills—keeping their paths stable directly under `docs/` is verified by `tests/test_packaging.py`.
 3. **Search Cards, Open Few:** `tow-query` searches the vault and project with `tow search`, searches again when the note cards don't fit, and opens only the notes needed to answer, avoiding full-vault scanning or embedding pipelines.
-4. **Zero Third-Party Python Runtime Dependencies:** `scripts/tow.py` uses only the Python 3.10+ standard library so it runs immediately across macOS, Linux, and Windows hosts without virtualenvs.
+4. **Nothing to Download at Run Time:** the plugin holds everything a command needs. Search writes no file and uses no network, so it runs in a read-only sandbox. `scripts/tow.js` and `scripts/tag-ontology.js` are built from `cli/` and committed; CI fails when they differ from their source.
+5. **One Version Everywhere:** the registered `tow` has no features of its own. It runs the newest TOW that an agent installed, so skills and command can't drift apart, and it needs no registration again after an update.
 
 For local testing and contributor rules, see [Development](development.md) and [Evaluation](evaluation.md).

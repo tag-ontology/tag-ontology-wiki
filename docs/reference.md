@@ -19,18 +19,20 @@ Complete skill index and file/helper reference for **TOW (Tag Ontology for Wiki)
 | `tow-edit` | Post-curation | Fill empty sections or restructure selected content under your template/rules | Never rewrites prose without explicit rules or user approval |
 | `tow-merge` | Post-curation | Merge duplicates, pick a canonical note, or split an oversized note | Verbatim transfer by default; summarizing or discarding requires separate confirmation |
 
-## Architecture & Helper CLI (`scripts/tow.py`)
+## Architecture & the `tow` Command
 
 ```text
-tag-ontology CLI          dictionary checks, queries, edits, note parsing
-      ▲  npx --yes tag-ontology@0.8.0 … --json
-scripts/tow.py            vault convention checks, search orchestration, verify-body
+tag-ontology core         dictionary checks, queries, edits, note parsing
+      ▲  built into the plugin
+tow                       search, vault convention checks, projects, installation
       ▲  Claude Code / Codex / Antigravity
 your Obsidian vault & coding projects
 ```
 
-- **Python helper:** `scripts/tow.py` uses Python 3.10+ standard library only (zero third-party runtime dependencies).
-- **Core CLI integration:** Delegates note parsing, ontology queries, and dictionary validation/edits to the pinned `tag-ontology` npm CLI (override with `TOW_TAG_ONTOLOGY` for local testing).
+- **`tow`:** `scripts/tow.js`, one file for Node.js 22.18+. `tow help` lists the commands and `tow help <command>` its options. Search, installation and updates run there; the other commands still run in `scripts/tow.py` with the Python 3.10+ standard library.
+- **Registration:** `tow install --apply` puts a small launcher in `~/.local/bin` (`tow`, on Windows also `tow.cmd`). It runs the newest TOW plugin of Claude Code, Codex or Antigravity. `TOW_HOME=<folder>` makes it run another copy of TOW. `tow uninstall --apply` removes it.
+- **Agents:** `tow install` and `tow update` run each agent's official plugin commands and show them first; `--agents claude,codex,antigravity` or `none` chooses.
+- **Core:** `tag-ontology` 0.8.0 is inside the plugin. `TOW_TAG_ONTOLOGY` makes the Python commands run another build of it.
 
 ## Key Files & Storage Locations
 
@@ -38,7 +40,7 @@ your Obsidian vault & coding projects
 | --- | --- | --- |
 | `tow/config.json` | Vault | Vault TOW configuration (visible folder compatible with Obsidian Sync) |
 | `tow/tag-dictionary.json` | Vault | Shared SKOS-style concept tag dictionary |
-| `.tow/config.json` | Project | Optional project scope (`docs`, `exclude`) |
+| `.tow/config.json` | Project | Optional project scope (`docs`, `exclude`). `.tow/` stays out of Git by default; a Git worktree uses the `.tow/` of the folder it was made from |
 | `.tow/tag-dictionary.json` | Project | Project-local concept dictionary |
 | `.tow/documents.json` | Project | Overlay tags for project documents without editing source files |
 | `~/.tow/config.json` / `$TOW_VAULT` | Personal | Local pointer from coding projects to your personal Obsidian vault |

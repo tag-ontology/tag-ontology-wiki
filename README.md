@@ -16,7 +16,7 @@
 
 An agent skill plugin for working across an Obsidian vault and a coding project: search both with the best matches first and no index to build, tag project documents in `.tow/` metadata without editing them, and send selected content to the vault as a new note. Vault-maintenance workflows preserve note content. Runs in Claude Code, Codex, and Google Antigravity.
 
-> **Version:** 0.7.0.
+> **Version:** 0.8.0.
 
 ## Why TOW?
 
@@ -47,13 +47,13 @@ Choose PARA during setup or keep your own folders. Ordinary search/body work nee
 
 TOW installs twelve workflows into your local agent host. Vault-only workflows manage notes in Obsidian; from a project, `tow-query` searches the connected vault and current project, and `tow-send-vault` creates a new vault note from selected content after approval. Project tags and hashes are stored in project `.tow/` metadata; project documents are not edited.
 
-The package contains skills, shared conventions, and the Python helper [`scripts/tow.py`](scripts/tow.py). That helper checks classification rules and calls the [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm CLI for note parsing, tag queries, and dictionary validation/changes. Your agent host supplies the model and file tools.
+The package contains skills, shared conventions, and `tow`, a command for agents ([`scripts/tow.js`](scripts/tow.js)). `tow` searches your notes and project documents, checks classification rules, and reads and changes the tag dictionary with [`tag-ontology`](https://github.com/tag-ontology/tag-ontology), which is inside the package. Your agent host supplies the model and file tools.
 
 Pair TOW with the [Obsidian plugin](https://github.com/tag-ontology/obsidian-tag-ontology) or [VS Code extension](https://github.com/tag-ontology/vscode-tag-ontology) to visually explore and edit the same tag hierarchy in interactive graphs.
 
 ```text
-tag-ontology CLI          dictionary checks, queries, edits, note parsing
-      ▲  npx tag-ontology … --json
+tag-ontology              dictionary checks, queries, edits, note parsing
+      ▲  inside scripts/tow.js
 tow (this plugin)         vault convention checks, agent skills
       ▲  Claude Code / Codex / Antigravity
 your Obsidian vault & coding projects
@@ -88,11 +88,11 @@ Metadata-only changes use independent snapshots and `tow verify-body` to check e
 
 - Claude Code, Codex, or Google Antigravity with plugin support
 - Git, for installation from GitHub
-- Node.js 22.18 or later, with npm/npx on `PATH`, when using the optional `tag-ontology` parsing/ontology features
+- Node.js 22.18 or later
 - Obsidian CLI is optional; native search requires it enabled and the target vault accessible in the running app. File search remains available without it
-- Python 3.10 or later (standard library only)
+- Python 3.10 or later, for the commands other than search, installation and updates (standard library only)
 
-The skills read the vault files you scope and apply only the changes you approve. Your agent host processes opened note content under its own model and privacy settings. TOW has no hosted backend; npm downloads the pinned CLI, and the host controls file access.
+The skills read the vault files you scope and apply only the changes you approve. Your agent host processes opened note content under its own model and privacy settings. TOW has no hosted backend; nothing is downloaded when a command runs, and the host controls file access.
 
 ## Install from GitHub
 
@@ -168,14 +168,14 @@ Search works without project registration or dictionaries; project tagging requi
 
 ## CLI and setup checks
 
-The helper uses `npx --yes tag-ontology@0.8.0`; npm fetches that exact version when needed. Manual helper commands use the installed `scripts/tow.py` path. The name `tow` in the conventions is shorthand for that path. For project commands, run it from the project; vault-targeted commands may use `--root <vault>`.
+Agents run `tow`. `tow-setup` registers it once, and it then always runs the installed plugin, so updating the plugin updates the command. `tow install` also installs TOW in your other agents, and `tow update` updates it in all of them; both show their plan until you add `--apply`. Without registering, `node <plugin>/scripts/tow.js` does the same. `tow help` lists the commands. For project commands, run it from the project; vault-targeted commands may use `--root <vault>`.
 
-Neither TOW 0.7.0 nor `tag-ontology` 0.8.0 has a `doctor` command. Start with:
+Neither TOW 0.8.0 nor `tag-ontology` 0.8.0 has a `doctor` command. Start with:
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
 Run TOW `lint` only for adopted TOW metadata; dictionary checks apply only to initialized ontology features. Missing optional metadata/dictionaries are not installation failures. Then follow the [setup checks](docs/installation.md#check-the-setup) to verify the installed plugin, configuration, dictionaries, and note tags. `lint` covers classification fields and tag counts; the check skill adds the note-by-note formatting/reference review. A clean lint result alone does not cover every skill check.
@@ -187,9 +187,9 @@ Run TOW `lint` only for adopted TOW metadata; dictionary checks apply only to in
 | [Installation & Troubleshooting](docs/installation.md) | Host install commands, vault settings, project connection, and updates |
 | [Usage & Workflows](docs/usage.md) | Everyday search, tagging, sync, and vault/project workflows |
 | [Reference](docs/reference.md) | All 12 skills, helper CLI architecture, and file storage locations |
-| [Troubleshooting](docs/troubleshooting.md) | Session refresh, `npx` CLI timeouts, scope precedence, and `verify-body` fixes |
+| [Troubleshooting](docs/troubleshooting.md) | Session refresh, a `tow` command that is not found, scope precedence, and `verify-body` fixes |
 | [FAQ](docs/faq.md) | PARA/frontmatter requirements, privacy, `tow/` vs `.tow/`, and preservation Q&A |
-| [Architecture](docs/architecture.md) | Host → skill → `scripts/tow.py` → `tag-ontology` CLI execution model |
+| [Architecture](docs/architecture.md) | Host → skill → `tow` → `tag-ontology` execution model |
 | [Development Guide](docs/development.md) | Local `uv`/pytest checks, CLI integration tests, and repository map |
 | [Vault Conventions & Helper (`methodology.md`)](docs/methodology.md) | Canonical runtime conventions and `tow search` / helper contract |
 | [Content Preservation](docs/preservation.md) · [Post-Curation](docs/post-curation.md) | Byte-verified preservation rules and optional aftercare boundaries |
