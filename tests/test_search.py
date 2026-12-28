@@ -126,7 +126,9 @@ def test_search_passes_the_conditions_and_only_the_eligible_files(
     output = json.loads(capsys.readouterr().out)
     assert output == {
         "scope": ["projects", "areas", "resources"],
-        "sources": [{"source": "vault", "total": 1, "documents": [{"path": "projects/open.md"}]}],
+        "sources": [
+            {"source": "vault", "root": str(root.resolve()), "total": 1, "documents": [{"path": "projects/open.md"}]}
+        ],
         "unavailable": [],
     }
 
@@ -327,7 +329,7 @@ def test_the_plain_output_is_as_short_as_a_grep_and_json_has_the_rest(
 
     assert tow.main(["search", "--body", "x"]) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "vault: 12 found, 2 shown",
+        f"vault: 12 found, 2 shown, under {root.resolve()}",
         "projects/a.md",
         "  d",
         "projects/b.md",
@@ -348,7 +350,10 @@ def test_the_plain_output_offers_other_searches_only_when_nothing_was_found(
     monkeypatch.chdir(root)
 
     assert tow.main(["search", "--body", "x"]) == 1
-    assert capsys.readouterr().out.splitlines() == ["vault: 0 found, 0 shown", '  try: {"tags": "rag"} finds 3']
+    assert capsys.readouterr().out.splitlines() == [
+        f"vault: 0 found, 0 shown, under {root.resolve()}",
+        '  try: {"tags": "rag"} finds 3',
+    ]
 
 
 def test_the_plain_output_of_tags_names_their_neighbours(

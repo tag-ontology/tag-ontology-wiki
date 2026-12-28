@@ -156,7 +156,7 @@ def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
     lines: list[str] = []
     for source in sources:
         items = cast(list[dict[str, Any]], source.get("documents") or source.get("tags") or [])
-        lines.append(f"{source['source']}: {source['total']} found, {len(items)} shown")
+        lines.append(f"{source['source']}: {source['total']} found, {len(items)} shown, under {_path(source['root'])}")
         for item in items:
             if "tag" in item:
                 near = [
@@ -221,7 +221,9 @@ def cmd_search(
     refused: list[str] = []
     searched = 0
 
-    def search(name: str, args: list[str], files: list[str], dictionary: Mapping[str, object] | None = None) -> None:
+    def search(
+        name: str, root: Path, args: list[str], files: list[str], dictionary: Mapping[str, object] | None = None
+    ) -> None:
         nonlocal searched
         searched += 1
         try:
@@ -232,7 +234,9 @@ def cmd_search(
                 refused.append(str(error))
             return
         kept = {key: value for key, value in found.items() if key not in ("schemaVersion", "command", "ok", "issues")}
-        sources.append({"source": name, **kept, **({"issues": found["issues"]} if found.get("issues") else {})})
+        sources.append(
+            {"source": name, "root": str(root), **kept, **({"issues": found["issues"]} if found.get("issues") else {})}
+        )
 
     def readable_files(name: str, root: Path, paths: list[str]) -> list[str]:
         files, closed = _plain_files(root, paths)
@@ -250,7 +254,7 @@ def cmd_search(
             dictionary = vault / cfg["tagDictionary"]
             known = ["--dictionary", str(dictionary)] if dictionary.is_file() else []
             files = readable_files("vault", vault, candidates.paths)
-            search("vault", [*vault_args, *known], files)
+            search("vault", vault, [*vault_args, *known], files)
 
     if source != "vault" and unregistered is not None:
         unavailable.append(unregistered_message(unregistered))
@@ -269,7 +273,7 @@ def cmd_search(
             readable = [path for status, path in listed if status == "tracked" or path in approved]
             tags = [arg for overlay in overlays for arg in ("--tags-file", str(overlay))]
             files = readable_files("project", root, readable)
-            search("project", ["--root", str(root), *tags], files, entries)
+            search("project", root, ["--root", str(root), *tags], files, entries)
             if left := len(listed) - len(readable):
                 unavailable.append(
                     f"project: {left} untracked or ignored document(s) not searched; tow project files lists them"
