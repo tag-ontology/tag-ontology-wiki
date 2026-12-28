@@ -7378,7 +7378,7 @@ var require_dist = __commonJS({
 });
 
 // src/main.ts
-import { readFileSync as readFileSync12 } from "node:fs";
+import { readFileSync as readFileSync11 } from "node:fs";
 import { dirname as dirname6, join as join15 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -8386,11 +8386,20 @@ var isInside = (path, folder2) => {
   const from = relative(folder2, path);
   return from === "" || !(from === ".." || from.startsWith(`..${sep}`) || isAbsolute(from));
 };
+function readText(path) {
+  const bytes = readFileSync(path);
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new ConfigError(`${path} is not UTF-8 text; save it as UTF-8 first`);
+  }
+}
 function readObject(path, missingOk = false) {
   let raw;
   try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
+    raw = JSON.parse(readText(path));
   } catch (error) {
+    if (error instanceof ConfigError) throw error;
     if (missing(error)) {
       if (missingOk) return {};
       throw new ConfigError(`can't find ${path}`);
@@ -8466,7 +8475,7 @@ function readConfig({ root, layout }) {
   const defaults = layout === "tow" ? TOW_DEFAULTS : layout === "dot" ? dictionariesIn(".tow") : DEFAULTS, file = configFile(layout);
   if (file === null || layout === "legacy" && !existsSync(join(root, file))) return defaults;
   try {
-    return loadConfig(JSON.parse(readFileSync(join(root, file), "utf8")), defaults);
+    return loadConfig(JSON.parse(readText(join(root, file))), defaults);
   } catch (error) {
     throw new ConfigError(`${file}: ${messageOf(error)}`);
   }
@@ -9382,12 +9391,12 @@ function readNotes(root, options = {}) {
 }
 
 // src/dictionaries.ts
-import { readFileSync as readFileSync6 } from "node:fs";
 import { join as join5 } from "node:path";
 var PROJECT_DICTIONARY = join5(".tow", "tag-dictionary.json");
 var DOCUMENTS = [join5(".tow", "documents.json"), join5(".tow", "documents.local.json")];
 function readTags(file) {
   if (!isFile(file)) return null;
+  readText(file);
   const { raw, issues } = readDictionary(file);
   const problems = issues.length ? issues : validate(raw, { errorsOnly: true });
   if (problems.length || !isWellFormed(raw, problems)) {
@@ -9444,7 +9453,7 @@ function readCategories(vault, cfg) {
   if (!isFile(file)) return null;
   if (file.endsWith(".json")) return new Set(Object.keys(readObject(file)));
   try {
-    return new Set(Object.keys(categoriesIn(readFileSync6(file, "utf8"))));
+    return new Set(Object.keys(categoriesIn(readText(file))));
   } catch (error) {
     throw new ConfigError(`can't read ${file}: ${messageOf(error)}`);
   }
@@ -9457,7 +9466,7 @@ function knownCategory(categories, value) {
 }
 
 // src/dict.ts
-import { accessSync as accessSync3, constants as constants3, existsSync as existsSync4, readFileSync as readFileSync9 } from "node:fs";
+import { accessSync as accessSync3, constants as constants3, existsSync as existsSync4, readFileSync as readFileSync8 } from "node:fs";
 import { join as join10 } from "node:path";
 
 // src/files.ts
@@ -9570,7 +9579,8 @@ function listProject(project) {
 function replaceFile(file, content) {
   const temporary = `${file}.${process.pid}.tmp`;
   try {
-    writeFileSync3(temporary, content, { flag: "wx" });
+    const mode = statSync3(file, { throwIfNoEntry: false })?.mode;
+    writeFileSync3(temporary, content, { flag: "wx", ...mode === void 0 ? {} : { mode } });
     renameSync3(temporary, file);
   } finally {
     rmSync3(temporary, { force: true });
@@ -9587,7 +9597,7 @@ function createFile(file, content) {
 var problem = (result) => result === null ? "git executable is unavailable" : result.error || "git failed";
 
 // src/note.ts
-import { closeSync, ftruncateSync, lstatSync as lstatSync3, openSync, readFileSync as readFileSync7, writeSync } from "node:fs";
+import { closeSync, ftruncateSync, lstatSync as lstatSync3, openSync, readFileSync as readFileSync6, writeSync } from "node:fs";
 import { join as join7 } from "node:path";
 var import_yaml2 = __toESM(require_dist(), 1);
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -9706,7 +9716,7 @@ function merge(original, start, yaml, changed, lines2) {
 function readNote(root, path) {
   const file = join7(root, path), stats = lstatSync3(file, { throwIfNoEntry: false });
   if (!stats?.isFile()) throw new ConfigError(stats ? `${path} is not a plain file` : `${path} doesn't exist`);
-  const bytes = readFileSync7(file);
+  const bytes = readFileSync6(file);
   try {
     return { path, file, bytes, text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) };
   } catch {
@@ -9719,7 +9729,7 @@ function writeNote({ path, file, bytes }, text2) {
     for (let at = 0; at < content.length; ) at += writeSync(handle, content, at, content.length - at, at);
     ftruncateSync(handle, content.length);
   };
-  const now = () => readFileSync7(file);
+  const now = () => readFileSync6(file);
   try {
     if (!now().equals(bytes)) throw new ConfigError(`${path} changed while this ran; nothing was written to it, run the command again`);
     try {
@@ -9739,7 +9749,7 @@ import { join as join9, relative as relative4, resolve as resolve4, sep as sep4 
 
 // src/projects.ts
 import { createHash as createHash2 } from "node:crypto";
-import { lstatSync as lstatSync4, mkdirSync as mkdirSync2, readdirSync as readdirSync5, readFileSync as readFileSync8, rmdirSync, rmSync as rmSync4 } from "node:fs";
+import { lstatSync as lstatSync4, mkdirSync as mkdirSync2, readdirSync as readdirSync5, readFileSync as readFileSync7, rmdirSync, rmSync as rmSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { join as join8 } from "node:path";
 var GITIGNORE = {
@@ -9763,7 +9773,7 @@ function initProject({ root, home }, vault, mode, exclude, apply2) {
 `,
     ".tow/documents.json": serialize({}),
     ".tow/tag-dictionary.json": serialize({}),
-    ...manual && isFile(manual) ? { ".tow/tags.md": readFileSync8(manual, "utf8") } : {}
+    ...manual && isFile(manual) ? { ".tow/tags.md": readText(manual) } : {}
   };
   for (const path of Object.keys(files)) {
     if (lstatSync4(join8(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
@@ -9801,7 +9811,7 @@ function initProject({ root, home }, vault, mode, exclude, apply2) {
 var isShared = (home) => gitTop(home) !== null && !isIgnored(home, ".tow/config.json");
 function digest(root, path) {
   try {
-    return createHash2("sha256").update(readFileSync8(join8(root, path))).digest("hex");
+    return createHash2("sha256").update(readFileSync7(join8(root, path))).digest("hex");
   } catch (error) {
     throw new ConfigError(`can't read ${path}: ${messageOf(error)}`);
   }
@@ -10142,7 +10152,7 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   const saves = !users ? [] : target.name === "vault" ? notesWith(vault, cfg, users.from, users.to) : documentsWith(project, users.from, users.to);
   if (apply2) {
     if (readDictionary(target.file).hash !== hash) throw new ConfigError("the dictionary changed while this ran; run the command again");
-    const before = readFileSync9(target.file);
+    const before = readFileSync8(target.file);
     all([...saves, {
       file: target.file,
       save: () => {
@@ -10200,7 +10210,7 @@ function notesWith(vault, cfg, from, to) {
   if (closed) console.log(`  no permission to read ${closed} note(s)`);
   const saves = [], inText = [], left = [];
   const { notes, issues } = readNotes(vault.root, { paths: files });
-  const unread = issues.flatMap((item) => item.path !== void 0 && readFileSync9(join10(vault.root, item.path), "utf8").toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
+  const unread = issues.flatMap((item) => item.path !== void 0 && readFileSync8(join10(vault.root, item.path), "utf8").toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
   if (unread.length) console.log(`  ${unread.length} note(s) with frontmatter that can't be read mention ${from}, and are left as they are: ${shown(unread)}`);
   for (const { path, frontmatter, tags, bodyTags } of notes) {
     if (bodyTags.some(has)) inText.push(path);
@@ -10229,7 +10239,7 @@ function notesWith(vault, cfg, from, to) {
 var shown = (paths) => `${paths.slice(0, 10).join(", ")}${paths.length > 10 ? ` and ${paths.length - 10} more` : ""}`;
 function documentsWith(project, from, to) {
   return DOCUMENTS.flatMap((name) => {
-    const file = join10(project.home, name), before = existsSync4(file) ? readFileSync9(file, "utf8") : null;
+    const file = join10(project.home, name), before = existsSync4(file) ? readText(file) : null;
     if (before === null) return [];
     const entries = readObject(file), changed = [];
     for (const [path, entry] of Object.entries(entries)) {
@@ -10244,11 +10254,11 @@ function documentsWith(project, from, to) {
     return [{
       file,
       save: () => {
-        if (readFileSync9(file, "utf8") !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
+        if (readFileSync8(file, "utf8") !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
         replaceFile(file, next);
       },
       undo: () => {
-        if (readFileSync9(file, "utf8") !== next) throw new ConfigError(`${file} was saved by another program`);
+        if (readFileSync8(file, "utf8") !== next) throw new ConfigError(`${file} was saved by another program`);
         replaceFile(file, before);
       }
     }];
@@ -10274,10 +10284,10 @@ function addCategory(vault, cwd, words, apply2) {
   if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
   if (!file.endsWith(".json")) throw new ConfigError("the category dictionary is a Markdown file of an older TOW; tow init makes the new one from it");
   if (!existsSync4(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);
-  const before = readFileSync9(file, "utf8"), entries = readObject(file);
+  const before = readText(file), entries = readObject(file);
   if (Object.hasOwn(entries, value)) throw new ConfigError(`${value} is already in the category dictionary`);
   if (apply2) {
-    if (readFileSync9(file, "utf8") !== before) throw new ConfigError("the dictionary changed while this ran; run the command again");
+    if (readFileSync8(file, "utf8") !== before) throw new ConfigError("the dictionary changed while this ran; run the command again");
     replaceFile(file, serialize({ ...entries, [value]: { description } }));
   }
   console.log(`${apply2 ? "added" : "would add"} ${JSON.stringify(value)}: ${description}`);
@@ -10485,7 +10495,7 @@ function searchEverywhere(request, vault, project) {
 }
 
 // src/send.ts
-import { closeSync as closeSync2, lstatSync as lstatSync5, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync10, rmdirSync as rmdirSync2, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "node:fs";
+import { closeSync as closeSync2, lstatSync as lstatSync5, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync9, rmdirSync as rmdirSync2, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "node:fs";
 import { dirname as dirname4, isAbsolute as isAbsolute4, join as join13 } from "node:path";
 var NOTE_FOLDERS = ["projects", "areas", "resources", "inbox"];
 function bodyOf(content) {
@@ -10510,7 +10520,7 @@ function send(vault, draft, dest, source, transformed, apply2) {
   if (!contained()) throw new ConfigError(`${dest} leads out of its note folder`);
   const read = (path) => {
     try {
-      return readFileSync10(path);
+      return readFileSync9(path);
     } catch (error) {
       throw new ConfigError(`can't read ${path}: ${messageOf(error)}`);
     }
@@ -10535,7 +10545,7 @@ Nothing was changed. Add --apply to do this.`);
     } finally {
       closeSync2(handle);
     }
-    if (!readFileSync10(target).equals(content)) throw new ConfigError(`${dest} was not written as it should be`);
+    if (!readFileSync9(target).equals(content)) throw new ConfigError(`${dest} was not written as it should be`);
   } catch (error) {
     if (made) rmSync5(target, { force: true });
     if (first !== void 0) {
@@ -10551,7 +10561,7 @@ Nothing was changed. Add --apply to do this.`);
 }
 
 // src/setup.ts
-import { lstatSync as lstatSync6, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync11, statSync as statSync4 } from "node:fs";
+import { lstatSync as lstatSync6, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync10, statSync as statSync4 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
 import { dirname as dirname5, join as join14 } from "node:path";
 function connect(given, cwd, apply2) {
@@ -10613,18 +10623,18 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     if (cfg.categoryDictionary.endsWith(".md")) {
       delete settings.categoryDictionary;
       const path = cfg.categoryDictionary;
-      if (isFile(join14(root, path))) files.set("tow/category-dictionary.json", { text: serialize(categoriesIn(readText(root, path))), from: path });
+      if (isFile(join14(root, path))) files.set("tow/category-dictionary.json", { text: serialize(categoriesIn(textIn(root, path))), from: path });
     }
   }
   const { kind, ...rest } = settings, now = loadConfig({ kind, ...rest }, TOW_DEFAULTS);
   if (now.tagDictionary === now.categoryDictionary) throw new ConfigError(`the settings use ${now.tagDictionary} for two things`);
-  const starter = (name) => readFileSync11(join14(plugin2, "scripts", "starters", name), "utf8");
+  const starter = (name) => readFileSync10(join14(plugin2, "scripts", "starters", name), "utf8");
   const add = (path, file) => {
     if (!files.has(path)) files.set(path, file);
   };
-  const first = isFile(join14(root, "Tag-Dictionary.json")) ? readText(root, "Tag-Dictionary.json") : "", empty = /^\s*\{\s*\}\s*$/.test(first);
+  const first = isFile(join14(root, "Tag-Dictionary.json")) ? textIn(root, "Tag-Dictionary.json") : "", empty = /^\s*\{\s*\}\s*$/.test(first);
   if (first && !empty && now.tagDictionary === TOW_DEFAULTS.tagDictionary && (layout === "legacy" || !isFile(join14(root, now.tagDictionary)))) {
-    add(now.tagDictionary, { text: readFileSync11(join14(root, "Tag-Dictionary.json")), from: "Tag-Dictionary.json" });
+    add(now.tagDictionary, { text: readFileSync10(join14(root, "Tag-Dictionary.json")), from: "Tag-Dictionary.json" });
   }
   add("tow/tags.md", { text: starter("tags.md") });
   add("tow/categories.md", { text: starter("categories.md") });
@@ -10643,7 +10653,7 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   for (const [path, file] of files) {
     if (!isFile(join14(root, path))) continue;
     if (file.replaces) continue;
-    if (file.from !== void 0 && !readFileSync11(join14(root, path)).equals(Buffer.from(file.text))) throw new ConfigError(`${path} is already there and differs from ${file.from}; keep one of them, then run this again`);
+    if (file.from !== void 0 && !readFileSync10(join14(root, path)).equals(Buffer.from(file.text))) throw new ConfigError(`${path} is already there and differs from ${file.from}; keep one of them, then run this again`);
     files.delete(path);
   }
   if (layout === "plain" && !vaultScope(root, now).length && hasOtherNotes(root, now)) {
@@ -10675,9 +10685,9 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   return 0;
 }
 var isFolderAt = (root, path) => statSync4(join14(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
-function readText(root, path) {
+function textIn(root, path) {
   if (!isInside(real(join14(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
-  return readFileSync11(join14(root, path), "utf8");
+  return readText(join14(root, path));
 }
 function copyDotFolder(root, settings, files) {
   for (const [key, value] of Object.entries(settings)) if (typeof value === "string") settings[key] = value.replace(/^\.tow(?=\/|$)/, "tow");
@@ -10686,16 +10696,16 @@ function copyDotFolder(root, settings, files) {
       const path = `${folder2}/${entry.name}`;
       if (entry.isDirectory()) visit2(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
-      else if (path !== ".tow/config.json") files.set(path.slice(1), { text: readFileSync11(join14(root, path)), from: path });
+      else if (path !== ".tow/config.json") files.set(path.slice(1), { text: readFileSync10(join14(root, path)), from: path });
     }
   };
   visit2(".tow");
 }
 function addRules(root, files, from, to) {
   if (!isFile(join14(root, from))) return;
-  readText(root, from);
-  const body = bodyOf(readFileSync11(join14(root, from))).toString("utf8").replace(/\r\n?/g, "\n").replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, "");
-  const replaces = isFile(join14(root, to)), base = replaces ? readText(root, to) : files.get(to).text.toString();
+  textIn(root, from);
+  const body = bodyOf(readFileSync10(join14(root, from))).toString("utf8").replace(/\r\n?/g, "\n").replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, "");
+  const replaces = isFile(join14(root, to)), copied = files.get(to), base = replaces ? textIn(root, to) : copied.from === void 0 ? copied.text.toString() : textIn(root, copied.from);
   if (!body || base.includes(body)) return;
   files.set(to, { text: `${base.replace(/\n+$/, "")}
 
@@ -10710,7 +10720,7 @@ function checkTargets(root, folders, files) {
     const isFolder2 = index < folders.length, found = lstatSync6(join14(root, path), { throwIfNoEntry: false }) && statSync4(join14(root, path), { throwIfNoEntry: false });
     if (!isInside(realTarget(join14(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
     if (found === void 0 ? lstatSync6(join14(root, path), { throwIfNoEntry: false }) : isFolder2 ? !found.isDirectory() : !found.isFile()) throw new ConfigError(`${path} should be a ${isFolder2 ? "folder" : "file"}, and something else is there`);
-    for (let above = dirname5(path); above !== "."; above = dirname5(above)) if (isFile(join14(root, above))) throw new ConfigError(`${above} should be a folder, and a file is there`);
+    for (let above = dirname5(path); above !== "."; above = dirname5(above)) if (!isFolderAt(root, above) && lstatSync6(join14(root, above), { throwIfNoEntry: false })) throw new ConfigError(`${above} should be a folder, and something else is there`);
     if (!isFolder2 && all2.some((other, at) => at !== index && (other === path || other.startsWith(`${path}/`)))) throw new ConfigError(`the settings use ${path} for two things`);
   }
 }
@@ -10833,9 +10843,10 @@ function main(argv) {
     return command === void 0 ? 2 : 0;
   }
   if (command === "--version") {
-    console.log(JSON.parse(readFileSync12(join15(plugin, "plugin.json"), "utf8")).version);
+    console.log(JSON.parse(readFileSync11(join15(plugin, "plugin.json"), "utf8")).version);
     return 0;
   }
+  if (command === "help" && Object.hasOwn(FORMER, args.join(" "))) return unknown(args);
   const asked2 = command === "help" ? args[0] : args.some((arg) => arg === "--help" || arg === "-h") ? command : void 0;
   if (asked2 !== void 0 && Object.hasOwn(COMMAND_HELP, asked2)) {
     process.stdout.write(COMMAND_HELP[asked2]);

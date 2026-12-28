@@ -138,7 +138,9 @@ export function listProject(project: Project): number {
 export function replaceFile(file: string, content: string | Buffer): void {
   const temporary = `${file}.${process.pid}.tmp`;
   try {
-    writeFileSync(temporary, content, { flag: 'wx' });
+    // A file that others could not read stays that way.
+    const mode = statSync(file, { throwIfNoEntry: false })?.mode;
+    writeFileSync(temporary, content, { flag: 'wx', ...mode === undefined ? {} : { mode } });
     renameSync(temporary, file);
   } finally {
     rmSync(temporary, { force: true });

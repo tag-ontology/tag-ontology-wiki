@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { serialize, validate, type RawDictionary } from 'tag-ontology';
 import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags } from './dictionaries.ts';
 import { createFile, gitTop, isIgnored, replaceFile, trackedFiles, visibleNotes } from './files.ts';
-import { ConfigError, isFile, isInside, messageOf, readObject, real, realTarget, requireProject, vaultLayout, type Project, type Vault } from './places.ts';
+import { ConfigError, isFile, isInside, messageOf, readObject, readText, real, realTarget, requireProject, vaultLayout, type Project, type Vault } from './places.ts';
 
 export type Mode = 'local' | 'shared';
 
@@ -31,7 +31,7 @@ export function initProject({ root, home }: Project, vault: Vault, mode: Mode, e
     '.tow/.gitignore': GITIGNORE[mode],
     '.tow/config.json': `${JSON.stringify({ kind: 'project', ...exclude.length ? { exclude } : {} }, null, 2)}\n`,
     '.tow/documents.json': serialize({}), '.tow/tag-dictionary.json': serialize({}),
-    ...manual && isFile(manual) ? { '.tow/tags.md': readFileSync(manual, 'utf8') } : {},
+    ...manual && isFile(manual) ? { '.tow/tags.md': readText(manual) } : {},
   };
   for (const path of Object.keys(files)) {
     if (lstatSync(join(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);

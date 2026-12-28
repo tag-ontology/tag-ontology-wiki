@@ -104,6 +104,27 @@ test('two dictionaries that differ are for the user to settle', context => {
   assert.equal(has('tow/config.json'), false);
 });
 
+test('files that are not UTF-8 are neither rewritten nor copied', context => {
+  const korean = Buffer.from('b3bb20b1d4c4a20a', 'hex'), files = { 'Tag-Dictionary.json': TAGS, '01_Projects/a.md': NOTE };
+  for (const [path, more] of Object.entries({ 'tow/tags.md': { 'Tag-Dictionary.md': 'rule\n' }, 'Tag-Dictionary.md': {}, 'Category-Dictionary.md': {}, 'Tag-Dictionary.json': {}, 'tow.json': {} })) {
+    const { vault, no, has } = setUp(context, { ...files, ...more });
+    mkdirSync(join(vault, 'tow'), { recursive: true });
+    writeFileSync(join(vault, path), korean);
+    no(/is not UTF-8 text/, 'init', '--apply');
+    assert.ok(readFileSync(join(vault, path)).equals(korean), path);
+    assert.equal(has('tow/config.json'), false);
+  }
+  const dot = setUp(context, { '.tow/config.json': { kind: 'vault' }, 'Tag-Dictionary.md': 'rule\n', '01_Projects/a.md': NOTE });
+  writeFileSync(join(dot.vault, '.tow/tags.md'), korean);
+  dot.no(/is not UTF-8 text/, 'init', '--apply');
+  const { vault, no } = setUp(context, { 'tow/config.json': { kind: 'vault' } }), broken = Buffer.concat([Buffer.from('{"a": {"description": "'), korean.subarray(0, 7), Buffer.from('", "broader": []}}')]);
+  for (const [name, args] of [['category-dictionary.json', ['dict', 'category', 'b', 'x', '--apply']], ['tag-dictionary.json', ['dict', 'add', 'b', '--set', 'description=x', '--apply']]] as const) {
+    writeFileSync(join(vault, 'tow', name), broken);
+    no(/is not UTF-8 text/, ...args);
+    assert.ok(readFileSync(join(vault, 'tow', name)).equals(broken), name);
+  }
+});
+
 test("the plugin's empty first dictionary is not taken for an older vault", context => {
   const { ok, file } = setUp(context, { 'Tag-Dictionary.json': '{\n}\n' });
   assert.match(ok('init', '--scope', 'vault', '--dictionaries', '--apply'), /you can delete the old one/);
@@ -138,7 +159,7 @@ test('config prints the settings and says when the plugin uses another dictionar
 
 test('names from before 0.8.0 are gone and say what to use', context => {
   const { vault, tow } = setUp(context, { 'tow/config.json': { kind: 'vault' } });
-  for (const [old, now] of [['lint', 'tow check'], ['find ai', 'tow search --where'], ['lookup rag', 'tow search --tags'], ['category add a b', 'tow dict category'], ['verify-body a b', 'tow set'], ['ontology check', 'tow dict'], ['migrate', 'tow init'], ['project tag -', 'tow set'], ['project status', 'tow check'], ['project concepts x', 'tow dict import'], ['help lint', 'tow check']] as const) {
+  for (const [old, now] of [['lint', 'tow check'], ['find ai', 'tow search --where'], ['lookup rag', 'tow search --tags'], ['category add a b', 'tow dict category'], ['verify-body a b', 'tow set'], ['ontology check', 'tow dict'], ['migrate', 'tow init'], ['project tag -', 'tow set'], ['project status', 'tow check'], ['project concepts x', 'tow dict import'], ['help lint', 'tow check'], ['help project status', 'tow check']] as const) {
     const { code, out, err } = tow(vault, old.split(' '));
     assert.equal(code, 2, old);
     assert.equal(out, '');

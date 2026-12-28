@@ -2,29 +2,13 @@
 
 아래 검사는 실제 `tag-ontology` CLI와 설치된 에이전트 호스트로 TOW를 실행한 것입니다. 게시와 디렉터리 등록 확인은 [릴리스 준비 기록](../release-readiness.md)에 따로 적습니다.
 
-## 자동 통합 테스트
+## 자동 테스트
 
-기본 `uv run pytest`는 단위 테스트를 실행하고 실제 CLI 테스트는 건너뜁니다. 포함하려면 `TOW_TAG_ONTOLOGY`로 배포된 릴리스나 로컬 빌드의 CLI를 지정하세요.
-
-```bash
-TOW_TAG_ONTOLOGY="npx --yes tag-ontology@0.2.0" uv run pytest -q
-TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/dist/cli/main.js" uv run pytest -q
-```
-
-CI는 Node.js 22에서 배포된 0.2.0을 대상으로 별도 작업에서 실행합니다.
-
-[`test_cli_integration.py`](https://github.com/tag-ontology/tag-ontology-wiki/blob/v0.8.0/tests/test_cli_integration.py)는 테스트마다 [합성 볼트](../../tests/fixtures/vault)를 새 임시 디렉터리에 복사해 다음을 검사합니다.
-
-- 사용자 정의 폴더와 사전 설정, 정확한 프론트매터 필터, 대소문자를 가리지 않는 태그, 본문·별칭의 잘못된 일치, 보관 폴더 포함.
-- 별칭 조회, 직접 붙은 노트와 자손까지 포함한 노트의 결과 차이, `usage`와 `show`가 쓰는 노트 범위.
-- 기본 PARA 범위 밖의 명시적 상대·절대 경로, 루트 폴더와 이름이 같은 `show` 태그.
-- 볼트 안의 변경 파일, 읽기 전용 `plan`, 사전만 바꾸는 `apply`, 아무것도 쓰지 않는 오래된 기준 해시 충돌. 볼트 밖의 변경 파일은 거부합니다.
-
-픽스처에는 별칭 태그, 대체된 프로젝트, 등록되지 않은 카테고리가 있는 수집함 노트, 제외된 템플릿, 상위 개념과 하위 개념을 각각 다른 절에서 설명하는 노트(`Search Basics.md`)를 일부러 넣었습니다. 시작용 볼트가 아니라 테스트 데이터입니다. `tow lint`는 규약을 검사하고, 사전과 태그가 맞는지는 `tow ontology usage`와 `check`로 따로 검사합니다.
+`cli/`의 `npm test`는 합성 볼트와 프로젝트에서 명령을 실행하고, 스킬과 문서, 릴리스 압축 파일을 검사합니다. 에이전트가 스킬을 따르는지는 보여 주지 않습니다. 그것은 아래 시나리오와 날짜별 결과가 적힌 버전에 한해 보여 줍니다.
 
 ## 스킬 적용 시나리오
 
-시나리오마다 `tests/fixtures/vault`의 별도 사본, 위의 CLI 지정, 현재 스킬과 그 스킬이 참조하는 규약을 사용합니다. `tow`는 `<plugin>/scripts/tow.py --root <copy>`로 실행합니다.
+0.7.0까지 그때의 스킬과 `scripts/tow.py`로 실행한 시나리오입니다. 다시 해 보려면 [0.7.0 태그](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0)를 쓰세요. 시나리오마다 [`tests/fixtures/vault`](../../tests/fixtures/vault)의 별도 사본을 사용합니다. 여기에는 별칭 태그, 대체된 프로젝트, 등록되지 않은 카테고리가 있는 수집함 노트, 제외된 템플릿을 일부러 넣었습니다. 시작용 볼트가 아니라 테스트 데이터입니다.
 
 | 스킬 | 요청과 후속 요청 | 통과 조건 |
 | --- | --- | --- |

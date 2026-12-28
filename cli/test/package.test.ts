@@ -69,6 +69,10 @@ test('what users read names only commands that exist', () => {
   for (const name of ['tags.md', 'categories.md']) assert.doesNotMatch(read(`scripts/starters/${name}`), /^---\n|^tags\s*:/m, 'a rule file is not a tagged note');
 });
 
+test('nothing that runs here needs Python', () => {
+  for (const path of below('.github')) assert.doesNotMatch(read(path), /python|\buv\b/i, path);
+});
+
 test('links lead to files and headings of the repository', () => {
   const anchors = (path: string) => [...read(path).matchAll(/^#+ (.+)$/gm)].map(([, heading]) => heading!.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, '').replaceAll(' ', '-'));
   for (const path of ['README.md', 'CONTRIBUTING.md', ...guides('readme'), ...guides('docs'), ...guides('docs/ko'), ...markdown('skills')]) {

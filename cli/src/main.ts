@@ -126,6 +126,7 @@ function main(argv: string[]): number {
     console.log((JSON.parse(readFileSync(join(plugin, 'plugin.json'), 'utf8')) as { version: string }).version);
     return 0;
   }
+  if (command === 'help' && Object.hasOwn(FORMER, args.join(' '))) return unknown(args);
   const asked = command === 'help' ? args[0]! : args.some(arg => arg === '--help' || arg === '-h') ? command : undefined;
   if (asked !== undefined && Object.hasOwn(COMMAND_HELP, asked)) {
     process.stdout.write(COMMAND_HELP[asked]!);

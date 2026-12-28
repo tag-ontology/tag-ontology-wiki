@@ -1,9 +1,8 @@
 // The tag and category dictionaries of the vault and of a project, and the names they know.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isWellFormed, similar, tagNameError, validate, type RawDictionary, type RawEntry } from 'tag-ontology';
 import { readDictionary } from 'tag-ontology/vault';
-import { ConfigError, isFile, messageOf, readObject, type Config, type Project, type Vault } from './places.ts';
+import { ConfigError, isFile, messageOf, readObject, readText, type Config, type Project, type Vault } from './places.ts';
 
 export const PROJECT_DICTIONARY = join('.tow', 'tag-dictionary.json');
 export const DOCUMENTS = [join('.tow', 'documents.json'), join('.tow', 'documents.local.json')];
@@ -11,6 +10,7 @@ export const DOCUMENTS = [join('.tow', 'documents.json'), join('.tow', 'document
 // null when there is no dictionary: tags are then free. One with errors is refused, so that nothing is judged by it.
 export function readTags(file: string): RawDictionary | null {
   if (!isFile(file)) return null;
+  readText(file);
   const { raw, issues } = readDictionary(file);
   const problems = issues.length ? issues : validate(raw, { errorsOnly: true });
   if (problems.length || !isWellFormed(raw, problems)) {
@@ -81,7 +81,7 @@ export function readCategories(vault: Vault, cfg: Config): Set<string> | null {
   if (!isFile(file)) return null;
   if (file.endsWith('.json')) return new Set(Object.keys(readObject(file)));
   try {
-    return new Set(Object.keys(categoriesIn(readFileSync(file, 'utf8'))));
+    return new Set(Object.keys(categoriesIn(readText(file))));
   } catch (error) {
     throw new ConfigError(`can't read ${file}: ${messageOf(error)}`);
   }

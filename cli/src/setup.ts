@@ -7,7 +7,7 @@ import { categoriesIn } from './dictionaries.ts';
 import { createFile, replaceFile, vaultScope } from './files.ts';
 import { bodyOf } from './send.ts';
 import { requireInside } from './set.ts';
-import { ConfigError, configFile, expanded, isFile, isInside, loadConfig, messageOf, PARA, readConfig, readObject, real, realTarget, TOW_DEFAULTS, userVault, vaultLayout, type Config, type Json, type Vault } from './places.ts';
+import { ConfigError, configFile, expanded, isFile, isInside, loadConfig, messageOf, PARA, readConfig, readObject, readText, real, realTarget, TOW_DEFAULTS, userVault, vaultLayout, type Config, type Json, type Vault } from './places.ts';
 
 export function connect(given: string | undefined, cwd: string, apply: boolean): number {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault();
@@ -71,7 +71,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
     if (cfg.categoryDictionary!.endsWith('.md')) {
       delete settings.categoryDictionary;
       const path = cfg.categoryDictionary!;
-      if (isFile(join(root, path))) files.set('tow/category-dictionary.json', { text: serialize(categoriesIn(readText(root, path)) as RawDictionary), from: path });
+      if (isFile(join(root, path))) files.set('tow/category-dictionary.json', { text: serialize(categoriesIn(textIn(root, path)) as RawDictionary), from: path });
     }
   }
   const { kind, ...rest } = settings, now = loadConfig({ kind, ...rest }, TOW_DEFAULTS);
@@ -80,7 +80,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   const add = (path: string, file: File) => { if (!files.has(path)) files.set(path, file); };
 
   // The plugin made its dictionary at the root before its version 0.10, and an empty one before that was filled.
-  const first = isFile(join(root, 'Tag-Dictionary.json')) ? readText(root, 'Tag-Dictionary.json') : '', empty = /^\s*\{\s*\}\s*$/.test(first);
+  const first = isFile(join(root, 'Tag-Dictionary.json')) ? textIn(root, 'Tag-Dictionary.json') : '', empty = /^\s*\{\s*\}\s*$/.test(first);
   if (first && !empty && now.tagDictionary === TOW_DEFAULTS.tagDictionary && (layout === 'legacy' || !isFile(join(root, now.tagDictionary!)))) {
     add(now.tagDictionary!, { text: readFileSync(join(root, 'Tag-Dictionary.json')), from: 'Tag-Dictionary.json' });
   }
@@ -135,9 +135,9 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
 
 const isFolderAt = (root: string, path: string): boolean => statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
 
-function readText(root: string, path: string): string {
+function textIn(root: string, path: string): string {
   if (!isInside(real(join(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
-  return readFileSync(join(root, path), 'utf8');
+  return readText(join(root, path));
 }
 
 // TOW 0.5.0 kept its files in .tow/, which Obsidian Sync leaves out.
@@ -157,9 +157,9 @@ function copyDotFolder(root: string, settings: Json, files: Map<string, File>): 
 // Rules that the user wrote in the Markdown dictionaries of TOW 0.4 go below the new rules.
 function addRules(root: string, files: Map<string, File>, from: string, to: string): void {
   if (!isFile(join(root, from))) return;
-  readText(root, from);
+  textIn(root, from);
   const body = bodyOf(readFileSync(join(root, from))).toString('utf8').replace(/\r\n?/g, '\n').replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, '');
-  const replaces = isFile(join(root, to)), base = replaces ? readText(root, to) : files.get(to)!.text.toString();
+  const replaces = isFile(join(root, to)), copied = files.get(to)!, base = replaces ? textIn(root, to) : copied.from === undefined ? copied.text.toString() : textIn(root, copied.from);
   if (!body || base.includes(body)) return;
   files.set(to, { text: `${base.replace(/\n+$/, '')}\n\n## Moved from ${from}\n\n${body}\n`, from, replaces });
 }
@@ -170,7 +170,7 @@ function checkTargets(root: string, folders: string[], files: string[]): void {
     const isFolder = index < folders.length, found = lstatSync(join(root, path), { throwIfNoEntry: false }) && statSync(join(root, path), { throwIfNoEntry: false });
     if (!isInside(realTarget(join(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
     if (found === undefined ? lstatSync(join(root, path), { throwIfNoEntry: false }) : isFolder ? !found.isDirectory() : !found.isFile()) throw new ConfigError(`${path} should be a ${isFolder ? 'folder' : 'file'}, and something else is there`);
-    for (let above = dirname(path); above !== '.'; above = dirname(above)) if (isFile(join(root, above))) throw new ConfigError(`${above} should be a folder, and a file is there`);
+    for (let above = dirname(path); above !== '.'; above = dirname(above)) if (!isFolderAt(root, above) && lstatSync(join(root, above), { throwIfNoEntry: false })) throw new ConfigError(`${above} should be a folder, and something else is there`);
     if (!isFolder && all.some((other, at) => at !== index && (other === path || other.startsWith(`${path}/`)))) throw new ConfigError(`the settings use ${path} for two things`);
   }
 }

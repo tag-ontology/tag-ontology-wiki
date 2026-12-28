@@ -7,7 +7,7 @@ import { readDictionary, readNotes, writeDictionary } from 'tag-ontology/vault';
 import { aliasesOf, DOCUMENTS, freeTag, fromVault, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
 import { plainFiles, replaceFile, vaultFiles } from './files.ts';
 import { itemsOf, readNote, setProperty, writeNote, type NoteFile } from './note.ts';
-import { ConfigError, isInside, messageOf, readConfig, readObject, real, requireProject, type Config, type Project, type Vault } from './places.ts';
+import { ConfigError, isInside, messageOf, readConfig, readObject, readText, real, requireProject, type Config, type Project, type Vault } from './places.ts';
 import { requireInside, type Change } from './set.ts';
 
 export interface Target {
@@ -248,7 +248,7 @@ const shown = (paths: string[]): string => `${paths.slice(0, 10).join(', ')}${pa
 
 function documentsWith(project: Project, from: string, to: string): Write[] {
   return DOCUMENTS.flatMap(name => {
-    const file = join(project.home, name), before = existsSync(file) ? readFileSync(file, 'utf8') : null;
+    const file = join(project.home, name), before = existsSync(file) ? readText(file) : null;
     if (before === null) return [];
     const entries = readObject(file) as Record<string, { tags?: string[] }>, changed: string[] = [];
     for (const [path, entry] of Object.entries(entries)) {
@@ -297,7 +297,7 @@ export function addCategory(vault: Vault, cwd: string, words: string[], apply: b
   if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
   if (!file.endsWith('.json')) throw new ConfigError('the category dictionary is a Markdown file of an older TOW; tow init makes the new one from it');
   if (!existsSync(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);
-  const before = readFileSync(file, 'utf8'), entries = readObject(file);
+  const before = readText(file), entries = readObject(file);
   if (Object.hasOwn(entries, value)) throw new ConfigError(`${value} is already in the category dictionary`);
   if (apply) {
     if (readFileSync(file, 'utf8') !== before) throw new ConfigError('the dictionary changed while this ran; run the command again');

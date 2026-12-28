@@ -57,11 +57,22 @@ export const isInside = (path: string, folder: string): boolean => {
   return from === '' || !(from === '..' || from.startsWith(`..${sep}`) || isAbsolute(from));
 };
 
+// Strict: a file in another encoding would lose the characters that are not UTF-8 when it is written again.
+export function readText(path: string): string {
+  const bytes = readFileSync(path);
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new ConfigError(`${path} is not UTF-8 text; save it as UTF-8 first`);
+  }
+}
+
 export function readObject(path: string, missingOk = false): Json {
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'));
+    raw = JSON.parse(readText(path));
   } catch (error) {
+    if (error instanceof ConfigError) throw error;
     if (missing(error)) {
       if (missingOk) return {};
       throw new ConfigError(`can't find ${path}`);
@@ -151,7 +162,7 @@ export function readConfig({ root, layout }: Vault): Config {
   const defaults = layout === 'tow' ? TOW_DEFAULTS : layout === 'dot' ? dictionariesIn('.tow') : DEFAULTS, file = configFile(layout);
   if (file === null || layout === 'legacy' && !existsSync(join(root, file))) return defaults;
   try {
-    return loadConfig(JSON.parse(readFileSync(join(root, file), 'utf8')), defaults);
+    return loadConfig(JSON.parse(readText(join(root, file))), defaults);
   } catch (error) {
     throw new ConfigError(`${file}: ${messageOf(error)}`);
   }

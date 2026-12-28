@@ -106,6 +106,22 @@ test('nothing is tagged by a dictionary that has errors', context => {
   assert.equal(existsSync(join(project, '.tow/documents.json')), false);
 });
 
+test('files that are not UTF-8 stay as they are', context => {
+  const { vault, project, no, ok } = setUp(context), other = Buffer.from('7b226e6577223a7b226e6f7465223a22b3bb227d7d', 'hex');
+  writeFileSync(join(vault, 'tow/tags.md'), other);
+  no(['project', 'init', '--mode', 'local', '--apply'], /is not UTF-8 text/);
+  assert.equal(existsSync(join(project, '.tow')), false);
+  writeFileSync(join(vault, 'tow/tags.md'), 'rules\n');
+  ok(['project', 'init', '--mode', 'local', '--apply']);
+  for (const [name, args] of [['documents.json', ['set', 'a.md', '--add', 'tags=ai', '--apply']], ['tag-dictionary.json', ['dict', 'add', 'x', '--set', 'description=x', '--apply']]] as const) {
+    const before = readFileSync(join(project, '.tow', name));
+    writeFileSync(join(project, '.tow', name), other);
+    no([...args], /is not UTF-8 text/);
+    assert.ok(readFileSync(join(project, '.tow', name)).equals(other), name);
+    writeFileSync(join(project, '.tow', name), before);
+  }
+});
+
 test('check says what changed, moved or has an unknown tag, and exits 1 for it', context => {
   const { project, ok, no } = setUp(context);
   ok(['project', 'init', '--mode', 'shared', '--apply']);

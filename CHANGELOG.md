@@ -17,10 +17,11 @@ TOW needs only Node.js now: Python is gone, and every `tow` command runs in one 
 ### Changed & Performance
 
 - **No Python:** Setting up a vault, registering and tagging projects, sending notes and registering categories run in Node.js 22.18 or later.
-- **Older vaults without PARA folders:** `tow init` asks for `--scope vault` or `--scope para` instead of leaving a vault that searches can't read. This is the usual case for a vault that so far only the Obsidian plugin used.
+- **Older vaults without PARA folders:** `tow init` asks for `--scope vault` or `--scope para` instead of leaving a vault that searches can't read. This is the usual case for a vault that so far only the Obsidian plugin used. `--scope vault` now also works for a vault with its files in `.tow/`, and creates no empty category dictionary.
 
 ### Fixed
 
+- **Files in another encoding:** A dictionary or rule file that is not UTF-8 lost those characters when `tow dict` wrote it again. Every command now leaves such a file as it is and names it.
 - **Two dictionaries in one vault:** When `tow/` already has a dictionary with other contents than the old one, `tow init` stops and names both.
 
 [Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.8.0...v0.9.0)
