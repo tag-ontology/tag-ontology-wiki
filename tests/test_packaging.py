@@ -56,9 +56,10 @@ def test_vault_only_skills_say_so() -> None:
 
 
 TOW_PATH_SENTENCE = (
-    "`tow` is not a command on your PATH: run the executable `scripts/tow.py` two directories above this file "
-    "by its absolute path (with `python3` if the host can't execute it), "
-    'for example `"<plugin-root>/scripts/tow.py" config`.'
+    "`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path "
+    '(with `python3` if the host can\'t execute it), for example `"<plugin-root>/scripts/tow.py" config`. '
+    "Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. "
+    "Don't search for it."
 )
 
 

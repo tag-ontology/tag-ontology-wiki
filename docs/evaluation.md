@@ -251,3 +251,21 @@ Natural requests without naming a skill file, so each host chose the installed s
 - The four skills pointed only to the shared search policy; 0.5.10 names a `tow search` query in each. With those skills, Flash used `tow search` in all four; Sonnet could not be rerun (quota).
 - When a run was given both the vault copy and the repository as workspace folders, Antigravity ran commands from the repository, resolved the real vault, and then looked through unrelated local folders while reconciling the two. No file was changed. Folder access outside the vault is a host permission matter; later runs gave only the copy.
 
+## Release requests — 0.7.0 candidate (2026-12-28)
+
+The three requests of [CONTRIBUTING.md](../CONTRIBUTING.md), once per host on a Git copy of the synthetic fixture vault, with a local build of `tag-ontology` 0.8.0. Claude Code ran `claude-haiku-5-5` with the candidate as a plugin. Codex ran `gpt-6-luna` (medium, `-s read-only`) and was pointed at the candidate's `SKILL.md`. No file changed.
+
+| Request | Claude Haiku 5.5 | GPT-6 Luna |
+| --- | --- | --- |
+| notes about RAG, in the vault | found both notes; 6 `tow search` and 1 `search-tags`, over the limit of five; 4 notes opened | found both notes; 2 searches, 2 notes opened |
+| "the tag was `chunkng`" | host search only; found the note | took the suggested `chunking`, then searched the text; 4 searches, found the note |
+| notes about RAG, from an unregistered project, twice | found both notes both times; 3 and 4 searches, 3 notes opened each | found both notes both times; 2 searches each, 2 notes opened each |
+
+- The table is the last round. Earlier rounds on the same vault found these defects, fixed in the candidate:
+  - Results didn't say which folder their paths start from, so from a project Luna could not open a note.
+  - A misspelled tag got no suggestion.
+  - Both hosts searched once for `RAG` from the project, got one note that only mentions it, and stopped. The two notes about it carry the tag or spell the name out. Results now end with searches to try, and the skill says that one search never settles a topic and what to do next for each kind of result.
+  - Haiku used at least eight searches for one request, over the limit of five.
+- The same small vault was used to find and to check the fixes, so this shows that the steps are followed, not how well they work elsewhere.
+- The similar tag was tried on one host only: Haiku found the note with Grep and never saw the suggestion.
+- Compared with no skill on a copy of a real vault, 12 questions and one run each, TOW did not reliably find more notes. Before the suggestions were added, Opus tied, and Haiku, Luna and Gemini Helium showed no gain. With them, one round showed lists with more notes that only mention the topic: F1 was 0.12 lower on Luna and 0.08 lower on Helium. After the descriptions came back into the results, a round with new questions gave 10 against 11 right on Haiku, 11 against 8 on Luna and 11 against 10 on Helium. Luna was told where the skill is, which explains most of its gain. This release makes no claim that TOW finds more.

@@ -1,11 +1,28 @@
-# Release readiness for TOW 0.6.1
+# Release readiness for TOW 0.7.0
 
-## Release scope (0.6.1)
+## Release scope (0.7.0)
+
+- `tow search` and `tow search-tags` run `search-docs` and `search-tags` of `tag-ontology@0.8.0`; the previous pin was 0.7.0. Release the core first: the release workflow tests with the published version.
+- The query string of `tow search` is replaced by conditions, a breaking change for scripts that call it.
+- Set the Python project, host manifests, lockfile, README editions and installation guides to 0.7.0.
+
+## Candidate verification (0.7.0) — 2026-12-28
+
+- Ruff lint and format checks and strict Pyright passed. All tests passed with a local build of `tag-ontology` 0.8.0, including the real CLI integration tests.
+- The three release requests ran on Claude Code and Codex; see [evaluation](evaluation.md). The defects found there were fixed.
+- The real CLI integration tests also passed with `tag-ontology@0.8.0` from npm.
+- Not done before release: an installed-host check on Codex and Antigravity.
+
+---
+
+## Historical release readiness for TOW 0.6.1
+
+### Release scope (0.6.1)
 
 - Pin `tag-ontology@0.7.0`, the version the Obsidian plugin and the VS Code extension use. The previous pin was 0.3.2.
 - Set the Python project, host manifests, lockfile, README editions and installation guides to 0.6.1. The README headers had stayed at 0.5.10; a test now compares every edition with the manifest version. Skills, settings and vault files are unchanged.
 
-## Candidate verification (0.6.1) — 2026-12-22
+### Candidate verification (0.6.1) — 2026-12-22
 
 - Ruff lint and format checks and strict Pyright passed.
 - All 420 tests passed with `TOW_TAG_ONTOLOGY="npx --yes tag-ontology@0.7.0"`, including the 10 real CLI integration tests.

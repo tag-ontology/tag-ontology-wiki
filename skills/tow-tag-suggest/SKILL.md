@@ -12,7 +12,7 @@ description: >-
 
 Before starting, read the [TOW conventions](../../docs/methodology.md), which define `tow`, and the [TOW recipe](../../docs/recipe.md), whose §3 "Concept tags" holds the selection rules. Project work reads rules from project `.tow/tags.md` and follows the project's explicit file scope.
 
-`tow` is not a command on your PATH: run the executable `scripts/tow.py` two directories above this file by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`.
+`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it.
 
 ## Workflow
 

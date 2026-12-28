@@ -23,7 +23,29 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    # Apart from the job that can write: this one runs downloaded packages.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Test with the core version the release will download
+        run: |
+          uv sync --locked
+          TOW_TAG_ONTOLOGY="$(uv run python -c 'import sys; sys.path.insert(0, "scripts"); import tow_core; print(tow_core.DEFAULT_CLI)')"
+          export TOW_TAG_ONTOLOGY
+          uv run pytest tests/test_cli_integration.py
+
   draft:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -66,7 +66,7 @@ Concept tags are the **concept entities a note covers directly** (for example a 
   3. a passage that defines it, or explains or compares it alongside the narrower concept.
 
   The broader concept's word inside a narrower concept's name is not evidence (`## Retrieval-augmented generation` is about `rag`, not `information-retrieval`). `tow ontology usage` lists each note carrying a tag together with one of its narrower tags under `redundant` (`tag` is the broader tag, `narrower` the narrower ones on that note). It is a **structural review candidate, not an error**: the CLI doesn't read the body, and it already leaves out `facet` tags and a broader tag that is the note's title concept (evidence 1), and `usage --strict` doesn't fail on it. `tow ontology scan <paths…> --json` returns each note's `path`, `frontmatter` (with `description` and `aliases`), `tags`, `bodyTags` and full `headings` for this review.
-- Before creating a tag, `grep -i` the dictionary (exact match → alias → partial match) and **reuse** what is there.
+- Before creating a tag, look for it with `tow search-tags <words>` (names, aliases and descriptions) and **reuse** what is there.
 - **The user picks concept tags and puts them on notes.** The agent proposes candidates only when asked. New tags the user added are checked against the dictionary with `tow ontology usage` (duplicates, aliases, similar tags) and then registered. **`tow-tag-suggest`** owns proposing candidates; **`tow-tag-sync`** owns checking, registering, and merging.
 - Checks: `tow ontology usage [path] --json` (tags on notes against the dictionary), `tow ontology check --json` (dictionary integrity), `tow lint [path]` (allowed values, unregistered categories, field scope, tag counts).
 
@@ -153,7 +153,7 @@ A thesaurus that lightly follows the core of W3C **SKOS** (Simple Knowledge Orga
 
 ### Reading
 
-- Query the dictionary JSON with `grep -i` instead of reading it whole (one line per concept, so the name, aliases, definition, and broader concepts come together).
+- Look concepts up with `tow search-tags <words>` instead of reading the dictionary whole. It counts notes across the search scope; when those reads are not authorized, `grep -i` the dictionary JSON (one line per concept, so the name, aliases, definition, and broader concepts come together).
 - Structure: `tow ontology show <tag> --json` gives the broader paths (`paths`), the narrower count, and the note count including narrower concepts. The whole taxonomy is in the Tag Ontology plugin's graph view.
 - The notes for a concept and everything below it: `tow ontology show <tag> --notes --json` (`--exact` for the tag alone). For example `network-attack` also returns notes tagged `dos`, `ddos`, or `sniffing`.
 - Lookup order: exact tag → alias → partial match (similar candidates) → new.
@@ -161,7 +161,7 @@ A thesaurus that lightly follows the core of W3C **SKOS** (Simple Knowledge Orga
 ### Writing
 
 - **The user tags notes**; the agent checks the tags with `tow ontology usage` and registers them through `tow ontology plan`/`apply`, which keeps one concept per line, sorted. Agents change the dictionary file only this way; the Tag Ontology plugin's sidebar editor writes the same layout. Set `facet` in the draft of a changes file (`"facet": "language"`; `null` removes it) or in the Facet field of the plugin's edit form.
-- **Every new concept gets a place.** Find the broader concept to attach it to first (`show`, `grep`); if none fits, create a nearby grouping node. Registering without `broader` raises an `unplaced` warning.
+- **Every new concept gets a place.** Find the broader concept to attach it to first (`tow search-tags`, `show`); if none fits, create a nearby grouping node. Registering without `broader` raises an `unplaced` warning.
 - Tag notes with the **most specific (leaf) concept** they explain. The dictionary already knows its broader concepts, so a broader tag goes on as well only when the note explains that concept directly too (§3 "Broader and narrower tags together").
 - What to tag, how many, and in what priority is defined in §3 "Concept tags". In short: tag only concepts that could be a node of the domain's taxonomy.
 - Keep concepts with the same name but different meanings apart (`mcp-sampling` ≠ `sampling`, `thread-protocol`). Fold other spellings of the same concept into aliases.

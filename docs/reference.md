@@ -7,7 +7,7 @@ Complete skill index and file/helper reference for **TOW (Tag Ontology for Wiki)
 | Skill | Category | When to Use | Write Behavior |
 | --- | --- | --- | --- |
 | `tow-setup` | Setup | Set up a vault, connect a vault for project use, or register `.tow/` project metadata | Inspects first; writes only approved `tow/` / `.tow/` or personal connection settings |
-| `tow-query` | Search | Find vault and/or project documents by concept, property, tag, folder, or text | Read-only; runs one `tow search` and opens only matched notes described in the answer |
+| `tow-query` | Search | Find vault and/or project documents by concept, property, tag, folder, or text | Read-only; searches with `tow search`, again if needed, and opens only the notes described in the answer |
 | `tow-send-vault` | Cross-project | Send selected project content to the connected Obsidian vault as a new note | Creates a new note after approval; preserves selected body verbatim by default |
 | `tow-tag-suggest` | Tagging | Recommend concept tags for vault notes or project documents | Applies only user-selected additions/removals (`.tow/` overlays for projects) |
 | `tow-tag-sync` | Ontology | Reconcile tags with the dictionary, resolve aliases, or import project concepts | Proposes changes first; applies only approved dictionary/tag updates |
@@ -23,7 +23,7 @@ Complete skill index and file/helper reference for **TOW (Tag Ontology for Wiki)
 
 ```text
 tag-ontology CLI          dictionary checks, queries, edits, note parsing
-      ▲  npx --yes tag-ontology@0.7.0 … --json
+      ▲  npx --yes tag-ontology@0.8.0 … --json
 scripts/tow.py            vault convention checks, search orchestration, verify-body
       ▲  Claude Code / Codex / Antigravity
 your Obsidian vault & coding projects

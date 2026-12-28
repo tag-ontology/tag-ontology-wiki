@@ -16,7 +16,7 @@ Before any write, run `tow config` and verify the vault root it prints contains 
 
 Optional, user-guided body aftercare. Read the [conventions](../../docs/methodology.md), [post-curation contract](../../docs/post-curation.md) and [preservation contract](../../docs/preservation.md), then resolve `tow config`. Routine metadata/format requests use their owning skills; they never trigger body generation here.
 
-`tow` is not a command on your PATH: run the executable `scripts/tow.py` two directories above this file by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`.
+`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it.
 
 ## Workflow
 

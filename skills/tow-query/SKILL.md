@@ -1,8 +1,9 @@
 ---
 name: tow-query
 description: >-
-  Use when finding vault documents from natural-language conditions, including custom
-  properties, tags, topics, folders, dates, ordering, or counts, with or without frontmatter.
+  Use when the user wants to find, list or count their own notes or documents by topic, a
+  half-remembered idea, tags, properties, folders or dates, or when a text search returns too much
+  or misses. For one exact word, name or phrase, the host's own search is enough.
   Read-only. Triggers: "what do I have on X?", "find my notes about X", "what's in the
   security domain?", "where is X?", "projects tagged rag", "find notes matching these conditions",
   "I wrote this down somewhere", "where did I save this?", "find this in my vault and project".
@@ -10,26 +11,50 @@ description: >-
 
 # tow-query
 
-Translate natural language into reproducible searches: **one tow search query → list the matches → open only the notes you describe**. Read the [conventions](../../docs/methodology.md) and start with `tow config`; no setup, PARA, frontmatter or dictionary is required for host file search.
+**Search → read the cards → search again if they don't fit → open only the notes you describe.** Read-only: this skill writes nothing.
 
-From a project, search both the connected vault and the current project, unless the user names only one of them ("in my vault", "in this repo"); then search only that source and skip the other's file listing. Inside the vault, search the vault only; never search project documents from there. Results state their source (`vault` or `project`) and path. This skill is read-only.
+`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
 
-`tow` is not a command on your PATH: run the executable `scripts/tow.py` two directories above this file by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`.
+## grep or tow
+
+- **The host's own search (Grep, `rg`):** an exact word, name, error text or link you already know, under the host file search rules below. If the note is there, stop; if not, go on with `tow search`.
+- **`tow search`:** a topic, a property, a word only this user uses, too many hits or none. It ranks the notes and knows the user's tags with their aliases and narrower tags.
 
 ## Workflow
 
-1. **Establish scope before reading.** Run `tow config` and use the vault root/source it reports; never infer the vault from Obsidian's active vault. From a project, resolve the project scope and its `.tow/` configuration when present. Follow the conventions' private/ignored rules before content reads. Inside the vault, search only its authorized scope. Never search the project from a vault session.
-2. **Interpret the recollection.** Identify the topic, likely terms/aliases, relevant tags and requested conditions. A topic may match concepts, text, title, properties or links; don't assume a TOW schema. Ask for the user's memory if the query remains too vague to search usefully. `tow search` resolves tags, aliases and narrower tags against the tag dictionary itself and answers an unknown tag with similar dictionary tags, so do not open or grep the tag dictionary. Only when the user asks about broader concepts, `tow ontology show <tag> --json` gives a tag's broader chain. Read `tow/categories.md` or the category dictionary only when the request names a category or classification condition.
-3. **Run one search.** Run `tow search "<query>"` once with the terms and conditions from step 2. A bare word matches a concept (tag, alias or narrower tag), a title, a heading or the body; `tag:x` or `tag:#x` (with aliases and narrower tags; `tag:=x` for the tag alone), `title:`, `heading:`, `text:`, `path:`, `category:` (prefix), `type:`, `status:`, `kind:` and `source:vault`/`source:project` narrow a clause. A space is AND, `OR` is OR, `-` excludes, `( )` groups and `"…"` is a phrase; use one query for an intersection or a union instead of several calls. It applies the configured scope, project archives and Git ignore rules itself, so do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it. Its JSON lists every match with `reasons` (the clause and its kind, such as `exact`, `narrower`, `title`, `text`). When `warnings` is not empty, compare `query.interpreted` with what you meant; if they differ, run `tow search` once more with `retry` (every warning carries the same one, with all repairs applied) or your own fix. An entry under `unavailable` is a search that did not run (for example concepts when npm is blocked, body search when Git is missing, or the current project when it has no `.tow/config.json`): report it, and cover only that part with step 4. Exit 1 means no match in what ran, not proof of absence when something is under `unavailable`.
-4. **Host file search only for gaps.** Use host file search only for what `tow search` listed under `unavailable`, including an unregistered project it reports there when the request covers that project. List file names first, for example `rg -l -i '<terms>' <scope folders>`, in the scope `tow config` reports: with `"scope": "para"`, only the four PARA folders, skipping project archive folders and the inbox; with `"scope": "vault"`, the whole vault. Never search `tow/` or `.tow/`, and apply the private/ignored rules before any content search. In an unregistered project, list file names only within the user-authorized scope and read untracked or ignored files only when the user selects them.
-5. **Optional Obsidian CLI.** It is only a read-only vault search accelerator. Always name the confirmed vault and explicit path, for example `obsidian vault="<vault name or id>" search path="<folder>" query="<terms>"`, `obsidian vault="<vault name or id>" search:context path="<folder>" query="<terms>"`, or `obsidian vault="<vault name or id>" read path="<vault-relative path>"`. Use no other CLI commands: never `eval`, `create`, `delete`, `move`, `rename`, `append` or `prepend`. A folder argument is not an OS permission boundary; obey the host's access rules and use scoped host file tools if the CLI cannot enforce the content exclusions before reading.
-6. **Fallback and access errors.** If `tow config` reports no vault, do not guess: fall back to scoped host file search only in a folder the user names. If none is named, ask for one. If the host denies vault access, print the applicable setup hint and stop; do not retry through shell, Obsidian CLI or another tool. Claude Code: `Read(//<vault>/**)` or `permissions.additionalDirectories`; Codex: reads outside the workspace are not blocked by the default sandbox; Antigravity: `read_file(<vault>)` permission rule. Writes are not needed for this skill. This is a skill-level rule, not an OS-level access boundary.
-7. **List, then open what you describe.** First list every match by title, path, source and match reason (exact tag, alias, narrower concept, broader concept, title, text) from the lookup and file-name results, without opening bodies. For a topic request ("find my notes about X", "what do I have on X"), open at most five notes, exact and narrower concept matches first, then title matches, and describe each in one line; say how many listed matches you did not open and offer to open more. For a specific recollection ("where did I save X?"), open candidates in that order until one is confirmed, then ask, “Is this the one?” Check requested predicates (dates, properties, counts) on the content of every note you report as meeting them. Keep helper-verified exact/alias/narrower concept matches separate from broader-concept or text-only inferred candidates. Missing properties are unknown, not guessed. Say “no matches within the checked scope” only after both applicable concept and text searches were checked. Mark partial scope, errors and unopened notes; this skill writes nothing.
-8. **Describe only what you opened.** A note you did not open is listed by title, path and match reason only, never summarized. Return the output below.
+1. **Search once, then read.** Run one `tow search` with the conditions that fit and read its cards before you choose the next search. A note must meet every condition:
+   - `--body "<words>"`: words in the title and text, best matches first. The usual start: two to five telling words, in the language of the notes, not the whole question. `'"exact phrase"'` finds text as written.
+   - `--tags "<condition>"`: `AND`, `OR`, `NOT`, `( )`. A tag brings its aliases and narrower tags; `=tag` is that tag alone. Start here when the user names a tag, even one they aren't sure how to spell: an unknown tag is answered with similar ones to try.
+   - `--where "<name>=<value>"` (or `!=`, repeatable): any frontmatter property. `category=dev` also finds `dev/git`.
+   - `--title "<words>"`, `--about "<words>"` (title and description), `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`.
 
-## Output
+   It finds the vault, applies its scope and the Git ignore rules, and resolves tags itself, so do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it, and do not open or grep the tag dictionary. Read `tow/categories.md` only when the request names a category you can't match. From a project it searches the vault and that project, unless the user names only one of them (`--source`); inside the vault, the vault only.
+2. **Judge the cards.** The first line of a source gives the number found and shown and the folder the paths start from; join the two to open a note. A card is the note's path, what the note is about (its title when the file name differs, and its description), and after `>` the line that fit. A fitting line alone can be a passing mention. `try:` lines are searches that would find something else. Add `--json` only when you need properties or tags.
+3. **Search again, another way.** One search sees one kind of evidence: `--body` misses a note that only carries the tag, `--tags` misses one that nobody tagged, and Grep misses other wordings. So one search never settles a topic, even when it found something: use words and tags both. Pick the next step by what you got:
 
-- Briefly state the interpreted conditions and effective scope; include the executed query/method when useful for reproducing the result.
-- List title, path, source, match reason and requested fields, and mark which notes you opened. Separate verified exact matches from inferred candidates and explain unknown fields/evidence.
-- Give the number actually listed; distinguish total verified matches from a displayed limit. Mark incomplete scans, tool errors, excluded paths and uncertain fields. Say "no matches within the checked scope" only after the fallback/verification supports it.
-- Group a domain survey by subtopic when helpful. A category with no retrieved notes is a confirmed gap only after applicable search coverage is verified.
+   | You got | Do next |
+   | --- | --- |
+   | a `try:` line | run it as printed (in `--json`, a search from `next`) |
+   | nothing, or notes on something else | the concept's other names and the other language, several in one `--body` |
+   | only a few notes for a topic | `tow search-tags <words>`, then `--tags` with the tag that covers it |
+   | too many | add `--tags`, `--where` or `--path` to the same search, or use more telling words |
+   | nothing by words and by tags | the host's own search for part of the word, under the rules below |
+   | nothing with Grep | `tow search --body` with other names, then `--tags` |
+
+   Stop when the note is confirmed, when words and tags bring nothing new, or after five searches, and say what you tried.
+4. **When every match is needed** (a list, a count), repeat with a `--limit` above the number found.
+5. **Open what you describe.** For "where did I save X?", open the best candidates in order until one is confirmed, then ask whether it is the one. For a topic, go through the cards of all your searches and list every note that is about it: its name, description, tag or a heading says so. Give only the number of notes that just mention it, and offer to list them. Of the listed notes, open at most five notes, the best first, and describe each in one line; offer to open more. Never summarize a note you didn't open. Check requested dates, properties and counts on the cards or content of every note you report as meeting them.
+
+## When something is missing
+
+- **`tow.py` can't run:** don't give up. Say why in one line, then use host file search under the rules below.
+- **`not searched:` lines (`unavailable` in `--json`):** use host file search only for what is listed there.
+- **Host file search:** follow the conventions' private/ignored rules before any content read. Stay inside the folders `tow config` names, or ask which folder when it names none. List file names first with a tool that skips Git-ignored files (`rg -l`, not `grep -r`). Never search `tow/` or `.tow/`, or ignored and private files. With `"scope": "para"`, also skip the inbox and project archives; with `"scope": "vault"`, search the whole vault. In an unregistered project, read untracked or ignored files only when the user selects them.
+- **Exit 1** means no match in what was searched; **exit 2** names an unknown tag, with similar ones, or a condition it can't read.
+- **No vault connected:** ask for a folder; don't guess one.
+- **The host denies access:** say which permission is missing and stop; don't try another tool. Claude Code: `Read(//<vault>/**)` or `permissions.additionalDirectories`; Antigravity: `read_file(<vault>)`.
+- **Obsidian CLI:** optional, never required. Use only `search`, `search:context` and `read`, always with `vault=` and `path=`.
+
+## Answer
+
+Give each note's title, path, source and why it fits, and mark which ones you opened. State the search you ran and the number found, and keep exact matches apart from guesses. A missing property is unknown, not a value. Say "no matches within the checked scope" only after both words and tags were tried and nothing is listed as not searched.

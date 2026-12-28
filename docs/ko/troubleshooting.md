@@ -7,11 +7,11 @@
 - **원인:** 에이전트 호스트가 세션 단위로 플러그인 매니페스트를 캐시합니다.
 - **해결:** TOW를 설치하거나 업데이트한 뒤 Claude Code, Codex 또는 Antigravity에서 새 세션을 시작하고, 호스트의 플러그인 목록에서 설치된 버전을 확인하세요.
 
-## `npx --yes tag-ontology@0.7.0` 실패 또는 시간 초과
+## `npx --yes tag-ontology@0.8.0` 실패 또는 시간 초과
 
 - **원인:** Node.js 버전이 `22.18` 미만이거나, `npx`가 `PATH`에 없거나, npm 레지스트리에 연결할 수 없는 경우입니다(TOW는 오프라인 환경에서 빠르게 실패를 반환하도록 기본적으로 npm 재시도를 끕니다).
 - **해결:**
-  1. 셸에서 `python3 --version`, `node --version`, `npx --yes tag-ontology@0.7.0 --version`을 실행해 확인하세요.
+  1. 셸에서 `python3 --version`, `node --version`, `npx --yes tag-ontology@0.8.0 --version`을 실행해 확인하세요.
   2. 오프라인 환경에서 작업한다면 온라인 상태에서 npm 캐시를 미리 받아 두거나 `TOW_TAG_ONTOLOGY`를 로컬 CLI 바이너리로 지정하세요.
 
 ## 볼트 범위와 프로젝트 범위 불일치
@@ -21,7 +21,7 @@
   1. 크로스 프로젝트 + 볼트 검색을 하려면 볼트가 아니라 **코딩 프로젝트**를 워크스페이스로 여세요.
   2. `scripts/tow.py`를 수동으로 실행할 때 특정 볼트를 지정하려면 `--root <vault>` 옵션을 사용하세요.
 
-## `tow-query` 실행 시 프로젝트가 `unavailable`로 표시됨
+## `tow-query` 실행 시 프로젝트가 `not searched`로 표시됨
 
 - **원인:** 해당 Git 저장소에 `.tow/config.json`이 초기화되지 않았거나 프로젝트 메타데이터가 없습니다.
 - **해결:** 오류가 아니라 의도된 투명성 표시입니다. 해당 저장소에서 개념 태깅을 사용하려면 `tow-setup`을 실행해 `.tow/` 프로젝트 메타데이터를 등록하세요. 사전이 없어도 일반 검색은 그대로 동작합니다.
