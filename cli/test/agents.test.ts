@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { compareVersions } from '../src/agents.ts';
@@ -50,6 +50,25 @@ test("another program's tow is left as it is", context => {
     assert.match(tow(command).out, /belongs to another program/, command[0]);
     assert.equal(readFileSync(launcher, 'utf8'), '#!/bin/sh\necho other\n');
   }
+});
+
+test("another program's tow elsewhere in PATH is not hidden, and one whose disk is missing is not replaced", context => {
+  const { tow, launcher, bin, at, PATH } = setUp(context);
+  const other = write(join(at, 'other'), { [WINDOWS ? 'tow.cmd' : 'tow']: 'other' });
+  for (const path of [`${PATH}${delimiter}${other}`, `${other}${delimiter}${PATH}`]) {
+    for (const more of [[], ['--apply']]) {
+      const { code, out } = tow(['install', '--agents', 'none', ...more], { PATH: path, Path: path });
+      assert.match(out, /not registered; tow already runs .*other/);
+      assert.equal(code, 1);
+    }
+    assert.equal(existsSync(launcher), false);
+  }
+  if (WINDOWS) return;
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(join(at, 'missing', 'tow'), launcher);
+  assert.match(tow(['install', '--agents', 'none', '--apply']).out, /belongs to another program/);
+  assert.match(tow(['uninstall', '--apply']).out, /belongs to another program/);
+  assert.equal(readlinkSync(launcher), join(at, 'missing', 'tow'));
 });
 
 test('the registered tow runs the newest plugin of any agent, also after an update', context => {
@@ -137,6 +156,8 @@ test('install and update reach every agent with its own commands', context => {
   assert.equal(start([]).out, '0.10.0\n');
   assert.match(tow(['uninstall']).out, /Codex: codex plugin remove tow@tag-ontology-wiki/);
   assert.match(tow(['install', '--agents', 'cursor']).err, /cursor is not one of claude, codex, antigravity/);
+  assert.equal(tow(['install', '--agents', 'constructor']).code, 2);
+  assert.equal(tow(['help', 'constructor']).code, 2);
 });
 
 test('it says when typing tow would not find it', { skip: WINDOWS }, context => {
@@ -147,8 +168,8 @@ test('it says when typing tow would not find it', { skip: WINDOWS }, context => 
   const { code, out } = tow(['install', '--agents', 'none', '--apply'], { PATH: without });
   assert.equal(code, 1);
   assert.match(out, /is not in PATH.*export PATH/s);
+  // Another program that comes to stand before it later.
   const other = write(join(at, 'other'), { tow: 'x' });
-  writeFileSync(join(other, 'tow'), 'x', { mode: 0o755 });
   assert.match(tow(['install', '--agents', 'none', '--apply'], { PATH: `${other}${delimiter}${PATH}` }).out, /typing tow runs .*other/);
 });
 

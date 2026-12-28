@@ -16,7 +16,7 @@ Before any write, run `tow config` and verify the vault root it prints contains 
 
 Optional case-by-case aftercare, not a lint fix. Read the [conventions](../../docs/methodology.md), [post-curation contract](../../docs/post-curation.md), [preservation contract](../../docs/preservation.md), `tow config` and [concept ownership](../tow-review/references/concept-ownership.md). An overlap finding from intake/review is a proposal, not merge permission.
 
-Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
+Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell finds no such command, or another program answers, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
 
 ## Workflow
 

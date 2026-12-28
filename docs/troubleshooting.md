@@ -9,7 +9,7 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
 
 ## `tow` Is Not Found
 
-- **Cause:** The command isn't registered, or `~/.local/bin` isn't on the `PATH` of your terminal or agent.
+- **Cause:** The command isn't registered, another program is already called `tow` (TOW then leaves the name to it), or `~/.local/bin` isn't on the `PATH` of your terminal or agent.
 - **Fix:** Every skill also works without it, through `node <plugin>/scripts/tow.js`. To register it, select `tow-setup`, or run `node <plugin>/scripts/tow.js install --apply` and follow what it says about `PATH`. Then start a new terminal and agent session.
 
 ## `tow` Says That No TOW Plugin 0.8.0 Is Installed

@@ -8123,7 +8123,7 @@ function matchingLine(body, query) {
 
 // src/agents.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { chmodSync, existsSync as existsSync2, mkdirSync, readdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync as existsSync2, lstatSync, mkdirSync, readdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { delimiter, join as join2 } from "node:path";
 
@@ -8371,11 +8371,11 @@ var compareVersions = (a, b) => {
 };
 var installed = (agent) => agent.folders().filter((folder2) => !existsSync2(join2(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
 var searchPath = () => (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-function onPath(command) {
+function onPath(command, suits = () => true) {
   const endings = WINDOWS ? [".exe", ".cmd", ".bat", ""] : [""];
   for (const folder2 of searchPath()) for (const ending of endings) {
     const file = join2(folder2, command + ending);
-    if (isFile(file)) return file;
+    if (isFile(file) && suits(file)) return file;
   }
   return null;
 }
@@ -8389,7 +8389,7 @@ var current = (path) => {
   try {
     return readFileSync2(path, "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return lstatSync(path, { throwIfNoEntry: false }) ? "" : null;
     throw new ConfigError(`can't read ${path}: ${messageOf(error)}`);
   }
 };
@@ -8399,6 +8399,11 @@ function register(plugin2, apply) {
   const foreign = files.find(({ now }) => now !== null && !isOurs(now));
   if (foreign) {
     console.log(`tow command: not registered; ${foreign.path} belongs to another program and was left as it is`);
+    return null;
+  }
+  const other = files.every(({ now }) => now === null) ? onPath("tow", (file) => !isOurs(current(file) ?? "")) : null;
+  if (other !== null) {
+    console.log(`tow command: not registered; tow already runs ${other}, another program. TOW's skills work without the command`);
     return null;
   }
   const changed = files.filter(({ text, now }) => now !== text);
@@ -8447,7 +8452,7 @@ function chosen(names2) {
   if (names2 === void 0) return Object.entries(AGENTS);
   if (names2 === "none") return [];
   return names2.split(",").map((name) => {
-    const agent = AGENTS[name.trim()];
+    const agent = Object.hasOwn(AGENTS, name.trim()) ? AGENTS[name.trim()] : void 0;
     if (!agent) throw new ConfigError(`--agents: ${name.trim() || "empty name"} is not one of ${Object.keys(AGENTS).join(", ")}, or none`);
     return [name.trim(), agent];
   });
@@ -9001,7 +9006,7 @@ function overlayIssues(root, overlay, scanned) {
 }
 
 // node_modules/tag-ontology/dist/vault/scan.js
-import { lstatSync, readdirSync as readdirSync3, readFileSync as readFileSync5 } from "node:fs";
+import { lstatSync as lstatSync2, readdirSync as readdirSync3, readFileSync as readFileSync5 } from "node:fs";
 import { isAbsolute as isAbsolute3, join as join4, relative as relative3, resolve as resolve3, sep as sep3 } from "node:path";
 var PathError = class extends Error {
 };
@@ -9027,10 +9032,10 @@ function readNotes(root, options = {}) {
       throw new PathError(`${given} is outside the vault root.`);
     if (path && excluded(path))
       continue;
-    let stats = lstatSync(root);
+    let stats = lstatSync2(root);
     const parts3 = path ? path.split("/") : [];
     for (const [i] of parts3.entries()) {
-      const part = lstatSync(join4(root, ...parts3.slice(0, i + 1)), { throwIfNoEntry: false });
+      const part = lstatSync2(join4(root, ...parts3.slice(0, i + 1)), { throwIfNoEntry: false });
       if (!part)
         throw new PathError(`${given} doesn't exist.`);
       if (part.isSymbolicLink())
@@ -9356,7 +9361,7 @@ function main(argv) {
     return 0;
   }
   const asked2 = command === "help" ? args[0] : args.some((arg) => arg === "--help" || arg === "-h") ? command : void 0;
-  if (asked2 !== void 0 && COMMAND_HELP[asked2]) {
+  if (asked2 !== void 0 && Object.hasOwn(COMMAND_HELP, asked2)) {
     process.stdout.write(COMMAND_HELP[asked2]);
     return 0;
   }

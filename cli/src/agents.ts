@@ -2,7 +2,7 @@
 // Agents copy a plugin into their own folder, so each one is asked with its own official commands; no settings of
 // theirs are edited here.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ConfigError, isFile, messageOf } from './places.ts';
@@ -68,11 +68,11 @@ const installed = (agent: Agent): string | null => agent.folders()
   .map(versionOf).filter(version => version !== null).sort(compareVersions).at(-1) ?? null;
 
 const searchPath = (): string[] => (process.env.PATH ?? '').split(delimiter).filter(Boolean);
-function onPath(command: string): string | null {
+function onPath(command: string, suits: (file: string) => boolean = () => true): string | null {
   const endings = WINDOWS ? ['.exe', '.cmd', '.bat', ''] : [''];
   for (const folder of searchPath()) for (const ending of endings) {
     const file = join(folder, command + ending);
-    if (isFile(file)) return file;
+    if (isFile(file) && suits(file)) return file;
   }
   return null;
 }
@@ -87,7 +87,8 @@ const launchers = (plugin: string): { path: string; text: string }[] => [
 ];
 const current = (path: string): string | null => {
   try { return readFileSync(path, 'utf8'); } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null;
+    // A link whose target is missing, for example on a disk that isn't connected, still belongs to someone.
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return lstatSync(path, { throwIfNoEntry: false }) ? '' : null;
     throw new ConfigError(`can't read ${path}: ${messageOf(error)}`);
   }
 };
@@ -99,6 +100,12 @@ function register(plugin: string, apply: boolean): string | null {
   const foreign = files.find(({ now }) => now !== null && !isOurs(now));
   if (foreign) {
     console.log(`tow command: not registered; ${foreign.path} belongs to another program and was left as it is`);
+    return null;
+  }
+  // Registering would hide the other program, or be hidden by it.
+  const other = files.every(({ now }) => now === null) ? onPath('tow', file => !isOurs(current(file) ?? '')) : null;
+  if (other !== null) {
+    console.log(`tow command: not registered; tow already runs ${other}, another program. TOW's skills work without the command`);
     return null;
   }
   const changed = files.filter(({ text, now }) => now !== text);
@@ -155,7 +162,7 @@ function chosen(names: string | undefined): [string, Agent][] {
   if (names === undefined) return Object.entries(AGENTS);
   if (names === 'none') return [];
   return names.split(',').map(name => {
-    const agent = AGENTS[name.trim()];
+    const agent = Object.hasOwn(AGENTS, name.trim()) ? AGENTS[name.trim()] : undefined;
     if (!agent) throw new ConfigError(`--agents: ${name.trim() || 'empty name'} is not one of ${Object.keys(AGENTS).join(', ')}, or none`);
     return [name.trim(), agent];
   });

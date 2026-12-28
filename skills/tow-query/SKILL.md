@@ -13,7 +13,7 @@ description: >-
 
 **Search → read the cards → search again if they don't fit → open only the notes you describe.** Read-only: this skill writes nothing.
 
-Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
+Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell finds no such command, or another program answers, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
 
 ## grep or tow
 

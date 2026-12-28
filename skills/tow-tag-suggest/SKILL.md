@@ -12,7 +12,7 @@ description: >-
 
 Before starting, read the [TOW conventions](../../docs/methodology.md), which define `tow`, and the [TOW recipe](../../docs/recipe.md), whose §3 "Concept tags" holds the selection rules. Project work reads rules from project `.tow/tags.md` and follows the project's explicit file scope.
 
-Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
+Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell finds no such command, or another program answers, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
 
 ## Workflow
 

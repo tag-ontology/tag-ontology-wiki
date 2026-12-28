@@ -15,7 +15,7 @@ Before any write, run `tow config` and verify the vault root it prints contains 
 
 Report issues first; apply only approved format changes. Read the [conventions](../../docs/methodology.md), [preservation contract](../../docs/preservation.md) and [notation rules](references/markdown-format.md); for notes using the TOW schema, also read the [TOW recipe](../../docs/recipe.md) (§4 frontmatter, §5 note body). User rules take precedence. This skill never writes missing prose, corrects formulas/code/values, summarizes, merges or splits notes.
 
-Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
+Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell finds no such command, or another program answers, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it.
 
 ## Checks
 

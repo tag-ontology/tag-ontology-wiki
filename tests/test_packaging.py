@@ -57,9 +57,10 @@ def test_vault_only_skills_say_so() -> None:
 
 TOW_PATH_SENTENCE = (
     "Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell "
-    'says there is no such command, run the same thing as `node "<plugin-root>/scripts/tow.js" config` for the rest of '
-    "the session, and offer once to register `tow` with `tow-setup`. Get that path from this file's own: replace "
-    "`skills/<name>/SKILL.md` at its end with `scripts/tow.js`. Don't search for it."
+    "finds no such command, or another program answers, run the same thing as "
+    '`node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with '
+    "`tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with "
+    "`scripts/tow.js`. Don't search for it."
 )
 
 

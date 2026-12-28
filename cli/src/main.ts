@@ -94,8 +94,8 @@ function main(argv: string[]): number {
     return 0;
   }
   const asked = command === 'help' ? args[0]! : args.some(arg => arg === '--help' || arg === '-h') ? command : undefined;
-  if (asked !== undefined && COMMAND_HELP[asked]) {
-    process.stdout.write(COMMAND_HELP[asked]);
+  if (asked !== undefined && Object.hasOwn(COMMAND_HELP, asked)) {
+    process.stdout.write(COMMAND_HELP[asked]!);
     return 0;
   }
   if (command === 'help') {

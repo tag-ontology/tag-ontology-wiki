@@ -8,7 +8,8 @@
   const { join } = await import('node:path');
   const { pathToFileURL } = await import('node:url');
   const fail = message => { console.error(`tow: ${message}`); process.exit(2); };
-  if (Number(process.versions.node.split('.')[0]) < 22) fail(`Node.js 22.18 or newer is needed, this is ${process.version}`);
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major < 22 || major === 22 && minor < 18) fail(`Node.js 22.18 or newer is needed, this is ${process.version}`);
 
   const env = process.env, home = homedir(), cached = ['plugins', 'cache', 'tag-ontology-wiki', 'tow'];
   const versionsIn = folder => {
