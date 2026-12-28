@@ -257,11 +257,14 @@ The three requests of [CONTRIBUTING.md](../CONTRIBUTING.md), once per host on a 
 
 | Request | Claude Haiku 5.5 | GPT-6 Luna |
 | --- | --- | --- |
-| notes about RAG, in the vault | found both notes; 5 `tow search` and 1 `search-tags`, 5 notes opened | host search instead of `tow search`, saying it couldn't reach `tow.py`; listed 7 candidates with both notes, opened none |
-| "the tag was `chunkng`" | host search only; found the note | unknown tag, took the suggested `chunking`, then its broader tag; found the note |
-| notes about RAG, from an unregistered project | one search, one note opened, neither RAG note found; said the project was not searched | same |
+| notes about RAG, in the vault | found both notes; 3 searches, 3 notes opened | found both notes; 2 searches, 5 notes opened |
+| "the tag was `chunkng`" | host search only; found the note | took the suggested `chunking`, then its broader tag and the text; 4 searches, found the note |
+| notes about RAG, from an unregistered project, twice | found both notes both times; 5 and 4 searches, 5 and 3 notes opened | found both notes both times; 2 searches each, 2 and 5 notes opened |
 
-- The first round found two defects, fixed in the candidate: results from a project didn't say which folder their paths start from, so Luna could not open the note, and a misspelled tag got no suggestion. The table shows the round after the fixes; the misspelled-tag row was run once more after the skill said to start with `--tags` when the user names a tag.
-- In the first round Haiku found both RAG notes from the project with five searches, but used at least eight in the vault: more than the limit of five.
-- One word (`RAG`) finds only the note that has it in its text. The two RAG notes say "retrieval-augmented generation" or carry the tag, so a run that stops after one search misses them.
-- Comparisons with no skill on a real vault, on three small models and on Opus, did not show that TOW finds more notes. This release makes no such claim.
+- The table is the last round. Earlier rounds on the same vault found these defects, fixed in the candidate:
+  - Results didn't say which folder their paths start from, so from a project Luna could not open a note.
+  - A misspelled tag got no suggestion.
+  - Both hosts searched once for `RAG` from the project, got one note that only mentions it, and stopped. The two notes about it carry the tag or spell the name out. Results now end with searches to try, and the skill says that one search never settles a topic and what to do next for each kind of result.
+  - Haiku used at least eight searches for one request, over the limit of five.
+- The same small vault was used to find and to check the fixes, so this shows that the steps are followed, not how well they work elsewhere.
+- Comparisons with no skill on a real vault, on three small models and on Opus, did not show that TOW finds more notes. They ran before these fixes. This release makes no such claim.

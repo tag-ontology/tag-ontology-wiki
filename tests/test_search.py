@@ -339,12 +339,12 @@ def test_the_plain_output_is_as_short_as_a_grep_and_json_has_the_rest(
     assert json.loads(capsys.readouterr().out)["sources"][0]["documents"] == documents
 
 
-def test_the_plain_output_offers_other_searches_only_when_nothing_was_found(
+def test_the_plain_output_offers_other_searches_as_options_to_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = make_vault(tmp_path)
     git(root, "init")
-    step = {"conditions": {"tags": "rag"}, "total": 3, "because": "b"}
+    step = {"conditions": {"tags": "rag", "where": ["a=b c"]}, "total": 3, "because": "b"}
     reply: dict[str, Any] = {"ok": True, "total": 0, "documents": [], "next": [step], "issues": []}
     fake_cli(tmp_path, monkeypatch, {}, {"search-docs": json.dumps(reply)})
     monkeypatch.chdir(root)
@@ -352,7 +352,7 @@ def test_the_plain_output_offers_other_searches_only_when_nothing_was_found(
     assert tow.main(["search", "--body", "x"]) == 1
     assert capsys.readouterr().out.splitlines() == [
         f"vault: 0 found, 0 shown, under {root.resolve()}",
-        '  try: {"tags": "rag"} finds 3',
+        "  try: --tags rag --where 'a=b c' (3: b)",
     ]
 
 

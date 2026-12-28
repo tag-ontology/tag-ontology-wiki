@@ -8,8 +8,8 @@
 
 ## Candidate verification (0.7.0) — 2026-12-28
 
-- Ruff lint and format checks and strict Pyright passed. All 378 tests passed with a local build of `tag-ontology` 0.8.0, including the real CLI integration tests.
-- The three release requests ran on Claude Code and Codex; see [evaluation](evaluation.md). Two defects found there were fixed.
+- Ruff lint and format checks and strict Pyright passed. All tests passed with a local build of `tag-ontology` 0.8.0, including the real CLI integration tests.
+- The three release requests ran on Claude Code and Codex; see [evaluation](evaluation.md). The defects found there were fixed.
 - Not done before release: tests with the published core, and an installed-host check on Codex and Antigravity.
 
 ---

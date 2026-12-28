@@ -17,7 +17,7 @@ description: >-
 
 ## grep or tow
 
-- **The host's own search (Grep, `rg`):** an exact word, name, error text or link you already know, under the host file search rules below. If the answer is there, stop.
+- **The host's own search (Grep, `rg`):** an exact word, name, error text or link you already know, under the host file search rules below. If the note is there, stop; if not, go on with `tow search`.
 - **`tow search`:** a topic, a property, a word only this user uses, too many hits or none. It ranks the notes and knows the user's tags with their aliases and narrower tags.
 
 ## Workflow
@@ -29,8 +29,19 @@ description: >-
    - `--title "<words>"`, `--about "<words>"` (title and description), `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`.
 
    It finds the vault, applies its scope and the Git ignore rules, and resolves tags itself, so do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it, and do not open or grep the tag dictionary. Read `tow/categories.md` only when the request names a category you can't match. From a project it searches the vault and that project, unless the user names only one of them (`--source`); inside the vault, the vault only.
-2. **Judge the cards.** The first line of a source gives the number found and shown and the folder the paths start from; join the two to open a note. A card is the note's path, then its title when the file name differs and the line that fit, or the description. Add `--json` only when you need properties, tags or `next`, searches that would find something else.
-3. **Search again when they don't fit:** the concept's other names, the other language, a tag, a search from `next`, or fewer conditions. For a topic, or when words miss, `tow search-tags <words>` shows the tags that exist with their broader and narrower tags; search the one that covers the topic. Stop when the note is confirmed or after five searches, and say what you tried.
+2. **Judge the cards.** The first line of a source gives the number found and shown and the folder the paths start from; join the two to open a note. A card is the note's path, then its title when the file name differs and the line that fit, or the description. `try:` lines are searches that would find something else. Add `--json` only when you need properties or tags.
+3. **Search again, another way.** One search sees one kind of evidence: `--body` misses a note that only carries the tag, `--tags` misses one that nobody tagged, and Grep misses other wordings. So one search never settles a topic, even when it found something: use words and tags both. Pick the next step by what you got:
+
+   | You got | Do next |
+   | --- | --- |
+   | a `try:` line | run a search from `next`, as it is printed |
+   | nothing, or notes on something else | the concept's other names and the other language, several in one `--body` |
+   | only a few notes for a topic | `tow search-tags <words>`, then `--tags` with the tag that covers it |
+   | too many | add `--tags`, `--where` or `--path` to the same search, or use more telling words |
+   | nothing by words and by tags | the host's own search for part of the word, under the rules below |
+   | nothing with Grep | `tow search --body` with other names, then `--tags` |
+
+   Stop when the note is confirmed, when words and tags bring nothing new, or after five searches, and say what you tried.
 4. **When every match is needed** (a list, a count), repeat with a `--limit` above the number found.
 5. **Open what you describe.** For "where did I save X?", open the best candidates in order until one is confirmed, then ask whether it is the one. For a topic, open at most five notes, describe each in one line, list the rest by title and path, and offer to open more. Never summarize a note you didn't open. Check requested dates, properties and counts on the cards or content of every note you report as meeting them.
 

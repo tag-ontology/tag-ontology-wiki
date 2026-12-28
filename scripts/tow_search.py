@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import stat
 import subprocess
 import tempfile
@@ -175,12 +176,14 @@ def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
             shown = [part for part in (title if title != stem else "", fit) if part]
             if shown:
                 lines.append("  " + " | ".join(shown))
-        if not source["total"]:
-            for step in cast(list[dict[str, Any]], source.get("next") or [])[:3]:
-                conditions = cast(dict[str, Any], step["conditions"])
-                lines.append(
-                    "  " + _one_line(f"try: {json.dumps(conditions, ensure_ascii=False)} finds {step['total']}")
-                )
+        for step in cast(list[dict[str, Any]], source.get("next") or [])[: 2 if source["total"] else 3]:
+            given = cast(dict[str, Any], step["conditions"])
+            asked = " ".join(
+                f"--{key} {shlex.quote(str(one))}"
+                for key, value in given.items()
+                for one in (cast(list[Any], value) if isinstance(value, list) else [value])
+            )
+            lines.append("  " + _one_line(f"try: {asked} ({step['total']}: {step.get('because')})", 300))
         issues = cast(list[dict[str, Any]], source.get("issues") or [])
         lines += ["  " + _one_line(f"issue: {issue.get('message')}", 300) for issue in issues[:3]]
         if len(issues) > 3:
