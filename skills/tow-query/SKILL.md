@@ -34,7 +34,7 @@ description: >-
 
    | You got | Do next |
    | --- | --- |
-   | a `try:` line | run a search from `next`, as it is printed |
+   | a `try:` line | run it as printed (in `--json`, a search from `next`) |
    | nothing, or notes on something else | the concept's other names and the other language, several in one `--body` |
    | only a few notes for a topic | `tow search-tags <words>`, then `--tags` with the tag that covers it |
    | too many | add `--tags`, `--where` or `--path` to the same search, or use more telling words |

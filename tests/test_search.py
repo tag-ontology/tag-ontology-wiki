@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -354,7 +355,7 @@ def test_the_plain_output_offers_other_searches_as_options_to_run(
     assert tow.main(["search", "--body", "x"]) == 1
     assert capsys.readouterr().out.splitlines() == [
         f"vault: 0 found, 0 shown, under {root.resolve()}",
-        "  try: --tags rag --where 'a=b c' (3: b)",
+        "  try: --tags=rag '--where=a=b c' (3: b)",
     ]
 
 
@@ -394,3 +395,21 @@ def test_a_printed_path_can_be_opened_and_cannot_act_on_the_terminal(
     printed = capsys.readouterr().out.split("\n")[1:-1]
     assert printed[:3] == kept
     assert [json.loads(line) for line in printed[3:]] == paths[3:]
+
+
+def test_a_suggested_search_runs_as_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    git(root, "init")
+    given = [{"tags": "=rag"}, {"body": "-kernel 'n' \"a b\""}, {"body": "x" * 600}]
+    steps = [{"conditions": one, "total": 1, "because": "b"} for one in given]
+    reply: dict[str, Any] = {"ok": True, "total": 0, "documents": [], "next": steps, "issues": []}
+    fake_cli(tmp_path, monkeypatch, {}, {"search-docs": json.dumps(reply)})
+    monkeypatch.chdir(root)
+
+    assert tow.main(["search", "--body", "x"]) == 1
+    tries = [line.removeprefix("  try: ").rsplit(" (", 1)[0] for line in capsys.readouterr().out.splitlines()[1:]]
+    assert [shlex.split(line) for line in tries] == [["--tags==rag"], ["--body=-kernel 'n' \"a b\""]]
+    for line in tries:
+        assert tow.main(["search", *shlex.split(line)]) == 1

@@ -180,11 +180,12 @@ def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
         for step in cast(list[dict[str, Any]], source.get("next") or [])[: 2 if source["total"] else 3]:
             given = cast(dict[str, Any], step["conditions"])
             asked = " ".join(
-                f"--{key} {shlex.quote(str(one))}"
+                shlex.quote(f"--{key}={one}")
                 for key, value in given.items()
                 for one in (cast(list[Any], value) if isinstance(value, list) else [value])
             )
-            lines.append("  " + _one_line(f"try: {asked} ({step['total']}: {step.get('because')})", 300))
+            if asked.isprintable() and len(asked) <= 500:  # it is run as printed, so it is never cut
+                lines.append(f"  try: {asked} ({step['total']}: {_one_line(step.get('because'))})")
         issues = cast(list[dict[str, Any]], source.get("issues") or [])
         lines += ["  " + _one_line(f"issue: {issue.get('message')}", 300) for issue in issues[:3]]
         if len(issues) > 3:
