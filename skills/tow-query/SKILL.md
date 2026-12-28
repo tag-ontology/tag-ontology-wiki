@@ -32,7 +32,7 @@ description: >-
 
 - **`tow.py` can't run:** don't give up. Say why in one line, then use host file search under the rules below.
 - **`unavailable`:** use host file search only for what is listed there.
-- **Host file search:** follow the conventions' private/ignored rules before any content read. Stay inside the folders `scope` or `tow config` names, or ask which folder when neither is known. List file names first with a tool that skips Git-ignored files (`rg -l`, not `grep -r`). Never search `tow/` or `.tow/`, the inbox, project archives, or ignored and private files. In an unregistered project, read untracked or ignored files only when the user selects them.
+- **Host file search:** follow the conventions' private/ignored rules before any content read. Stay inside the folders `scope` or `tow config` names, or ask which folder when neither is known. List file names first with a tool that skips Git-ignored files (`rg -l`, not `grep -r`). Never search `tow/` or `.tow/`, or ignored and private files. With `"scope": "para"`, also skip the inbox and project archives; with `"scope": "vault"`, search the whole vault. In an unregistered project, read untracked or ignored files only when the user selects them.
 - **Exit 1** means no match in what was searched; **exit 2** names an unknown tag, with similar ones, or a condition it can't read.
 - **No vault connected:** ask for a folder; don't guess one.
 - **The host denies access:** say which permission is missing and stop; don't try another tool. Claude Code: `Read(//<vault>/**)` or `permissions.additionalDirectories`; Antigravity: `read_file(<vault>)`.
