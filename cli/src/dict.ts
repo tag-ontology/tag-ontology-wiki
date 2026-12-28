@@ -145,9 +145,14 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     if (command === 'rename') {
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
       if (vaults === to && !Object.hasOwn(now, to)) {
+        if (taken !== undefined && taken !== from) throw new ConfigError(`${to} is another name of ${taken} in this project; tow dict edit ${taken} --remove alias=${to} frees it`);
         // The vault renamed it: the project takes the vault's entry in place of its old copy.
         const freed = { ...now, [from]: { ...now[from]!, aliases: aliasesOf(now[from]).filter(name => name.toLowerCase() !== to.toLowerCase()) } };
         base = { ...freed, ...fromVault(above, freed, [to]) };
+        // Other names that the project gave the tag stay with it, unless they mean another tag now.
+        const { [from]: gone, ...rest } = base;
+        const own = aliasesOf(gone).filter(name => nameOf(rest, name) === undefined && [undefined, to].includes(nameOf(above, name)));
+        if (own.length) base[to] = { ...base[to]!, aliases: [...aliasesOf(base[to]), ...own] };
         steps.push(...merging(base, from, to, false));
       } else {
         if (taken !== undefined && taken !== from) throw new ConfigError(`${taken} is already in the dictionary; tow dict merge ${from} ${taken} joins them`);
@@ -182,7 +187,12 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     const before = readFileSync(target.file);
     // All or nothing: a dictionary that has the new name and notes that have the old one would be hard to put right.
     all([...saves, {
-      save: () => { writeDictionary(target.file, plan.dictionary, { eol: before.includes('\r\n') ? '\r\n' : '\n' }); },
+      file: target.file,
+      save: () => {
+        // Again: writing the notes took a while, and the Obsidian plugin saves this file too.
+        if (readDictionary(target.file).hash !== hash) throw new ConfigError('the dictionary changed while this ran; run the command again');
+        writeDictionary(target.file, plan.dictionary, { eol: before.includes('\r\n') ? '\r\n' : '\n' });
+      },
       undo: () => { replaceFile(target.file, before); },
     }]);
   }
@@ -190,14 +200,14 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   return 0;
 }
 
-interface Write { save: () => void; undo: () => void }
+interface Write { file: string; save: () => void; undo: () => void }
 function all(writes: Write[]): void {
   const done: Write[] = [];
   try {
     for (const write of writes) { write.save(); done.push(write); }
   } catch (error) {
     const stuck = done.reverse().filter(write => { try { write.undo(); return false; } catch { return true; } });
-    throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `${stuck.length} file(s) that were changed before this could not be put back` : 'Everything is as it was'}`);
+    throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `These were changed before that and could not be put back: ${stuck.map(write => write.file).join(', ')}` : 'All other files are as they were'}`);
   }
 }
 function replaceFile(file: string, content: string | Buffer): void {
@@ -254,7 +264,7 @@ function notesWith(vault: Vault, cfg: Config, from: string, to: string): Write[]
     });
     const note: NoteFile = readNote(vault.root, path), changed = setProperty(note.text, 'tags', next);
     accessSync(note.file, constants.W_OK);
-    saves.push({ save: () => writeNote(note, changed), undo: () => writeNote({ ...note, bytes: Buffer.from(changed) }, note.text) });
+    saves.push({ file: path, save: () => writeNote(note, changed), undo: () => writeNote({ ...note, bytes: Buffer.from(changed) }, note.text) });
     console.log(`  ${path}: tags ${from} → ${to}`);
   }
   if (left.length) console.log(`  ${left.length} note(s) keep the tag, which is then not in the dictionary: ${shown(left)}`);
@@ -276,12 +286,17 @@ function documentsWith(project: Project, from: string, to: string): Write[] {
     if (!changed.length) return [];
     console.log(to ? `  ${changed.length} document(s) with the tag: ${shown(changed)}` : `  ${changed.length} document(s) keep the tag, which is then not in the dictionary: ${shown(changed)}`);
     if (!to) return [];
+    const next = serialize(entries as unknown as RawDictionary);
     return [{
+      file,
       save: () => {
         if (readFileSync(file, 'utf8') !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
-        replaceFile(file, serialize(entries as unknown as RawDictionary));
+        replaceFile(file, next);
       },
-      undo: () => { replaceFile(file, before); },
+      undo: () => {
+        if (readFileSync(file, 'utf8') !== next) throw new ConfigError(`${file} was saved by another program`);
+        replaceFile(file, before);
+      },
     }];
   });
 }

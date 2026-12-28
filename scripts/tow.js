@@ -9521,7 +9521,7 @@ function setProperty(text2, name, value) {
   const written = propertyOf(before.frontmatter, name) ?? name;
   const pair = pairs.find((item) => (0, import_yaml2.isScalar)(item.key) && item.key.value === written);
   const key = pair?.key, node = pair?.value ?? void 0;
-  if ((0, import_yaml2.isMap)(node)) refuse("the property holds properties of its own");
+  if ((0, import_yaml2.isMap)(node) && value !== null) refuse("the property holds properties of its own");
   const nodes = (0, import_yaml2.isSeq)(node) ? node.items : (0, import_yaml2.isScalar)(node) && node.value !== null ? [node] : [];
   if (node) (0, import_yaml2.visit)(node, (_, part) => {
     const { anchor, comment, commentBefore, tag } = part;
@@ -9847,8 +9847,12 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
     if (command === "rename") {
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
       if (vaults === to && !Object.hasOwn(now, to)) {
+        if (taken !== void 0 && taken !== from) throw new ConfigError(`${to} is another name of ${taken} in this project; tow dict edit ${taken} --remove alias=${to} frees it`);
         const freed = { ...now, [from]: { ...now[from], aliases: aliasesOf(now[from]).filter((name) => name.toLowerCase() !== to.toLowerCase()) } };
         base = { ...freed, ...fromVault(above, freed, [to]) };
+        const { [from]: gone, ...rest } = base;
+        const own = aliasesOf(gone).filter((name) => nameOf(rest, name) === void 0 && [void 0, to].includes(nameOf(above, name)));
+        if (own.length) base[to] = { ...base[to], aliases: [...aliasesOf(base[to]), ...own] };
         steps.push(...merging(base, from, to, false));
       } else {
         if (taken !== void 0 && taken !== from) throw new ConfigError(`${taken} is already in the dictionary; tow dict merge ${from} ${taken} joins them`);
@@ -9882,7 +9886,9 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
     if (readDictionary(target.file).hash !== hash) throw new ConfigError("the dictionary changed while this ran; run the command again");
     const before = readFileSync8(target.file);
     all([...saves, {
+      file: target.file,
       save: () => {
+        if (readDictionary(target.file).hash !== hash) throw new ConfigError("the dictionary changed while this ran; run the command again");
         writeDictionary(target.file, plan.dictionary, { eol: before.includes("\r\n") ? "\r\n" : "\n" });
       },
       undo: () => {
@@ -9909,7 +9915,7 @@ function all(writes) {
         return true;
       }
     });
-    throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `${stuck.length} file(s) that were changed before this could not be put back` : "Everything is as it was"}`);
+    throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `These were changed before that and could not be put back: ${stuck.map((write) => write.file).join(", ")}` : "All other files are as they were"}`);
   }
 }
 function replaceFile(file, content) {
@@ -9964,7 +9970,7 @@ function notesWith(vault, cfg, from, to) {
     });
     const note = readNote(vault.root, path), changed = setProperty(note.text, "tags", next);
     accessSync3(note.file, constants3.W_OK);
-    saves.push({ save: () => writeNote(note, changed), undo: () => writeNote({ ...note, bytes: Buffer.from(changed) }, note.text) });
+    saves.push({ file: path, save: () => writeNote(note, changed), undo: () => writeNote({ ...note, bytes: Buffer.from(changed) }, note.text) });
     console.log(`  ${path}: tags ${from} → ${to}`);
   }
   if (left.length) console.log(`  ${left.length} note(s) keep the tag, which is then not in the dictionary: ${shown(left)}`);
@@ -9985,12 +9991,15 @@ function documentsWith(project, from, to) {
     if (!changed.length) return [];
     console.log(to ? `  ${changed.length} document(s) with the tag: ${shown(changed)}` : `  ${changed.length} document(s) keep the tag, which is then not in the dictionary: ${shown(changed)}`);
     if (!to) return [];
+    const next = serialize(entries);
     return [{
+      file,
       save: () => {
         if (readFileSync8(file, "utf8") !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
-        replaceFile(file, serialize(entries));
+        replaceFile(file, next);
       },
       undo: () => {
+        if (readFileSync8(file, "utf8") !== next) throw new ConfigError(`${file} was saved by another program`);
         replaceFile(file, before);
       }
     }];

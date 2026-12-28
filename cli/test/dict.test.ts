@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import type { RawDictionary } from 'tag-ontology';
@@ -168,7 +169,7 @@ test('a rename that fails halfway puts everything back', { skip: WINDOWS || proc
   chmodSync(join(vault, 'b.md'), 0o644);
   // The dictionary is written last: when its folder is closed, the notes go back.
   chmodSync(join(vault, 'tow'), 0o555);
-  assert.match(no(['dict', 'rename', 'rag', 'gg', '--apply']), /Everything is as it was/);
+  assert.match(no(['dict', 'rename', 'rag', 'gg', '--apply']), /All other files are as they were/);
   chmodSync(join(vault, 'tow'), 0o755);
   assert.deepEqual([file('a.md'), file('b.md'), file('tow/tag-dictionary.json')], [note, note, before]);
   ok(['dict', 'rename', 'rag', 'gg', '--apply']);
@@ -200,4 +201,35 @@ test('a project follows a rename to a former alias, and its own tags still reach
   assert.deepEqual([tags(project).rag, tags(project).lab?.broader], [undefined, ['retrieval-augmented-generation']]);
   assert.match(no(['dict', 'import', join(project, 'nowhere')]), /not a TOW project/);
   assert.match(no(['check', 'nowhere']), /not a note or a folder/);
+});
+
+test('a dictionary that is saved while the notes are written is not overwritten', async context => {
+  const { vault, file, tags } = setUp(context), note = '---\ntags: [rag]\n---\n', { dict, targetOf } = await import('../src/dict.ts');
+  write(vault, { 'a.md': note, 'b.md': note });
+  const mine = { ...TAGS, mine: { description: 'added meanwhile', broader: [] } }, real = fs.ftruncateSync;
+  let saved = false;
+  fs.ftruncateSync = (...args) => { real(...args); if (!saved) { saved = true; write(vault, { 'tow/tag-dictionary.json': mine }); } };
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => dict(targetOf('vault', vault, { root: vault, layout: 'tow' }, null), vault, { command: 'rename', words: ['rag', 'gg'], changes: [], alias: true, apply: true }), /the dictionary changed while this ran/);
+  } finally {
+    fs.ftruncateSync = real;
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual([tags(), file('a.md'), file('b.md')], [mine, note, note]);
+});
+
+test('a project keeps its own names for a tag that the vault renamed', context => {
+  const { project, tags, ok, no } = setUp(context);
+  git(project, 'add', 'docs');
+  write(project, { '.tow/documents.json': {} });
+  ok(['set', 'docs/a.md', '--add', 'tags=rag', '--apply'], project);
+  ok(['dict', 'edit', 'rag', '--add', 'alias=our-name', '--apply'], project);
+  ok(['dict', 'add', 'foo', '--set', 'description=f', '--add', 'alias=gg', '--apply'], project);
+  ok(['dict', 'rename', 'rag', 'gg', '--apply']);
+  assert.match(no(['dict', 'rename', 'rag', 'gg'], project), /gg is another name of foo in this project/);
+  ok(['dict', 'edit', 'foo', '--remove', 'alias=gg', '--apply'], project);
+  ok(['dict', 'rename', 'rag', 'gg', '--apply'], project);
+  assert.deepEqual(tags(project).gg?.aliases, ['retrieval-augmented-generation', 'rag', 'our-name']);
+  assert.match(ok(['search', '--tags', 'our-name', '--source', 'project'], project), /docs\/a\.md/);
 });

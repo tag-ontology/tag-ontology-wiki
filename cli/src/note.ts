@@ -60,7 +60,7 @@ export function setProperty(text: string, name: string, value: Value): string {
   const written = propertyOf(before.frontmatter, name) ?? name;
   const pair = pairs.find(item => isScalar(item.key) && item.key.value === written);
   const key = pair?.key as Scalar | undefined, node = (pair?.value ?? undefined) as Node | undefined;
-  if (isMap(node)) refuse('the property holds properties of its own');
+  if (isMap(node) && value !== null) refuse('the property holds properties of its own');
   const nodes = isSeq(node) ? node.items : isScalar(node) && node.value !== null ? [node] : [];
   if (node) visit(node, (_, part) => {
     const { anchor, comment, commentBefore, tag } = part as { anchor?: string; comment?: string; commentBefore?: string; tag?: string };
