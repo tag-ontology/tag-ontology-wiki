@@ -153,7 +153,7 @@ def _path(path: str) -> str:
 
 
 def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
-    """What was found, about as short as grep prints it: path, a title the file name doesn't give, the line that fit."""
+    """What was found, about as short as grep prints it: path, title or description, the line that fit."""
     lines: list[str] = []
     for source in sources:
         items = cast(list[dict[str, Any]], source.get("documents") or source.get("tags") or [])
@@ -170,12 +170,13 @@ def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
                 continue
             title, stem = _one_line(item.get("title")), PurePosixPath(item["path"]).stem
             lines.append(_path(item["path"]))
-            fit = _one_line(item.get("match"))
-            if fit.lstrip("# ") in ("", title, stem):  # a heading that repeats the title says nothing new
-                fit = _one_line(item.get("description") or item.get("excerpt"))
-            shown = [part for part in (title if title != stem else "", fit) if part]
-            if shown:
-                lines.append("  " + " | ".join(shown))
+            # What the note is about, then where it fit: a note can mention the words and be about something else.
+            about = _one_line(item.get("description") or item.get("excerpt"), 120)
+            if shown := " | ".join(part for part in (title if title != stem else "", about) if part):
+                lines.append("  " + shown)
+            fit = _one_line(item.get("match"), 120)
+            if fit.lstrip("# ") not in ("", title, stem, about):
+                lines.append("  > " + fit)
         for step in cast(list[dict[str, Any]], source.get("next") or [])[: 2 if source["total"] else 3]:
             given = cast(dict[str, Any], step["conditions"])
             asked = " ".join(

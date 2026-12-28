@@ -321,6 +321,7 @@ def test_the_plain_output_is_as_short_as_a_grep_and_json_has_the_rest(
             "description": "about b",
             "tags": [],
             "properties": {},
+            "match": "a line",
         },
     ]
     reply: dict[str, Any] = {"ok": True, "total": 12, "documents": documents, "next": [], "issues": []}
@@ -334,6 +335,7 @@ def test_the_plain_output_is_as_short_as_a_grep_and_json_has_the_rest(
         "  d",
         "projects/b.md",
         "  Other [31m name | about b",
+        "  > a line",
     ]
     assert tow.main(["search", "--body", "x", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["sources"][0]["documents"] == documents

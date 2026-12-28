@@ -29,7 +29,7 @@ description: >-
    - `--title "<words>"`, `--about "<words>"` (title and description), `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`.
 
    It finds the vault, applies its scope and the Git ignore rules, and resolves tags itself, so do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it, and do not open or grep the tag dictionary. Read `tow/categories.md` only when the request names a category you can't match. From a project it searches the vault and that project, unless the user names only one of them (`--source`); inside the vault, the vault only.
-2. **Judge the cards.** The first line of a source gives the number found and shown and the folder the paths start from; join the two to open a note. A card is the note's path, then its title when the file name differs and the line that fit, or the description. `try:` lines are searches that would find something else. Add `--json` only when you need properties or tags.
+2. **Judge the cards.** The first line of a source gives the number found and shown and the folder the paths start from; join the two to open a note. A card is the note's path, what the note is about (its title when the file name differs, and its description), and after `>` the line that fit. A fitting line alone can be a passing mention. `try:` lines are searches that would find something else. Add `--json` only when you need properties or tags.
 3. **Search again, another way.** One search sees one kind of evidence: `--body` misses a note that only carries the tag, `--tags` misses one that nobody tagged, and Grep misses other wordings. So one search never settles a topic, even when it found something: use words and tags both. Pick the next step by what you got:
 
    | You got | Do next |
@@ -43,7 +43,7 @@ description: >-
 
    Stop when the note is confirmed, when words and tags bring nothing new, or after five searches, and say what you tried.
 4. **When every match is needed** (a list, a count), repeat with a `--limit` above the number found.
-5. **Open what you describe.** For "where did I save X?", open the best candidates in order until one is confirmed, then ask whether it is the one. For a topic, open at most five notes, describe each in one line, list the rest by title and path, and offer to open more. Never summarize a note you didn't open. Check requested dates, properties and counts on the cards or content of every note you report as meeting them.
+5. **Open what you describe.** For "where did I save X?", open the best candidates in order until one is confirmed, then ask whether it is the one. For a topic, go through the cards of all your searches and list every note that is about it: its name, description, tag or a heading says so. Give only the number of notes that just mention it, and offer to list them. Of the listed notes, open at most five notes, the best first, and describe each in one line; offer to open more. Never summarize a note you didn't open. Check requested dates, properties and counts on the cards or content of every note you report as meeting them.
 
 ## When something is missing
 
