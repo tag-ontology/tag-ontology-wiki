@@ -14,9 +14,9 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-用於連接 Obsidian vault 與程式專案的代理技能外掛程式：無需建立索引即可依相關度搜尋兩處內容，在專案 `.tow/` 中繼資料為文件加上標籤，並將選取內容傳送為新的 vault 筆記。專案文件不會被修改；vault 維護工作會保留內容。可在 Claude Code、Codex 和 Google Antigravity 中執行。
+讓代理使用**你自己的**標籤和類別的外掛程式。它維護一部標籤字典，記錄每個標籤的別名和階層；從中建議標籤，藉由它尋找筆記，並在不更動內文一個字的前提下修改 frontmatter。可在 Obsidian vault 中使用，也可在任何程式專案中使用，支援 Claude Code、Codex 和 Google Antigravity。
 
-> **版本：** 0.7.0。
+> **版本：** 0.8.0。
 
 ## 為什麼開發 TOW？
 
@@ -37,23 +37,21 @@ TOW 是 Tag Ontology 生態系統的**AI 代理用戶端**——讓 Claude Code�
 
 ## 概覽
 
-一般維護會保留文字、數學公式與程式碼的內容，以及表格中的值；只變更所選的 frontmatter 和格式。選用的後續整理會遵循你自己的範本，以及明確選擇的操作。TOW 適用於現有的 vault 結構，包括沒有 frontmatter 的筆記。其選用的標籤優先 LLM Wiki 方案包含三個可獨立選擇的層次：
+同一件事常被寫成 `ML`、`machine-learning` 和 `機器學習`，代理每次也會造出新標籤。TOW 讓你和代理共用一套標準：
 
-- **PARA 資料夾**：Projects、Areas、Resources、Archives。
-- frontmatter 中的**分類欄位**：`category`、`type`、`status`、`kind`。
-- **概念標籤本體**：具有別名及上位／下位關係的標籤字典。
+- **標籤字典**：每個標籤都有說明、別名和上下層關係。代理在建議新標籤之前先查字典，只有你同意才會登記。
+- **類別字典**（選用）：筆記屬於哪裡，例如 `ai/rag`。
+- **frontmatter 的其餘部分由你決定。** TOW 可依任何屬性尋找筆記，只修改你要求的內容，並沿用你現有的資料夾和屬性。
 
-設定時可選擇 PARA，也可保留自己的資料夾。一般搜尋及內文操作不需要字典，也不需要清理中繼資料。查詢使用 `tow search`：依標題和內文中的詞為筆記排序，並以字典標籤和屬性篩選；結果不合適時會再次搜尋，接著只開啟回答中要說明的筆記；現有屬性可用於縮小結果範圍。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一個 `tow search` 尋找筆記。完整慣例請見 [docs/methodology.md](../docs/methodology.md)。
+其他工具擅長的事交給它們：移動筆記和檢查連結用 Obsidian CLI，尋找確切的詞用 `grep`，寫作和排版由代理完成。規則和可參考的格式見[筆記整理方法](../docs/methodology.md)（英文）。
 
-TOW 會將十二個工作流程安裝至本機代理宿主。vault 專用流程管理 Obsidian 筆記；在專案中，`tow-query` 會同時搜尋已連接的 vault 和目前專案，`tow-send-vault` 則在核准後將選取內容建立為新的 vault 筆記。專案標籤和雜湊儲存在專案 `.tow/` 中繼資料中，不會修改專案文件。
-
-套件包含技能、共用慣例，以及 Python 輔助程式 [`scripts/tow.py`](../scripts/tow.py)。該輔助程式會檢查分類規則，並呼叫 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm CLI，以解析筆記、查詢標籤，以及驗證／變更字典。模型及檔案工具由你的代理宿主提供。
+套件包含技能、共用慣例，以及供代理使用的指令 `tow`（[`scripts/tow.js`](../scripts/tow.js)）。`tow` 搜尋筆記和專案文件、檢查分類規則，並透過套件內附的 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) 讀取及變更標籤字典。模型及檔案工具由你的代理宿主提供。
 
 將 TOW 搭配 [Obsidian 外掛程式](https://github.com/tag-ontology/obsidian-tag-ontology)或 [VS Code 擴充功能](https://github.com/tag-ontology/vscode-tag-ontology)使用，即可在互動式圖形中視覺化探索與編輯同一份標籤階層。
 
 ```text
-tag-ontology CLI          字典檢查、查詢、編輯、筆記解析
-      ▲  npx tag-ontology … --json
+tag-ontology              字典檢查、查詢、編輯、筆記解析
+      ▲  內建於 scripts/tow.js
 tow (this plugin)         vault 慣例檢查、代理技能
       ▲  Claude Code / Codex / Antigravity
 你的 Obsidian vault 與程式專案
@@ -61,38 +59,31 @@ tow (this plugin)         vault 慣例檢查、代理技能
 
 ## 技能
 
-| 技能 | 使用時機 | 變更 |
+| 技能 | 用途 | 會修改什麼 |
 | --- | --- | --- |
-| `tow-setup` | 設定 vault、連接 vault 供專案使用，或註冊專案中繼資料 | 先檢查名稱；僅寫入已核准的 `tow/` 或 `.tow/` 檔案，或個人連接設定 |
-| `tow-send-vault` | 將選取的專案內容傳送到已連接的 vault | 核准後建立新筆記；除非要求轉換，否則保留選取的內文 |
-| `tow-query` | 以自然語言條件、自訂屬性、標籤或文字尋找文件 | 唯讀；以 `tow search` 搜尋標籤、屬性、標題和內文，最符合的排在前面；列出符合項目，並僅開啟回答中要說明的筆記 |
-| `tow-check` | 檢查 frontmatter、Markdown、數學公式、程式碼、表格及參照 | 先回報；所選的語法修正會保留文字、資料本體及值 |
-| `tow-tag-suggest` | 為所選筆記推薦概念標籤 | 只套用你選擇的新增／移除項目 |
-| `tow-tag-sync` | 登記新標籤、處理別名，或調整字典使其一致 | 先提出建議；套用核准的字典／標籤變更 |
-| `tow-classify` | 登記類別、重新分類筆記、轉換舊版欄位 | 核准項目及轉換；回溯變更須另行選擇 |
-| `tow-link` | 為既有的標題／別名提及處加上連結 | 只處理已核准的首次提及處；保留顯示文字 |
-| `tow-edit` | 明確依照你的範本／規則進行內文後續整理 | 僅限所選的新內容／空白內容或轉換；缺少規則時會詢問 |
-| `tow-merge` | 明確依照所選目的地／規則整合內容 | 預設逐字轉移；逐案選擇，且另行確認捨棄內容 |
-| `tow-review` | 依照你的規則檢視筆記並提出後續整理建議 | 在選定具體的後續操作之前維持唯讀 |
-| `tow-ingest` | 明確依照你選擇的規則歸檔／進行來源後續整理 | 預設逐字歸檔；不隱含授權新增中繼資料、衍生內容或改寫 |
+| `tow-setup` | 設定 vault、連接專案、在其他代理中安裝 TOW | 你同意的設定 |
+| `tow-frontmatter` | 建議、新增、修改或檢查標籤、類別及其他屬性；為專案文件加標籤 | 僅限選定的值，絕不修改筆記內文和專案文件 |
+| `tow-dictionary` | 登記、重新命名、合併或查詢標籤；登記類別 | 字典，以及使用被重新命名標籤的筆記的 frontmatter |
+| `tow-query` | 在 vault 和目前專案中依主題、標籤、屬性或詞語尋找筆記 | 無 |
+| `tow-send-vault` | 將專案文件作為新筆記傳送到 vault | 以選定的原文建立一篇筆記 |
 
-三種宿主共用這些技能、慣例及 CLI。在 Claude Code 中呼叫 `/tow:tow-query`；在 Codex 中使用 `$` 或 `/skills` 選擇 `tow-query`；在 Antigravity 中呼叫 `/tow-query`。
+在 Claude Code 中呼叫 `/tow:tow-query`；在 Codex 中用 `$` 或 `/skills` 選擇 `tow-query`；在 Antigravity 中呼叫 `/tow-query`。
 
-## 內容保留與選用的後續整理
+## 內文保持不變
 
-僅變更中繼資料時，會使用獨立快照及 `tow verify-body`，檢查內文位元組是否完全一致。格式涵蓋 Markdown 語法、數學公式分隔符號、程式碼圍欄／依語言處理的格式，以及表格，但絕不變更其中的內容。模糊或無法驗證的修正只會回報。這些是技能指示加上範圍有限的位元組比對，並非通用的語意驗證器，也不是宿主強制執行的安全性掛鉤。
+`tow set` 只修改你指定的值，並在儲存前逐位元組比較筆記的其餘部分。含有未提交變更的筆記也是如此。在 Claude Code 中，標籤和字典技能會在你的請求完成之前停用編輯工具；另行要求修改內文時，一切照常。
 
-`tow-edit`、`tow-merge`、`tow-ingest` 和 `tow-review` 保留原有名稱，作為選用的後續整理工作流程。它們會重用你提供或既已確立的範本及規則；一般的清理要求或單獨一份範本，並不授權改寫已填寫的文字、產生樞紐筆記或拆分筆記。請見[內容保留](../docs/preservation.md)及[後續整理](../docs/post-curation.md)。
+這不是絕對的鎖：不遵守指示的代理仍可能用 shell 指令修改檔案，因此仍建議使用 Git 或備份。
 
 ## 環境需求
 
 - 支援外掛程式的 Claude Code、Codex 或 Google Antigravity
 - Git，用於從 GitHub 安裝
-- 使用選用的 `tag-ontology` 解析／本體功能時，需要 Node.js 22.18 以上版本，且 npm/npx 位於 `PATH` 中
+- Node.js 22.18 以上版本
 - Obsidian CLI 為選用；原生搜尋需要啟用 CLI，且執行中的應用程式能存取目標 vault。沒有 CLI 時仍可使用檔案搜尋
-- Python 3.10 以上版本（僅使用標準函式庫）
+- Python 3.10 以上版本，用於搜尋、安裝和更新以外的指令（僅使用標準函式庫）
 
-技能會讀取你限定範圍內的 vault 檔案，並且只套用你核准的變更。你的代理宿主會依照自身的模型及隱私設定處理已開啟筆記的內容。TOW 沒有託管後端；npm 會下載固定版本的 CLI，檔案存取則由宿主控制。
+技能會讀取你限定範圍內的 vault 檔案，並且只套用你核准的變更。你的代理宿主會依照自身的模型及隱私設定處理已開啟筆記的內容。TOW 沒有託管後端；執行指令時不會下載任何內容，檔案存取則由宿主控制。
 
 ## 從 GitHub 安裝
 
@@ -167,23 +158,22 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 ## CLI 與設定檢查
 
-輔助程式使用 `npx --yes tag-ontology@0.8.0`；npm 會在需要時取得該確切版本。手動執行輔助程式指令時，請使用已安裝的 `scripts/tow.py` 路徑。慣例中的名稱 `tow` 是該路徑的簡寫。
+代理使用 `tow` 指令。透過 `tow-setup` 註冊一次後，它一律執行已安裝的外掛程式，因此更新外掛程式就會更新指令。`tow install` 也會將 TOW 安裝到你的其他代理，`tow update` 則更新所有代理中的 TOW；加上 `--apply` 之前，兩者都只顯示計畫。不註冊也可以用 `node <plugin>/scripts/tow.js` 完成相同操作。`tow help` 會列出所有指令。專案指令在專案中執行；指定 vault 時使用 `--root <vault>`。
 
-TOW 0.7.0 和 `tag-ontology` 0.8.0 都沒有 `doctor` 指令。請先執行：
+TOW 0.8.0 和 `tag-ontology` 0.8.0 都沒有 `doctor` 指令。請先執行：
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
-TOW 的 `lint` 僅應針對已採用的 TOW 中繼資料執行；字典檢查僅適用於已初始化的本體功能。缺少選用的中繼資料／字典不代表安裝失敗。接著依照[設定檢查](../docs/installation.md#check-the-setup)，驗證已安裝的外掛程式、設定、字典及筆記標籤。`lint` 涵蓋分類欄位及標籤數量；check 技能則另外逐篇檢視筆記格式／參照。單憑 lint 沒有問題的結果，無法涵蓋每一項技能檢查。
+接著依照[設定檢查](../docs/installation.md#check-the-setup)操作。`tow check` 會列出字典中沒有的標籤和類別；沒有字典的 vault 並不是錯誤。
 
 ## 文件
 
 - [安裝、vault 設定及疑難排解](../docs/installation.md)
 - [vault 慣例及輔助程式指令](../docs/methodology.md)
-- [內容保留](../docs/preservation.md)及[選用的後續整理](../docs/post-curation.md)
 - [評估及驗證限制](../docs/evaluation.md)
 
 詳細指南以英文維護，韓文版位於 [`docs/ko/`](../docs/ko)。

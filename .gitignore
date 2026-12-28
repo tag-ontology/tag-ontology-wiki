@@ -5,3 +5,4 @@ __pycache__/
 .DS_Store
 /docs/superpowers/
 /.superpowers/
+/cli/node_modules/

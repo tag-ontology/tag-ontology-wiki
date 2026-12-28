@@ -4,6 +4,40 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-29
+
+TOW now does one thing: your agents use your tags, categories and frontmatter, and leave the text of your notes alone. Five skills replace twelve, and one `tow` command works in every agent. Contains `tag-ontology` 0.8.0.
+
+### Breaking Changes
+
+- **Five skills:** `tow-frontmatter` replaces `tow-tag-suggest`, `tow-classify` and the frontmatter part of `tow-check`; `tow-dictionary` replaces `tow-tag-sync`. `tow-setup`, `tow-query` and `tow-send-vault` stay.
+- **Skills that wrote text are gone:** `tow-edit`, `tow-ingest`, `tow-link`, `tow-merge`, `tow-review` and the format checks. To keep one, copy it from [0.7.0](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0/skills).
+- **No fixed values:** `type`, `status` and `kind` can hold anything. `tow check` compares only tags and categories with your dictionaries.
+- **Old command names go in 0.9.0:** `lint`, `find`, `lookup`, `verify-body`, `category add`, `project tag` and `ontology` still work. Use `check`, `search`, `set` and `dict`.
+- **Sending checks the dictionaries:** `tow send` refuses tags and categories that the vault doesn't have.
+- **Node.js is required:** `tow` runs in Node.js 22.18 or later. Python 3.10 or later is still needed for the other commands. npm and npx are not needed any more.
+
+### Added
+
+- **`tow set`:** Changes frontmatter values and nothing else. It compares the text and every other property before it saves, whether or not your own changes are in Git, and takes only tags and categories of your dictionaries. In a project it writes tags to `.tow/`.
+- **Protected text:** In Claude Code, the tag and dictionary skills block the editing tools until your request is done.
+- **`tow dict`:** Adds, edits, renames, merges and removes tags, and registers categories. Renaming and merging also update the frontmatter of the notes.
+- **`tow check`:** Lists tags and categories that the dictionaries don't have, aliases, and repeated tags. In a project it also says which tags the vault renamed.
+- **`tow` by name:** `tow-setup` registers the command once. It always runs the newest TOW that an agent installed, so an update of the plugin updates the command. Skills also work without registering.
+- **Install once, for every agent:** `tow install` installs TOW in the other agents, and `tow update` updates it in all of them, with each agent's own commands. Both only show their plan until you add `--apply`.
+- **Search a project without a vault:** A project with a tag dictionary of its own, for example one made in VS Code, is searched when no vault is connected.
+- **Git worktrees:** A worktree uses the `.tow/` of the folder it was made from. `.tow/` still stays out of Git.
+- **One short guide:** [Keeping notes in order](docs/methodology.md) replaces four documents.
+- **`tow help`:** Lists the commands, and `tow help <command>` explains one. The skills point to it.
+- **Windows:** Search, registration and the other commands are tested on Windows. The registered command works in Git Bash, PowerShell and cmd.
+
+### Fixed
+
+- **Aliases in projects:** A project that had its own copy of a tag didn't find documents by an alias that the vault added later.
+- **Search in a read-only sandbox:** Search failed in Codex's read-only mode, because npx writes a cache and a project search wrote a temporary file. It now writes nothing and uses no network.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.7.0...v0.8.0)
+
 ## 0.7.0 — 2026-12-28
 
 Vault search now ranks notes, best matches first, with no index to build. Runs `tag-ontology` 0.8.0.

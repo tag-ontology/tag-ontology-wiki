@@ -1,7 +1,6 @@
-"""Opt-in tests against a real CLI selected by TOW_TAG_ONTOLOGY."""
+"""Tests of the whole path: tow.js, tow.py for the commands that are still there, and the tag-ontology command."""
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -10,8 +9,8 @@ from pathlib import Path
 import pytest
 
 FIXTURE = Path(__file__).parent / "fixtures" / "vault"
-TOW = Path(__file__).parents[1] / "scripts" / "tow.py"
-pytestmark = pytest.mark.skipif(not os.environ.get("TOW_TAG_ONTOLOGY"), reason="set TOW_TAG_ONTOLOGY to a real CLI")
+TOW = Path(__file__).parents[1] / "scripts" / "tow.js"
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 
 
 @pytest.fixture
@@ -20,9 +19,7 @@ def real_vault(tmp_path: Path) -> Path:
 
 
 def run(root: Path, *args: str, code: int = 0) -> str:
-    result = subprocess.run(
-        [sys.executable, str(TOW), "--root", str(root), *args], capture_output=True, text=True, check=False
-    )
+    result = subprocess.run(["node", str(TOW), "--root", str(root), *args], capture_output=True, text=True, check=False)
     assert result.returncode == code, (args, result.returncode, result.stdout, result.stderr)
     return result.stdout
 
@@ -270,3 +267,59 @@ def test_real_cli_search_joins_conditions_and_knows_unknown_tags(real_vault: Pat
     )
     assert run(real_vault, "search", "--tags", "no-such-tag", code=2) == ""
     assert snapshot(real_vault) == before
+
+
+def test_a_worktree_reads_and_writes_the_metadata_of_the_original_folder(
+    real_vault: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    main.mkdir()
+    (main / "notes.md").write_text("# Notes\n")
+
+    def git(folder: Path, *args: str) -> str:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        return subprocess.run(
+            ["git", "-C", str(folder), *identity, *args], capture_output=True, text=True, check=True
+        ).stdout
+
+    git(main, "init", "-q")
+    git(main, "add", "notes.md")
+    git(main, "commit", "-qm", "x")
+    monkeypatch.chdir(main)
+    run(real_vault, "project", "init", "--mode", "local", "--apply")
+    git(main, "worktree", "add", "-q", str(linked))
+    changes = tmp_path / "changes.json"
+    changes.write_text(json.dumps({"documents": {"notes.md": ["rag"]}, "concepts": {}}))
+
+    monkeypatch.chdir(linked)
+    run(real_vault, "project", "tag", str(changes), "--apply")
+    assert "already uses" in tow_error(real_vault, "project", "init", "--mode", "local")
+    assert run(real_vault, "project", "status") == "OK\n"
+    found = json.loads(run(real_vault, "search", "--tags", "rag", "--source", "project", "--json"))
+    assert found["sources"][0]["root"] == str(linked.resolve())
+    assert [item["path"] for item in found["sources"][0]["documents"]] == ["notes.md"]
+    assert "notes.md" in run(real_vault, "lookup", "rag")
+    assert "notes.md" in json.loads((main / ".tow/documents.json").read_text())
+    assert not (linked / ".tow").exists()
+    assert git(main, "status", "--porcelain") == git(linked, "status", "--porcelain") == ""
+
+
+def tow_error(root: Path, *args: str) -> str:
+    result = subprocess.run(["node", str(TOW), "--root", str(root), *args], capture_output=True, text=True, check=False)
+    assert result.returncode == 2
+    return result.stderr
+
+
+def test_the_old_script_still_finds_the_search(real_vault: Path) -> None:
+    old = [
+        sys.executable,
+        str(TOW.with_suffix(".py")),
+        "--root",
+        str(real_vault),
+        "search",
+        "--title",
+        "search",
+        "--json",
+    ]
+    result = subprocess.run(old, capture_output=True, text=True, check=True)
+    assert result.stdout == run(real_vault, "search", "--title", "search", "--json")

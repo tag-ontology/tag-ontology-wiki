@@ -14,9 +14,9 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-用于连接 Obsidian vault 与编码项目的智能体技能插件：无需建立索引即可按相关度搜索两处内容，在项目 `.tow/` 元数据中为文档添加标签，并将选定内容发送为新的 vault 笔记。项目文档不会被修改；vault 维护工作会保留内容。可在 Claude Code、Codex 和 Google Antigravity 中使用。
+让智能体使用**你自己的**标签和类别的插件。它维护一部标签词典，记录每个标签的别名和层级；从中推荐标签，借助它查找笔记，并在不改动正文一个字的前提下修改 frontmatter。可在 Obsidian vault 中使用，也可在任何编码项目中使用，支持 Claude Code、Codex 和 Google Antigravity。
 
-> **版本：** 0.7.0。
+> **版本：** 0.8.0。
 
 ## 为什么创建 TOW？
 
@@ -37,23 +37,21 @@ TOW 是 Tag Ontology 生态系统中的**AI 智能体客户端**——让 Claude
 
 ## 概述
 
-常规维护保留原有文字、数学公式和代码的内容以及表格值，仅修改选定的 frontmatter 和格式。可选的后续整理遵循你自己的模板和明确选择的操作。TOW 支持现有 vault 目录结构，也支持没有 frontmatter 的笔记。其可选的标签优先 LLM Wiki 方案包含三个可独立选择的层次：
+同一件事常被写成 `ML`、`machine-learning` 和 `机器学习`，智能体每次也会造出新标签。TOW 让你和智能体共用一套标准：
 
-- **PARA 文件夹**：Projects、Areas、Resources、Archives。
-- frontmatter 中的**分类字段**：`category`、`type`、`status`、`kind`。
-- **概念标签本体**：包含别名及上下位关系的标签词典。
+- **标签词典**：每个标签都有说明、别名和上下级关系。智能体在建议新标签之前先查词典，只有你同意才会登记。
+- **类别词典**（可选）：笔记属于哪里，例如 `ai/rag`。
+- **frontmatter 的其余部分由你决定。** TOW 可按任何属性查找笔记，只修改你要求的内容，并沿用你现有的文件夹和属性。
 
-设置时可选择 PARA，也可保留自己的文件夹。普通搜索和正文操作不要求使用词典或先清理元数据。查询使用 `tow search`：按标题和正文中的词为笔记排序，并用词典标签和属性筛选；结果不合适时会再次搜索，然后只打开回答中要说明的笔记；现有属性可用于缩小结果范围。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一个 `tow search` 查找笔记。完整约定见 [docs/methodology.md](../docs/methodology.md)。
+其他工具擅长的事交给它们：移动笔记和检查链接用 Obsidian CLI，查找确切的词用 `grep`，写作和排版由智能体完成。规则和可参考的格式见[笔记整理方法](../docs/methodology.md)（英文）。
 
-TOW 为本地智能体宿主安装十二项工作流程。vault 专用流程管理 Obsidian 笔记；在项目中，`tow-query` 会同时搜索已连接的 vault 和当前项目，`tow-send-vault` 则在批准后将选定内容创建为新的 vault 笔记。项目标签和哈希保存在项目 `.tow/` 元数据中，不会修改项目文档。
-
-插件包含技能、共享约定和 Python 辅助脚本 [`scripts/tow.py`](../scripts/tow.py)。该脚本检查分类规则，并调用 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm CLI 来解析笔记、查询标签及验证或修改词典。模型和文件工具由智能体宿主提供。
+插件包含技能、共享约定，以及供智能体使用的命令 `tow`（[`scripts/tow.js`](../scripts/tow.js)）。`tow` 搜索笔记和项目文档，检查分类规则，并通过包内自带的 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) 读取和修改标签词典。模型和文件工具由智能体宿主提供。
 
 将 TOW 与 [Obsidian 插件](https://github.com/tag-ontology/obsidian-tag-ontology)或 [VS Code 扩展](https://github.com/tag-ontology/vscode-tag-ontology)配合使用，即可在交互式图谱中直观探索和编辑同一套标签层级。
 
 ```text
-tag-ontology CLI          词典检查、查询、编辑和笔记解析
-      ▲  npx tag-ontology … --json
+tag-ontology              词典检查、查询、编辑和笔记解析
+      ▲  内置于 scripts/tow.js
 tow（本插件）             vault 约定检查、智能体技能
       ▲  Claude Code / Codex / Antigravity
 你的 Obsidian vault 与编码项目
@@ -61,38 +59,31 @@ tow（本插件）             vault 约定检查、智能体技能
 
 ## 技能
 
-| 技能 | 适用场景 | 修改范围 |
+| 技能 | 用途 | 会修改什么 |
 | --- | --- | --- |
-| `tow-setup` | 设置 vault、连接 vault 供项目使用，或注册项目元数据 | 先检查名称；仅写入已批准的 `tow/` 或 `.tow/` 文件，或个人连接设置 |
-| `tow-send-vault` | 将选定的项目内容发送到已连接的 vault | 经批准后创建新笔记；除非请求转换，否则保留选定正文 |
-| `tow-query` | 按自然语言条件、自定义属性、标签或文本查找文档 | 只读；用 `tow search` 搜索标签、属性、标题和正文，最匹配的排在前面；列出匹配项，并仅打开回答中要说明的笔记 |
-| `tow-check` | 检查 frontmatter、Markdown、数学公式、代码、表格和引用 | 先报告；选定的语法修正保留文字、内部内容和值 |
-| `tow-tag-suggest` | 为选定笔记推荐概念标签 | 仅应用你选定的添加或移除操作 |
-| `tow-tag-sync` | 注册新标签、处理别名或协调词典 | 先提出方案；仅应用已批准的词典或标签修改 |
-| `tow-classify` | 注册分类、重新分类笔记或转换旧字段 | 分类条目和转换需批准；是否追溯修改已有笔记另行选择 |
-| `tow-link` | 为已有的标题或别名提及添加链接 | 仅链接已批准的首次提及；保留显示文字 |
-| `tow-edit` | 按你的模板或规则明确选择正文整理 | 仅处理选定的新内容、空白章节或转换；缺少规则时先询问 |
-| `tow-merge` | 按选定的目标位置和规则明确合并 | 默认逐字转移；逐项选择，丢弃内容需单独确认 |
-| `tow-review` | 按你的规则审查笔记并提出后续整理建议 | 选定具体后续操作前保持只读 |
-| `tow-ingest` | 按你选定的规则归档文件或整理来源笔记 | 默认原样归档；不隐含添加元数据、派生内容或重写 |
+| `tow-setup` | 设置 vault、连接项目、在其他智能体中安装 TOW | 你同意的设置 |
+| `tow-frontmatter` | 建议、添加、修改或检查标签、类别及其他属性；为项目文档加标签 | 仅限选定的值，绝不修改笔记正文和项目文档 |
+| `tow-dictionary` | 登记、重命名、合并或查询标签；登记类别 | 词典，以及使用被重命名标签的笔记的 frontmatter |
+| `tow-query` | 在 vault 和当前项目中按主题、标签、属性或词语查找笔记 | 无 |
+| `tow-send-vault` | 将项目文档作为新笔记发送到 vault | 用选定的原文创建一篇笔记 |
 
-三个宿主共享这些技能、约定和 CLI。在 Claude Code 中调用 `/tow:tow-query`；在 Codex 中通过 `$` 或 `/skills` 选择 `tow-query`；在 Antigravity 中调用 `/tow-query`。
+在 Claude Code 中调用 `/tow:tow-query`；在 Codex 中用 `$` 或 `/skills` 选择 `tow-query`；在 Antigravity 中调用 `/tow-query`。
 
-## 内容保留与可选的后续整理
+## 正文保持不变
 
-仅修改元数据时，使用独立快照和 `tow verify-body` 验证正文的字节完全一致。格式修正涉及 Markdown 语法、公式分隔符、代码围栏、对应语言的代码格式和表格，但不改变内部内容。含义不明确或无法验证的修正仅作报告。这些机制由技能指令和范围有限的字节比较组成，并非通用语义验证器，也不是由宿主强制执行的安全钩子。
+`tow set` 只修改你指定的值，并在保存前逐字节比较笔记的其余部分。含有未提交改动的笔记也是如此。在 Claude Code 中，标签和词典技能会在你的请求完成之前禁用编辑工具；另行要求修改正文时，一切照常。
 
-`tow-edit`、`tow-merge`、`tow-ingest` 和 `tow-review` 保留现有名称，作为可选的后续整理流程。它们复用你提供或既定的模板和规则；一般清理请求或仅提供模板，并不授权重写已有正文、生成中心笔记或拆分笔记。参见[内容保留](../docs/preservation.md)和[后续整理](../docs/post-curation.md)。
+这不是绝对的锁：不遵守指令的智能体仍可能用 shell 命令修改文件，因此仍建议使用 Git 或备份。
 
 ## 环境要求
 
 - 支持插件的 Claude Code、Codex 或 Google Antigravity
 - 从 GitHub 安装时需要 Git
-- 使用可选的 `tag-ontology` 解析或本体功能时，需要 Node.js 22.18 或更高版本，且 npm/npx 在 `PATH` 中
+- Node.js 22.18 或更高版本
 - Obsidian CLI 为可选项；原生搜索要求启用 CLI，且运行中的应用可访问目标 vault。没有 CLI 时仍可使用文件搜索
-- Python 3.10 或更高版本（仅使用标准库）
+- Python 3.10 或更高版本，用于搜索、安装和更新以外的命令（仅使用标准库）
 
-技能读取你限定范围内的 vault 文件，并仅应用你批准的修改。智能体宿主根据自身的模型和隐私设置处理打开的笔记内容。TOW 没有托管后端；npm 下载固定版本的 CLI，文件访问由宿主管理。
+技能读取你限定范围内的 vault 文件，并仅应用你批准的修改。智能体宿主根据自身的模型和隐私设置处理打开的笔记内容。TOW 没有托管后端；运行命令时不会下载任何内容，文件访问由宿主管理。
 
 ## 从 GitHub 安装
 
@@ -167,23 +158,22 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 ## CLI 与设置检查
 
-辅助脚本使用 `npx --yes tag-ontology@0.8.0`；npm 在需要时下载该确切版本。手动运行辅助命令时，使用已安装的 `scripts/tow.py` 路径。约定中的 `tow` 是该路径的简写。
+智能体使用 `tow` 命令。通过 `tow-setup` 注册一次后，它始终运行已安装的插件，因此更新插件就会更新命令。`tow install` 还会把 TOW 安装到你的其他智能体，`tow update` 会更新所有智能体中的 TOW；在加上 `--apply` 之前，两者都只显示计划。不注册也可以用 `node <plugin>/scripts/tow.js` 完成同样的操作。`tow help` 列出所有命令。项目命令在项目中运行；指定 vault 时使用 `--root <vault>`。
 
-TOW 0.7.0 和 `tag-ontology` 0.8.0 均没有 `doctor` 命令。先运行：
+TOW 0.8.0 和 `tag-ontology` 0.8.0 均没有 `doctor` 命令。先运行：
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
-仅对采用 TOW 元数据的笔记运行 TOW `lint`；词典检查仅适用于已初始化的本体功能。缺少未选用的可选元数据或词典，并不表示安装失败。然后按[设置检查](../docs/installation.md#check-the-setup)验证插件、配置、词典和笔记标签。`lint` 检查分类字段和标签数量，检查技能还逐篇检查格式与引用。仅有 lint 通过并不代表完成了技能的全部检查。
+然后按[设置检查](../docs/installation.md#check-the-setup)操作。`tow check` 会列出词典中没有的标签和类别；没有词典的 vault 并不是错误。
 
 ## 文档
 
 - [安装、vault 设置与故障排查](../docs/installation.md)
 - [vault 约定与辅助命令](../docs/methodology.md)
-- [内容保留](../docs/preservation.md)与[可选的后续整理](../docs/post-curation.md)
 - [评估与验证限制](../docs/evaluation.md)
 
 详细指南以英文维护，韩文版位于 [`docs/ko/`](../docs/ko)。

@@ -14,9 +14,9 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-Un plugin de habilidades para agentes que conecta una bóveda de Obsidian con un proyecto de programación: busca en ambos mostrando primero los mejores resultados y sin crear un índice, etiqueta documentos del proyecto mediante metadatos `.tow/` y envía el contenido seleccionado a la bóveda como una nota nueva. No modifica los documentos del proyecto y conserva el contenido en el mantenimiento de la bóveda. Funciona en Claude Code, Codex y Google Antigravity.
+Un plugin para que tu agente use **tus** etiquetas y categorías. Mantiene un único diccionario de etiquetas con sus otros nombres y su jerarquía, sugiere etiquetas a partir de él, encuentra notas gracias a él y cambia el frontmatter sin tocar una palabra de la nota. Funciona en tu bóveda de Obsidian y desde cualquier proyecto de programación, en Claude Code, Codex y Google Antigravity.
 
-> **Versión:** 0.7.0.
+> **Versión:** 0.8.0.
 
 ## ¿Por qué TOW?
 
@@ -37,23 +37,21 @@ TOW es el **cliente de agentes de IA** del ecosistema Tag Ontology: ofrece a Cla
 
 ## Descripción general
 
-El mantenimiento habitual conserva la prosa, el contenido de las fórmulas y del código, y los valores de las tablas; solo cambia el frontmatter y el formato seleccionados. La curación posterior opcional sigue tus propias plantillas y las operaciones que elijas explícitamente. TOW funciona con las estructuras de bóveda existentes, incluidas las notas sin frontmatter. Su propuesta opcional de LLM Wiki centrada en etiquetas tiene tres capas que se pueden elegir de forma independiente:
+Las notas sobre lo mismo acaban como `ML`, `machine-learning` y `aprendizaje-automático`, y cada agente inventa otra etiqueta. TOW os da a ti y a tus agentes un único criterio compartido:
 
-- **Carpetas PARA**: Projects, Areas, Resources, Archives.
-- **Campos de clasificación** en el frontmatter: `category`, `type`, `status`, `kind`.
-- **Una ontología de etiquetas conceptuales**: un diccionario de etiquetas con alias y relaciones entre conceptos más amplios y más específicos.
+- **Un diccionario de etiquetas**: cada una con su descripción, sus otros nombres y lo que es más amplio o más específico. El agente consulta el diccionario antes de sugerir una etiqueta nueva y solo la registra si estás de acuerdo.
+- **Un diccionario de categorías**, si lo quieres: a dónde pertenece una nota, por ejemplo `ai/rag`.
+- **El resto del frontmatter es tuyo.** TOW encuentra notas por cualquier propiedad y cambia solo lo que pides. Funciona con las carpetas y propiedades que ya tienes.
 
-Elige PARA durante la configuración o conserva tus propias carpetas. Las búsquedas habituales y el trabajo sobre el cuerpo de las notas no requieren diccionarios ni limpieza de metadatos. Las consultas usan `tow search`, que ordena las notas según las palabras del título y del texto y las filtra por etiquetas del diccionario y propiedades; buscan de nuevo si los resultados no encajan y después solo abren las notas que describen en la respuesta. Las propiedades disponibles permiten acotar los resultados. `tow-link`, `tow-merge`, `tow-ingest` y `tow-review` buscan notas con el mismo `tow search`. Las convenciones completas están en [docs/methodology.md](../docs/methodology.md).
+TOW deja a otras herramientas lo que hacen bien: mover notas y comprobar enlaces (Obsidian CLI), buscar una palabra exacta (`grep`), escribir y dar formato (tu agente). Las reglas y un formato que puedes usar están en [Mantener las notas en orden](../docs/methodology.md) (en inglés).
 
-TOW instala doce flujos de trabajo en el entorno local de tu agente. Los flujos exclusivos de la bóveda gestionan notas de Obsidian; desde un proyecto, `tow-query` busca tanto en la bóveda conectada como en el proyecto actual, y `tow-send-vault` crea una nota nueva en la bóveda con el contenido seleccionado tras tu aprobación. Las etiquetas y los hashes del proyecto se guardan en los metadatos `.tow/` del proyecto; los documentos del proyecto no se modifican.
-
-El paquete contiene habilidades, convenciones compartidas y el auxiliar de Python [`scripts/tow.py`](../scripts/tow.py). Este auxiliar comprueba las reglas de clasificación y llama a la CLI de npm [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) para analizar notas, consultar etiquetas y validar o modificar el diccionario. El entorno de tu agente proporciona el modelo y las herramientas de archivos.
+El paquete contiene habilidades, convenciones compartidas y `tow`, un comando para agentes ([`scripts/tow.js`](../scripts/tow.js)). `tow` busca en tus notas y en los documentos del proyecto, comprueba las reglas de clasificación y lee y modifica el diccionario de etiquetas con [`tag-ontology`](https://github.com/tag-ontology/tag-ontology), incluido en el paquete. El entorno de tu agente proporciona el modelo y las herramientas de archivos.
 
 Combina TOW con el [plugin de Obsidian](https://github.com/tag-ontology/obsidian-tag-ontology) o la [extensión de VS Code](https://github.com/tag-ontology/vscode-tag-ontology) para explorar y editar visualmente la misma jerarquía de etiquetas en grafos interactivos.
 
 ```text
-tag-ontology CLI          comprobaciones del diccionario, consultas, ediciones, análisis de notas
-      ▲  npx tag-ontology … --json
+tag-ontology              comprobaciones del diccionario, consultas, ediciones, análisis de notas
+      ▲  incluido en scripts/tow.js
 tow (este plugin)         comprobaciones de las convenciones de la bóveda, habilidades de agente
       ▲  Claude Code / Codex / Antigravity
 tu bóveda de Obsidian y proyectos de programación
@@ -61,38 +59,31 @@ tu bóveda de Obsidian y proyectos de programación
 
 ## Habilidades
 
-| Habilidad | Cuándo usarla | Cambios |
+| Habilidad | Úsala para | Qué cambia |
 | --- | --- | --- |
-| `tow-setup` | Configurar una bóveda, conectarla para usarla desde un proyecto o registrar metadatos del proyecto | Inspecciona primero los nombres; solo escribe archivos `tow/` o `.tow/` aprobados o la conexión personal |
-| `tow-send-vault` | Enviar contenido seleccionado del proyecto a la bóveda conectada | Crea una nota nueva tras la aprobación; conserva el cuerpo seleccionado salvo que se pida transformarlo |
-| `tow-query` | Buscar documentos mediante condiciones en lenguaje natural, propiedades personalizadas, etiquetas o texto | Solo lectura; `tow search` sobre etiquetas, propiedades, títulos y texto, con las mejores coincidencias primero; muestra coincidencias y solo abre las notas que describe en la respuesta |
-| `tow-check` | Comprobar frontmatter, Markdown, fórmulas, código, tablas y referencias | Primero informa; las correcciones de sintaxis seleccionadas conservan la prosa, el contenido y los valores |
-| `tow-tag-suggest` | Recomendar etiquetas conceptuales para las notas seleccionadas | Aplica solo las adiciones o eliminaciones que selecciones |
-| `tow-tag-sync` | Registrar nuevas etiquetas, resolver alias o conciliar el diccionario | Primero propone; aplica los cambios aprobados en el diccionario y las etiquetas |
-| `tow-classify` | Registrar categorías, reclasificar notas, convertir campos heredados | Requiere aprobar las entradas y conversiones; los cambios retroactivos se eligen por separado |
-| `tow-link` | Enlazar menciones existentes de títulos o alias | Solo las primeras menciones aprobadas; conserva las palabras mostradas |
-| `tow-edit` | Realizar revisiones explícitas del cuerpo según tu plantilla o reglas | Solo contenido nuevo o vacío seleccionado, o transformaciones seleccionadas; pregunta si faltan reglas |
-| `tow-merge` | Consolidar explícitamente según los destinos y las reglas elegidos | Transferencia literal por defecto; decisiones por caso y confirmación separada para descartar |
-| `tow-review` | Revisar notas según tus reglas y proponer revisiones posteriores | Solo lectura hasta que se seleccione una operación posterior concreta |
-| `tow-ingest` | Archivar o revisar fuentes explícitamente según las reglas que elijas | Archivado literal por defecto; no presupone metadatos, derivación ni reescritura |
+| `tow-setup` | Configurar una bóveda, conectarla a tus proyectos, instalar TOW en tus otros agentes | Los ajustes que aceptes |
+| `tow-frontmatter` | Sugerir, añadir, cambiar o comprobar etiquetas, categorías y otras propiedades; etiquetar documentos del proyecto | Los valores elegidos. Nunca el texto de una nota ni un documento del proyecto |
+| `tow-dictionary` | Registrar, renombrar, fusionar o consultar etiquetas; registrar una categoría | El diccionario y el frontmatter de las notas que usan una etiqueta renombrada |
+| `tow-query` | Encontrar notas por tema, etiqueta, propiedad o palabras, en la bóveda y en el proyecto actual | Nada |
+| `tow-send-vault` | Enviar un documento del proyecto a la bóveda como nota nueva | Crea una nota con el texto exacto que elegiste |
 
-Los tres entornos comparten estas habilidades, las convenciones y la CLI. En Claude Code, invoca `/tow:tow-query`; en Codex, selecciona `tow-query` con `$` o `/skills`; en Antigravity, invoca `/tow-query`.
+En Claude Code, invoca `/tow:tow-query`; en Codex, selecciona `tow-query` con `$` o `/skills`; en Antigravity, invoca `/tow-query`.
 
-## Conservación y revisión posterior opcional
+## Tu texto se queda como está
 
-Los cambios que afectan solo a los metadatos utilizan instantáneas independientes y `tow verify-body` para comprobar los bytes exactos del cuerpo. El formato incluye la sintaxis de Markdown, los delimitadores matemáticos, las delimitaciones de bloques de código, el formato específico de cada lenguaje y las tablas, pero nunca cambia su contenido. Las correcciones ambiguas o que no se pueden verificar se mantienen como informes. Se trata de instrucciones para las habilidades más una comparación limitada de bytes, no de un verificador semántico universal ni de un mecanismo de seguridad impuesto por el entorno.
+`tow set` cambia solo los valores que indicaste y, antes de guardar, compara el resto de la nota byte por byte. También con notas que tienen cambios sin confirmar en Git. En Claude Code, las habilidades de etiquetas y diccionario bloquean las herramientas de edición hasta que termina tu petición; si pides un cambio del texto en otra petición, funciona como siempre.
 
-`tow-edit`, `tow-merge`, `tow-ingest` y `tow-review` conservan sus nombres y son flujos opcionales de curación posterior. Reutilizan las plantillas y reglas que hayas proporcionado o establecido; una solicitud general de limpieza o una plantilla por sí sola no autoriza reescribir prosa ya existente, generar una nota central ni dividir notas. Consulta [conservación](../docs/preservation.md) y [curación posterior](../docs/post-curation.md).
+No es un cerrojo absoluto: un agente que ignore sus instrucciones todavía puede cambiar un archivo con un comando del shell. Conviene seguir usando Git o una copia de seguridad.
 
 ## Requisitos
 
 - Claude Code, Codex o Google Antigravity con compatibilidad con plugins
 - Git, para la instalación desde GitHub
-- Node.js 22.18 o posterior, con npm/npx en `PATH`, al utilizar las funciones opcionales de análisis u ontología de `tag-ontology`
+- Node.js 22.18 o posterior
 - Obsidian CLI es opcional; la búsqueda nativa requiere que esté habilitada y que la bóveda de destino sea accesible en la aplicación en ejecución. La búsqueda en archivos sigue disponible sin ella
-- Python 3.10 o posterior (solo biblioteca estándar)
+- Python 3.10 o posterior, para los comandos que no sean de búsqueda, instalación o actualización (solo biblioteca estándar)
 
-Las habilidades leen los archivos de la bóveda cuyo alcance delimites y aplican solo los cambios que apruebes. El entorno de tu agente procesa el contenido de las notas abiertas según sus propios ajustes de modelo y privacidad. TOW no tiene backend alojado; npm descarga la CLI con la versión fijada y el entorno controla el acceso a los archivos.
+Las habilidades leen los archivos de la bóveda cuyo alcance delimites y aplican solo los cambios que apruebes. El entorno de tu agente procesa el contenido de las notas abiertas según sus propios ajustes de modelo y privacidad. TOW no tiene backend alojado; no se descarga nada al ejecutar un comando y el entorno controla el acceso a los archivos.
 
 ## Instalar desde GitHub
 
@@ -168,23 +159,22 @@ Puedes buscar sin registrar el proyecto ni tener diccionarios; para etiquetar el
 
 ## CLI y comprobaciones de configuración
 
-El auxiliar utiliza `npx --yes tag-ontology@0.8.0`; npm obtiene esa versión exacta cuando hace falta. Los comandos manuales del auxiliar utilizan la ruta de `scripts/tow.py` instalado. El nombre `tow` en las convenciones es una abreviatura de esa ruta.
+Los agentes ejecutan `tow`. `tow-setup` lo registra una vez y, a partir de entonces, siempre ejecuta el plugin instalado, así que al actualizar el plugin se actualiza el comando. `tow install` también instala TOW en tus otros agentes y `tow update` lo actualiza en todos; ambos muestran su plan hasta que añades `--apply`. Sin registrarlo, `node <plugin>/scripts/tow.js` hace lo mismo. `tow help` muestra los comandos. Ejecuta los comandos de proyecto desde el proyecto; para indicar una bóveda, usa `--root <vault>`.
 
-Ni TOW 0.7.0 ni `tag-ontology` 0.8.0 tienen un comando `doctor`. Empieza con:
+Ni TOW 0.8.0 ni `tag-ontology` 0.8.0 tienen un comando `doctor`. Empieza con:
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
-Ejecuta `lint` de TOW solo para los metadatos de TOW que hayas adoptado; las comprobaciones del diccionario se aplican solo a las funciones de ontología inicializadas. La ausencia de metadatos o diccionarios opcionales no es un fallo de instalación. Después sigue las [comprobaciones de configuración](../docs/installation.md#check-the-setup) para verificar el plugin instalado, la configuración, los diccionarios y las etiquetas de las notas. `lint` cubre los campos de clasificación y el recuento de etiquetas; la habilidad de comprobación añade la revisión del formato y las referencias nota por nota. Un resultado limpio de lint por sí solo no cubre todas las comprobaciones de las habilidades.
+Después sigue las [comprobaciones de configuración](../docs/installation.md#check-the-setup). `tow check` muestra las etiquetas y categorías que no están en tus diccionarios; una bóveda sin diccionarios no es un error.
 
 ## Documentación
 
 - [Instalación, ajustes de la bóveda y resolución de problemas](../docs/installation.md)
 - [Convenciones de la bóveda y comandos del auxiliar](../docs/methodology.md)
-- [Conservación del contenido](../docs/preservation.md) y [curación posterior opcional](../docs/post-curation.md)
 - [Evaluación y límites de verificación](../docs/evaluation.md)
 
 Las guías detalladas se mantienen en inglés, con una edición en coreano en [`docs/ko/`](../docs/ko).

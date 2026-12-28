@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
@@ -17,6 +18,7 @@ from tow_core import (
     CliError,
     ConfigError,
     body_bytes,
+    project_home,
     run_cli,
     serialize_entries,
     tow_kind,
@@ -196,6 +198,8 @@ def cmd_project_init(
         raise ConfigError(f"project root is a vault; refusing project init: {project_root}")
     if project_root == Path.home().resolve():
         raise ConfigError("project root must not be the home directory")
+    if (home := project_home(project_root)) != project_root:
+        raise ConfigError(f"this worktree already uses {home / '.tow'}")
     if mode not in ("local", "shared"):
         raise ConfigError(f"invalid project mode: {mode}")
     config: dict[str, object] = {"kind": "project"}
@@ -274,13 +278,13 @@ def cmd_project_init(
 
 
 def _project_root(project: Path) -> Path:
-    root = project.resolve()
-    if tow_kind(root) != "project":
-        raise ConfigError(f"not a TOW project; run tow project init first: {root}")
-    if (root / ".tow").resolve() != root / ".tow":
-        raise ConfigError(f"project .tow must be a folder inside the project: {root}")
-    if not (root / ".tow").is_dir():
-        raise ConfigError(f"project .tow must be a folder: {root}")
+    root, home = project.resolve(), project_home(project)
+    if tow_kind(home) != "project":
+        raise ConfigError(f"not a TOW project; run tow project init first: {home}")
+    if (home / ".tow").resolve() != home / ".tow":
+        raise ConfigError(f"project .tow must be a folder inside the project: {home}")
+    if not (home / ".tow").is_dir():
+        raise ConfigError(f"project .tow must be a folder: {home}")
     return root
 
 
@@ -291,17 +295,19 @@ def _document_sha256(path: Path, key: str) -> str:
         raise ConfigError(f"can't read project document {key}: {e}") from e
 
 
-def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], changes: Path, apply: bool) -> int:
+def cmd_project_tag(
+    project: Path, vault: Path | None, vault_cfg: Mapping[str, str] | None, changes: Path, apply: bool
+) -> int:
     """Preview or apply an approved change set to project document metadata and the project dictionary.
 
     Writes only project .tow/ files; project documents and the vault dictionary are never written.
     The project dictionary is canonical: keeps every existing dictionary entry; adds only missing concepts.
     """
-    project_root = _project_root(project)
+    project_root, home = _project_root(project), project_home(project)
     documents, concepts = _read_changes(changes)
-    vault_tags = read_object(vault / vault_cfg["tagDictionary"])
-    old = {name: read_object(project_root / name, missing_ok=True) for name in (DOCUMENTS, LOCAL_DOCUMENTS)}
-    old_dictionary = read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
+    vault_tags = read_object(vault / vault_cfg["tagDictionary"], missing_ok=True) if vault and vault_cfg else {}
+    old = {name: read_object(home / name, missing_ok=True) for name in (DOCUMENTS, LOCAL_DOCUMENTS)}
+    old_dictionary = read_object(home / PROJECT_DICTIONARY, missing_ok=True)
 
     vault_names = {name.lower() for key, entry in vault_tags.items() for name in [key, *_strings(entry, "aliases")]}
     for tag in concepts:
@@ -311,7 +317,7 @@ def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], ch
             raise ConfigError(f"concept already in the vault dictionary: {tag}; attach the vault concept instead")
     dictionary = {**old_dictionary, **concepts}
 
-    mode = project_mode(project_root)
+    mode = project_mode(home)
     new = {name: dict(entries) for name, entries in old.items()}
     for key, tags in documents.items():
         path = _document_path(project_root, key)
@@ -330,7 +336,7 @@ def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], ch
     if (
         mode == "shared"
         and new[LOCAL_DOCUMENTS] != old[LOCAL_DOCUMENTS]
-        and git(project_root, "check-ignore", "-q", LOCAL_DOCUMENTS) is None
+        and git(home, "check-ignore", "-q", LOCAL_DOCUMENTS) is None
     ):
         raise ConfigError(
             f"{LOCAL_DOCUMENTS} is not ignored by Git; add the line documents.local.json to .tow/.gitignore "
@@ -376,7 +382,7 @@ def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], ch
     steps += [(name, new[name]) for name in (DOCUMENTS, LOCAL_DOCUMENTS)]
     for name, entries in steps:
         if entries != current[name]:
-            write_text_atomic(project_root / name, serialize_entries(entries))
+            write_text_atomic(home / name, serialize_entries(entries))
             current[name] = entries
     for name in (PROJECT_DICTIONARY, DOCUMENTS, LOCAL_DOCUMENTS):
         if new[name] != old[name]:
@@ -400,8 +406,8 @@ def tag_is_known(vault: Path, cfg: Mapping[str, str], project: Path | None, tag:
     if project is None:
         return False
     try:
-        project_root = _project_root(project)
-        project_dictionary = read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
+        _project_root(project)
+        project_dictionary = read_object(project_home(project) / PROJECT_DICTIONARY, missing_ok=True)
     except (CliError, ConfigError, OSError, ValueError):
         return False
     return _known_tag({**vault_dictionary, **project_dictionary}, tag)
@@ -498,10 +504,10 @@ def lookup_results(
 
     if project is not None:
         try:
-            project_root = _project_root(project)
-            project_config = read_object(project_root / ".tow" / "config.json")
+            project_root, home = _project_root(project), project_home(project)
+            project_config = read_object(home / ".tow" / "config.json")
             docs, excludes = _project_scope(project_config)
-            project_dictionary = read_object(project_root / PROJECT_DICTIONARY, missing_ok=True)
+            project_dictionary = read_object(home / PROJECT_DICTIONARY, missing_ok=True)
         except (CliError, ConfigError, OSError, ValueError) as e:
             unavailable.append(f"project: {e}")
         else:
@@ -517,7 +523,7 @@ def lookup_results(
                     for pattern in excludes:
                         args += ["--exclude", pattern]
                     for name in (DOCUMENTS, LOCAL_DOCUMENTS):
-                        overlay = project_root / name
+                        overlay = home / name
                         if overlay.is_file():
                             args += ["--tags-file", str(overlay)]
                     lookup("project", args, docs, excludes)
@@ -561,18 +567,18 @@ def cmd_lookup(
 
 def cmd_project_status(project: Path, vault: Path | None = None, cfg: Mapping[str, str] | None = None) -> int:
     """Report stale project document metadata and tags absent from the project dictionary."""
-    root = _project_root(project)
-    dictionaries = read_object(root / PROJECT_DICTIONARY, missing_ok=True)
+    root, home = _project_root(project), project_home(project)
+    dictionaries = read_object(home / PROJECT_DICTIONARY, missing_ok=True)
     vault_dictionaries: set[str] = set()
     if vault is not None and cfg is not None:
         vault_dictionaries = set(read_object(vault / cfg["tagDictionary"]))
     else:
         print("vault dictionary not checked")
-    mode = project_mode(root)
+    mode = project_mode(home)
     overlays = [
-        (name, read_object(root / name, missing_ok=True))
+        (name, read_object(home / name, missing_ok=True))
         for name in (DOCUMENTS, LOCAL_DOCUMENTS)
-        if (root / name).is_file()
+        if (home / name).is_file()
     ]
     missing: list[tuple[str, str, list[str]]] = []
     reports: list[tuple[str, list[str]]] = []
@@ -651,7 +657,7 @@ def _project_path_in_scope(key: str, docs: list[str], excludes: list[str]) -> bo
 def project_files(project: Path) -> list[tuple[Literal["tracked", "untracked", "ignored"], str]]:
     """List visible Markdown documents by Git status without opening their contents."""
     root = _project_root(project)
-    config = read_object(root / ".tow" / "config.json")
+    config = read_object(project_home(root) / ".tow" / "config.json")
     docs, excludes = _project_scope(config)
     files = {
         path.relative_to(root).as_posix()
@@ -698,7 +704,7 @@ def cmd_project_files(project: Path) -> int:
 
 def cmd_project_concepts(project: Path, vault: Path, cfg: Mapping[str, str]) -> int:
     """Print additions for project concepts that do not exist in the connected vault."""
-    project_dictionary = read_object(_project_root(project) / PROJECT_DICTIONARY, missing_ok=True)
+    project_dictionary = read_object(project_home(_project_root(project)) / PROJECT_DICTIONARY, missing_ok=True)
     vault_dictionary = read_object(vault.resolve() / cfg["tagDictionary"])
     project_only: dict[str, dict[str, Any]] = {
         tag: cast(dict[str, Any], entry)
@@ -791,7 +797,14 @@ def read_object(path: Path, missing_ok: bool = False) -> dict[str, Any]:
 
 
 def _read_changes(path: Path) -> tuple[dict[str, list[str]], dict[str, dict[str, Any]]]:
-    raw = read_object(path)
+    if str(path) == "-":
+        try:
+            given: object = json.loads(sys.stdin.read())
+        except ValueError as e:
+            raise ConfigError(f"can't read the changes: {e}") from e
+        raw = cast(dict[str, Any], given) if isinstance(given, dict) else {}
+    else:
+        raw = read_object(path)
     documents: object = raw.get("documents")
     concepts: object = raw.get("concepts", {})
     if (

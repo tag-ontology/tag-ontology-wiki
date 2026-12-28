@@ -2,11 +2,11 @@
 
 [Overview](../README.md) · [Contributing](../CONTRIBUTING.md)
 
-TOW adds twelve skills to Claude Code, Codex, and Google Antigravity. Vault-maintenance skills work inside an Obsidian vault; `tow-query`, project tagging, and `tow-send-vault` also support a separate project workspace connected to a personal vault. Installation uses this public repository; no official-directory submission is required.
+TOW adds five skills to Claude Code, Codex, and Google Antigravity. They work inside an Obsidian vault and from a project that is connected to one. Installation uses this public repository; no official-directory submission is required.
 
 ## Install in your host
 
-Have Git and Python 3.10+ available to the host. Node.js 22.18+ and npm/npx are needed for optional `tag-ontology` parsing/ontology features; file search/body work can run without them. The first CLI run may download `tag-ontology@0.8.0` from npm. TOW uses the host's model, account, file permissions, and privacy settings; it has no separate service or API key.
+Have Git, Node.js 22.18+ and Python 3.10+ available to the host. Search, installation and updates need only Node.js; the other `tow` commands also need Python. The plugin holds everything else, so no command downloads anything except `tow install` and `tow update`. TOW uses the host's model, account, file permissions, and privacy settings; it has no separate service or API key.
 
 **Claude Code — run inside a Claude Code session:**
 
@@ -34,6 +34,15 @@ codex plugin add tow@tag-ontology-wiki --json
 agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 ```
 
+Installing in one agent is enough to start. In a new session, select `tow-setup`: it can register the `tow` command and install TOW in your other agents. You can also do it yourself; without `--apply` it only shows its plan:
+
+```bash
+node "<installed plugin>/scripts/tow.js" install
+node "<installed plugin>/scripts/tow.js" install --apply
+```
+
+On Windows, `tow` works in Git Bash, PowerShell and cmd. PowerShell drops the inner quotes of an exact phrase (`'"two words"'`); use Git Bash for those.
+
 Start a new host session after installation. For vault maintenance, open the Obsidian vault as the workspace. For cross-project use, open the project as the workspace and connect the vault as described below. TOW never stores a personal vault path in project metadata. TOW's guarantees apply to its own workflows and commands, not arbitrary shell commands; shell can bypass file-tool rules. Host sandboxing or OS permissions are the process-level enforcement boundary.
 
 ## Confirm the plugin loaded
@@ -46,7 +55,7 @@ Run the relevant command in your terminal:
 | Codex | `codex plugin list --json` | Use `$` or `/skills` and select `tow-query` |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-Confirm `tow`, version `0.7.0`, and its enabled state where shown. In the new session's skill selector, check for `tow-query`, `tow-send-vault`, `tow-check`, `tow-tag-suggest`, and `tow-tag-sync`, plus `tow-classify`, `tow-link`, `tow-edit`, `tow-merge`, `tow-review`, `tow-ingest`, and `tow-setup` (twelve total). Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
+Confirm `tow`, version `0.8.0`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
 
 ## Configure the vault
 
@@ -105,15 +114,15 @@ Installation creates no vault files. Search/body work can start immediately with
 | PARA | Reuse/map existing folders or propose missing ones; select optional inbox/dictionaries separately |
 | Own layout, including an empty vault | Keep folders and notes; propose only `{"scope": "vault"}` for helper searches (`init --scope vault` writes it) |
 
-Nothing is written before approval. PARA, the TOW metadata schema and tag ontology are independent choices. Setup does not move notes or add properties. Filing into a selected destination belongs to `tow-ingest` in either layout.
+Nothing is written before approval. PARA folders and the two dictionaries are independent choices. Setup does not move notes or add properties.
 
 The helper retains the PARA starter bundle for compatibility: plain `init` in a vault without settings previews the PARA folders. For your own layout, `init --scope vault` records `"scope": "vault"` in the new `tow/config.json` and creates no inbox or PARA folders; `--dictionaries` explicitly adds the two starter dictionaries. `--scope` only applies while the vault has no TOW settings; afterwards, change `scope` in the config file.
 
 ```bash
-"$TOW" --root "$VAULT" init                                # PARA preview; no writes
-"$TOW" --root "$VAULT" init --scope vault                  # own-layout preview; no writes
-"$TOW" --root "$VAULT" init --scope vault --dictionaries   # opt-in dictionary preview
-"$TOW" --root "$VAULT" init --scope vault --dictionaries --apply
+tow --root "$VAULT" init                                # PARA preview; no writes
+tow --root "$VAULT" init --scope vault                  # own-layout preview; no writes
+tow --root "$VAULT" init --scope vault --dictionaries   # opt-in dictionary preview
+tow --root "$VAULT" init --scope vault --dictionaries --apply
 ```
 
 Run `--apply` only after approving every previewed item. To create a smaller subset, use the skill's exact approved file plan instead of initializing extra assets.
@@ -125,10 +134,9 @@ Use a personal connection so project metadata can be shared without exposing you
 From the project, select `tow-setup` and let it inspect names and configuration only. If no vault is connected, first select a vault you identify and set it up there. Then preview the connection and apply it only after approval:
 
 ```bash
-TOW="/absolute/path/to/installed/tow/scripts/tow.py"
-"$TOW" connect /absolute/path/to/vault
-"$TOW" connect /absolute/path/to/vault --apply
-"$TOW" connect
+tow connect /absolute/path/to/vault
+tow connect /absolute/path/to/vault --apply
+tow connect
 ```
 
 Project metadata is separately registered with the user's choice of local or shared mode. Project init writes `.tow/.gitignore`: `*` in local mode keeps all of `.tow/` out of Git, and `documents.local.json` in shared mode keeps only the tags of untracked documents out. To share a local project later, replace `*` with `documents.local.json`; deleting the file would let those tags be committed. Setup proposes excludes only for dependency/build folders found in the project and never edits the project's own `.gitignore`, project documents, or host settings. From a project, `tow-query` searches both the connected vault and current project, and `tow-send-vault` can create a new vault note from selected content after approval. Inside a vault, queries remain vault-only.
@@ -149,107 +157,37 @@ Vaults using `.tow/` or legacy 0.4.x root files remain readable without moving. 
 
 ## Check the setup
 
-TOW 0.7.0 and `tag-ontology` 0.8.0 have no `doctor` command. Use the applicable read-only checks below. Skip TOW lint on custom schemas; skip dictionary checks when no ontology is selected. Unavailable/inapplicable checks are not passes or installation failures.
-
-**1. Runtime versions — terminal (Node/npm only for ontology/parsing):**
+These commands only read. A missing optional dictionary is not an installation failure.
 
 ```bash
-python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+python3 --version
+tow --version
+tow --root "/absolute/path/to/vault" config
+tow --root "/absolute/path/to/vault" check
 ```
 
-The last command should print `0.8.0`. It checks that the npm CLI can launch; it does not check your vault.
-
-In a sandbox without network access (such as Codex's default), npx can't fetch the CLI: TOW stops within a second and says so. Allow network for TOW commands, or set `TOW_TAG_ONTOLOGY` to a local build.
-
-**2. Installed helper — terminal:**
-
-`--help` and `config` apply to every vault. The `lint`/dictionary commands below apply only to the adopted, initialized TOW features, not arbitrary custom fields.
-
-Use your host's installation information above to locate `scripts/tow.py`. Replace the two absolute paths below. Keep just the script path in `TOW`, and quote it when running it; this works in bash and zsh, including paths with spaces.
-
-```bash
-TOW="/absolute/path/to/installed/tow/scripts/tow.py"
-VAULT="/absolute/path/to/vault"
-"$TOW" --help
-"$TOW" --root "$VAULT" config
-"$TOW" --root "$VAULT" search "tag:<tag>"
-"$TOW" --root "$VAULT" lint
-"$TOW" --root "$VAULT" ontology check --json
-"$TOW" --root "$VAULT" ontology usage --json
-```
+`tow --version` prints `0.8.0`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
 
 | Check | Meaning |
 | --- | --- |
-| `--help` | The Python helper starts and lists vault and project commands, including `connect`, `project`, `send`, `lookup`, and `migrate` |
-| `config` | Prints merged settings; compare them with actual folders/dictionaries. This command does not validate that those files exist. |
-| `lint` | Parses notes through the CLI and checks classification values, field scope, duplicate tags, and tag counts; prints `OK` when clean, or `no notes checked` when the scan read none |
-| `ontology check --json` | Checks the tag dictionary; a clean result has `ok: true` and empty `issues` |
-| `ontology usage --json` | Reads the configured scope minus exclusions and compares frontmatter/body tags with the dictionary; inspect findings and actual read coverage |
+| `config` | Prints the settings in effect and where the vault was found; compare them with your folders. It doesn't check that they exist |
+| `check` | Compares tags and categories on notes with your dictionaries, and reports errors in the dictionaries and frontmatter that can't be read. Its findings are about your notes, not about the installation |
 
-These commands do not edit the vault. npm may write its package cache. Convention/tag findings concern the vault contents and do not by themselves mean plugin installation failed. Notes without frontmatter are skipped by the helper's convention lint; `tow-check` inspects them directly. Formatting, links, and the meaning of a tag hierarchy still need the skill's review.
-
-The pathless checks above scan the configured search scope (PARA folders by default). With `scope: para` and no PARA folders, that scope is empty: `lint`, `find`, `ontology show` and `ontology scan` warn and name the fix for the vault's layout, pathless `ontology usage` stops with exit code 2 instead of listing every tag as unused, and `lookup` lists the vault under `unavailable` instead of returning no results. Naming a folder or note still works. The CLI does not apply `.gitignore` automatically. Use exact approved paths for `lint` and `ontology scan`. `usage <paths>` still reads the whole configured scope minus exclusions for unused-tag detection, and `show` does so even without `--notes`; run them only when that full read scope is authorized or safely excluded beforehand. Otherwise inspect scoped `scan` and relevant dictionary entries, and report aggregate checks unavailable. `find` has no path/exclusion option; use scoped `ontology scan` when the whole search scope is not authorized. See [scope rules](methodology.md#scope-before-reading-note-contents).
-
-You can ask the host to run the same checks:
-
-```text
-My vault is /absolute/path/to/vault. Use the installed TOW helper to check
-the runtime versions, effective configuration, dictionary integrity, and note
-tag usage. Verify the configured paths exist. Report findings without editing files.
-```
-
-## Preservation and post-curation
-
-The default maintenance path changes selected frontmatter and formatting only. Markdown, math, code and table **contents** remain unchanged; ambiguous repairs are reported. `tow-check` does not rewrite sentences, simplify formulas, fix algorithms or fill missing cells. User rules/templates govern presentation, including existing table alignment.
-
-For a metadata-only edit, first choose a scratch location preserving the source privacy/ignore boundary. In Git-managed vaults, prospective snapshot paths must pass `git check-ignore` before copying; hidden names alone are insufficient. If protection is missing, propose it before copying or changing ignore rules. After approval, set `BATCH` to that protected vault-relative path, prepare independent snapshots and run:
-
-```bash
-"$TOW" --root "$VAULT" verify-body "$BATCH/before.md" "$BATCH/candidate.md"
-```
-
-Exit 0 means equal body bytes, 1 means changed body, and 2 means an invalid/unavailable comparison. Both files must be inside the vault and independent (no self/hard-link comparison). This command works without Node, dictionaries or `tow.json`; it does not validate YAML changes or semantic equivalence of format repairs. See the [exact preservation contract](preservation.md) for operation-specific checks.
-
-`tow-edit`, `tow-merge`, `tow-ingest` and `tow-review` retain their names as optional [user-guided post-curation](post-curation.md). Name the operation, targets and your actual template/rules. Verbatim filing needs only the chosen destination; it does not require a writing template. Body generation, filled-section rewriting, merge/split and hub creation are separate explicit choices, never side effects of cleanup/lint/review.
-
-## Use the skills
-
-Explicitly select the skill, then supply the vault root and the files/folders to work on. Claude prefixes every skill with `/tow:`, Antigravity uses `/`, and Codex offers them in `$` or `/skills`.
-
-| Skill | Example request after selection |
-| --- | --- |
-| `tow-setup` | “Set up /absolute/path/to/vault. Ask whether I want PARA; preserve my layout and create only approved assets.” |
-| `tow-query` | “Find project notes about RAG by category or concept. Exclude superseded documents. Read the matches and give paths and count.” |
-| `tow-check` | “Check these two notes for frontmatter, headings, tables, math, and broken references. Report first; do not edit.” |
-| `tow-tag-suggest` | “Suggest concept tags for this note. Separate additions and removals, explain why, and wait for my choice.” |
-| `tow-tag-sync` | “Check this folder's tags against the dictionary. Propose new entries and alias cleanup, review broader + narrower tag pairs against each note's headings, then wait for approval.” |
-| `tow-classify` | “Propose a category for these notes. Register it first; ask separately before retroactive changes.” |
-| `tow-link` | “Link existing mentions in this folder. Show targets, skipped matches, ambiguity and missing targets before editing.” |
-| `tow-edit` | “Use Templates/Concept.md to fill only the empty Examples section from this selected source; preserve all filled content and metadata.” |
-| `tow-merge` | “Compare these two notes. Show strategies, retained facts and losses; wait for my case-by-case choice.” |
-| `tow-review` | “Review this domain for ownership, duplicates, missing hubs and isolation. Propose fixes before changing files.” |
-| `tow-ingest` | “Plan intake of the configured inbox's top-level captures, including metadata, destinations, attachments and links.” |
-| `tow-send-vault` | “Send this selected project note to my connected vault as a new note. Preserve the selected body exactly and show the complete proposal before writing.” |
-
-A clear `tow-edit` request authorizes its selected body edit only when the user's rules/template/source and preservation boundary are already established. Missing rules produce a question, never a bundled-template fallback. A review remains read-only until a concrete follow-up operation is selected. Other modifying workflows propose first. Intake/review batch approval still preserves merge-by-merge selection, separate discard confirmation, and the separate retroactive-classification decision. Ignored/private captures need explicit selection, and the plan must disclose any move into tracked/public scope. Shared attachments stay in place unless separately approved.
-
-For example, in Claude Code select `/tow:tow-tag-suggest`, then name the note. After its proposal, select exact changes: “Add only `semantic-chunking` and remove `information-retrieval`; keep the other tags and body.” `tow-tag-sync` uses a dictionary plan before applying approved changes. Approval is part of the skill instructions; actual tool access and permission prompts remain the host's responsibility.
-
-For manual searches:
-
-```bash
-"$TOW" --root "$VAULT" find ai/rag --type project
-"$TOW" --root "$VAULT" find --type project --status in-progress
-"$TOW" --root "$VAULT" ontology show rag --notes --json
-```
-
-The first command filters the `category` field; the third follows concept tags and their narrower concepts. The sample values must exist in your own dictionaries. Note scans default to the configured search scope; In PARA scope, `find` and ontology `show` skip project archive folders unless you add `--all`. Free-form scope keeps history-named folders. `find` covers frontmatter tags only; ontology `scan` separates frontmatter/body tags, while `show` and `usage` aggregate both. `show --exact` narrows note paths, not read scope or rollup counts; use the scope rules above before ontology lookups. Natural-language `tow-query` runs one `tow search`, uses scoped file search only for the parts that search reports as `unavailable`, and can use the optional [Obsidian CLI](https://obsidian.md/help/cli) to speed up a vault search. It works without dictionaries or setup, preserves custom properties and separates inferred candidates. See [query behavior](../skills/tow-query/SKILL.md).
+`check` reads the notes that Git doesn't ignore, in the configured scope. With `"scope": "para"` and no PARA folders the scope is empty: it says so and reads nothing. Name notes or folders to check only those.
 
 ## Update
 
 Run these commands in your terminal. They update the installed plugin; they do not migrate your vault or run a TOW editing workflow.
+
+### Every agent at once
+
+```bash
+tow update           # shows what it would run
+tow update --apply
+```
+
+`tow` runs the commands below for each agent that has TOW, and reports the version before and after. The registered `tow` needs no update of its own.
 
 ### Claude Code
 
@@ -289,7 +227,7 @@ After updating, start a new host session and [confirm the plugin loaded](#confir
 | Skill does not appear | Confirm TOW is enabled, start a new session, and explicitly select it |
 | Missing dictionary / unexpected search results | Check vault targeting and scope; missing optional dictionaries do not block search. Preview selected dictionary setup with `tow init --dictionaries` |
 | `search scope is empty` warning or error | The default `para` scope found no PARA folder. Keep your layout with `"scope": "vault"` (`init --scope vault`, `migrate --scope vault`, or the config file), or preview the PARA folders with `tow init` |
-| `npx` not found / npm failure | Check Node/npm on the host's `PATH`, registry access, and cache permissions; read the npm error before changing anything |
+| `tow` not found, or it names a missing program | See [Troubleshooting](troubleshooting.md#tow-is-not-found) |
 | `send destination must be … under a configured note folder` | `tow send` writes only under the folders named by `projects`, `areas`, `resources` and `inbox`, also with `"scope": "vault"`. To send into your own folder, set one of those keys to its name in the vault config |
 | Host quota or permission denial | Resolve it in the host; keep approval scoped to the intended vault and command |
 

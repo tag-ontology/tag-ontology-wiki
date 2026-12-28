@@ -5,9 +5,9 @@
 ## 사전 요구 사항
 
 - **Git**
-- **Python:** `3.10` 이상(런타임 헬퍼는 표준 라이브러리만 사용)
+- **Python:** `3.10` 이상(`scripts/tow.py`는 표준 라이브러리만 사용)
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/):** 개발 의존성(`ruff`, `pyright`, `pytest`) 관리용
-- **Node.js `22.18+`** 및 `npm`/`npx`: 실제 `tag-ontology` CLI 통합 테스트 실행 시 필요
+- **Node.js `22.18+`** 및 npm: `scripts/tow.js`의 소스인 `cli/`와 통합 테스트에 필요
 
 ## 환경 구성 및 검증
 
@@ -21,15 +21,21 @@ uv run pyright
 uv run pytest
 ```
 
-### 실제 `tag-ontology` CLI 통합 테스트
+### `tow` 명령 (`cli/`)
 
-통합 테스트는 `TOW_TAG_ONTOLOGY` 환경 변수로 선택적으로 활성화합니다:
+에이전트는 저장소를 그대로 설치하므로, `cli/`에서 빌드한 `scripts/tow.js`와 `scripts/tag-ontology.js`도 커밋합니다. TypeScript 소스를 고친 뒤 빌드해서 함께 커밋하세요.
 
 ```bash
-# 고정된 npm CLI 대상으로 실행
-TOW_TAG_ONTOLOGY="npx --yes tag-ontology@0.8.0" uv run pytest
+cd cli
+npm ci
+npm run build   # ../scripts/tow.js와 ../scripts/tag-ontology.js를 만듦
+npm run check   # 타입, 그리고 커밋된 파일이 소스에서 빌드한 것과 같은지
+npm test
+```
 
-# 또는 로컬 tag-ontology 빌드 대상으로 실행
+작업 중인 저장소를 어디서나 쓰려면 `TOW_HOME=/path/to/tag-ontology-wiki tow …`로 실행합니다. Python 명령에서 코어의 다른 빌드를 쓰려면 이렇게 합니다.
+
+```bash
 TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist/cli/main.js" uv run pytest
 ```
 
@@ -39,9 +45,10 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist
 
 | 경로 | 역할 |
 | --- | --- |
-| `skills/` | 12개 스킬의 `SKILL.md` 정의 및 스킬 자산 |
-| `scripts/` | Python 표준 라이브러리 헬퍼(`scripts/tow.py`) 및 시작용 템플릿 |
-| `docs/methodology.md`, `recipe.md`, `preservation.md`, `post-curation.md` | **런타임 스킬 입력 문서** — 경로와 상대 링크를 안정적으로 유지해야 합니다. |
+| `skills/` | 다섯 스킬의 `SKILL.md` |
+| `cli/` | `tow`의 TypeScript 소스와 테스트 |
+| `scripts/` | 플러그인이 실행하는 파일: 빌드된 `tow.js`와 `tag-ontology.js`, `tow install`이 등록하는 `launcher.js`, `tow.py`와 모듈, 시작용 템플릿 |
+| `docs/methodology.md` | **스킬이 실행할 때 읽는 문서**: 경로와 제목을 그대로 유지하세요 |
 | `docs/installation.md`, `usage.md`, `reference.md`, `development.md` | 사람이 읽는 표준화된 문서 |
 | `readme/` | `README.md`의 다국어 번역본(`ko`, `zh-CN`, `zh-TW`, `ja`, `es`, `fr`) |
 | `tests/` | 단위, 패키징, 문서, CLI 통합 테스트 |
@@ -49,6 +56,5 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist
 
 ## 주요 기여자 제약 사항
 
-- **런타임 문서 경로 안정성 유지:** 스킬은 실행 시 `docs/methodology.md`, `docs/recipe.md`, `docs/preservation.md`, `docs/post-curation.md`를 직접 읽으며, `methodology.md`는 `docs/` 위치를 기준으로 플러그인 루트를 계산합니다.
 - **README 번역본 동기화 유지:** `tests/test_documentation.py`는 모든 `readme/README.<lang>.md` 번역본이 동일한 설치·업데이트 명령, 스킬 표, 유효한 상대 링크를 유지하는지 검증합니다.
 - **합성 픽스처로 스킬 동작 검증:** 자동화된 Python 검사만으로는 LLM이 프롬프트 규칙을 따르는지 증명할 수 없습니다. 스킬 지침을 수정할 때는 [평가](evaluation.md)와 [보존 평가](../preservation-evaluation.md) 절차를 따르세요.

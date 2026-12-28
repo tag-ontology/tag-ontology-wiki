@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "tow",
   "displayName": "TOW",
-  "version": "0.7.0",
-  "description": "Search a connected Obsidian vault and project, tag project documents in .tow/, send selected content to the vault, and manage vault notes with content-preserving workflows.",
+  "version": "0.8.0",
+  "description": "Give your agent one dictionary of your tags and categories: suggest and check tags, change frontmatter without touching the text of a note, and find notes in an Obsidian vault and in projects.",
   "logo": "assets/icon.png",
   "suggestedPrompts": ["Find my project notes about RAG.", "Send this project note to my vault.", "Suggest concept tags for these project documents."],
   "author": {

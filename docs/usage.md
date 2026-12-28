@@ -1,41 +1,50 @@
 # Usage & Workflows Guide
 
-This guide walks through everyday workflows with **TOW (Tag Ontology for Wiki)** across Claude Code, Codex, and Google Antigravity.
+Everyday work with **TOW (Tag Ontology for Wiki)** in Claude Code, Codex, and Google Antigravity. See [Installation](installation.md) to set it up, [Reference](reference.md) for every skill and command, and [Keeping notes in order](methodology.md) for what to tag.
 
-For installation and host setup see [Installation](installation.md). For the full 12-skill table and helper commands see [Reference](reference.md). For runtime conventions read directly by skills, see [Methodology](methodology.md), [Preservation](preservation.md), and [Post-Curation](post-curation.md).
+## 1. Calling a Skill
 
-## 1. Invoking Skills Across Hosts
+Ask in your own words, or name the skill:
 
-All three supported agent hosts share the same twelve skills and conventions:
-
-| Host | Example Invocation |
+| Host | Example |
 | --- | --- |
 | **Claude Code** | `/tow:tow-query` |
 | **Codex** | Select `tow-query` via `$` or `/skills` |
 | **Google Antigravity** | `/tow-query` |
 
-## 2. Setting Up a Vault or Project (`tow-setup`)
+## 2. Setting Up (`tow-setup`)
 
-- **Vault-only workflow:** Open your Obsidian vault as the workspace and run `tow-setup`. TOW stores vault settings in visible `tow/` (`tow/config.json`, `tow/tag-dictionary.json`) so Obsidian Sync can sync them. You can adopt PARA folders or keep your existing folder structure.
-- **Project + connected vault workflow:** Open a coding project as the workspace and run `tow-setup` to connect your personal vault (`$TOW_VAULT` or `~/.tow/config.json`, never written into tracked project files) and optionally initialize `.tow/` project metadata.
+- **In your vault:** open it as the workspace and run `tow-setup`. It keeps your folders, or sets up PARA folders if you want them, and stores its files in visible `tow/`, which Obsidian Sync can sync.
+- **In a project:** open the project and run `tow-setup`. It connects your vault for you alone, and can register the project so that its documents get tags in `.tow/`.
+- **In your other agents:** `tow-setup` can install TOW there too.
 
-## 3. Searching Vault & Project Notes (`tow-query`)
+## 3. Finding Notes (`tow-query`)
 
-`tow-query` is strictly read-only. It runs `tow search`, which ranks notes by the words in their title and text and filters them by dictionary tags (with their narrower tags and `AND` / `OR` / `NOT`) and any frontmatter property. It searches again when the results don't fit, then opens only the notes needed to answer:
+> Find my notes about judging RAG answers. Leave out drafts.
 
-```text
-Find project notes about RAG by concept or category, excluding superseded
-documents. Search both this project and the connected vault, read matching
-notes before summarizing, and return source, path, and match reason.
-```
+It searches the vault and the current project by words, by tags with their other names and narrower tags, and by any property. It searches again when the first results don't fit, and opens only the notes it describes. It changes nothing.
 
-## 4. Tagging, Syncing & Preserving Content
+## 4. Tagging Notes (`tow-frontmatter`)
 
-- **Tag suggestions (`tow-tag-suggest`):** Recommends concept tags for vault notes or project documents (stored in `.tow/` overlays without editing project files). Applies only the tags you pick.
-- **Dictionary sync (`tow-tag-sync`):** Reconciles new tags, aliases, and hierarchy changes with `tow/tag-dictionary.json`, or imports project concepts into the vault dictionary after approval.
-- **Formatting & lint checks (`tow-check`):** Audits frontmatter, Markdown, math, code fences, tables, and references. Reports first; optional fixes preserve prose, math/code payloads, and table values verified with `tow verify-body`.
-- **Sending project notes to the vault (`tow-send-vault`):** Creates a new vault note from selected project content after explicit approval.
+> Suggest tags for the notes I wrote today.
 
-## 5. Optional Post-Curation Workflows
+| Tag | | Why |
+| --- | --- | --- |
+| `reranking` | in the dictionary | title and `## Reranking` |
+| `context-precision` | **new**, below `rag-evaluation` | defined in the note |
 
-`tow-edit`, `tow-merge`, `tow-ingest`, and `tow-review` are opt-in workflows governed by your own templates and explicit per-case choices. By default, captures and merges move content verbatim without rewriting or discarding prose. See [Post-Curation](post-curation.md) and [Preservation](preservation.md) for exact boundaries.
+Pick what you want. New tags are registered first and then added. The text of the note stays as it is, whether or not your own changes are in Git. The same skill sets categories and other properties, tags project documents without editing them, and checks notes against your dictionaries.
+
+To change the text of a note as well, ask for that separately.
+
+## 5. Keeping the Dictionary (`tow-dictionary`)
+
+> `vector-db` and `vector-database` are the same. Merge them.
+
+It shows the merged entry and the notes that would change, and waits for your answer. Renaming works the same way. A `#tag` inside the text of a note is listed and left to you. When the vault renames a tag that a project uses, `tow check` in the project tells you.
+
+## 6. From a Project to the Vault (`tow-send-vault`)
+
+> Put the design decision in `docs/adr-7.md` into my vault.
+
+It proposes a folder, a name and frontmatter, and creates one new note with the exact text you chose. In the other direction nothing needs to be sent: ask for your notes from the project, and the agent reads them in the vault.

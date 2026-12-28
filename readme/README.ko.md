@@ -14,9 +14,9 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-Obsidian vault와 코딩 프로젝트를 연결해 색인 없이 관련도 순으로 검색하고, project `.tow/` 메타데이터로 문서에 태그를 붙이며, 선택한 내용을 새 vault 노트로 보내는 에이전트 스킬 플러그인입니다. 프로젝트 문서는 수정하지 않으며, vault 유지 관리 작업은 내용을 보존합니다. Claude Code·Codex·Google Antigravity에서 실행됩니다.
+에이전트가 **내** 태그와 카테고리를 쓰게 하는 플러그인입니다. 태그마다 다른 이름과 상하위 관계를 담은 사전 하나를 두고, 그 사전에서 태그를 추천하고, 그 사전으로 노트를 찾고, 본문은 한 글자도 건드리지 않고 frontmatter를 고칩니다. Obsidian 볼트와 모든 코딩 프로젝트에서, Claude Code·Codex·Google Antigravity로 쓸 수 있습니다.
 
-> **버전:** 0.7.0.
+> **버전:** 0.8.0.
 
 ## 왜 TOW를 만들었나요?
 
@@ -37,23 +37,21 @@ TOW는 Tag Ontology 생태계의 **AI 에이전트 클라이언트**로, Obsidia
 
 ## 개요
 
-일반 관리에서는 문장·수식과 코드의 내용·표 값을 보존하고, 선택한 frontmatter와 형식만 변경합니다. 별도 사후 관리는 사용자의 템플릿·규칙과 명시한 작업 범위를 따릅니다. TOW는 frontmatter가 없는 노트와 기존 폴더 구조에서도 사용할 수 있습니다. 선택 사항인 태그 중심 LLM Wiki 규약은 다음 세 층으로 구성됩니다.
+같은 것을 `ML`, `machine-learning`, `기계학습`으로 제각각 적게 되고, 에이전트도 매번 새 태그를 지어냅니다. TOW는 사람과 에이전트가 함께 쓸 기준을 하나로 만듭니다.
 
-- **PARA 폴더**: Projects, Areas, Resources, Archives.
-- frontmatter의 **분류 필드**: `category`, `type`, `status`, `kind`.
-- **개념 태그 온톨로지**: 별칭과 상하위 관계를 담은 태그 사전.
+- **태그 사전**: 태그마다 설명, 다른 이름, 상하위 관계를 적습니다. 에이전트는 새 태그를 제안하기 전에 먼저 사전을 찾아보고, 동의했을 때만 새로 등록합니다.
+- **카테고리 사전**(선택): `ai/rag`처럼 노트가 어디에 속하는지 정합니다.
+- **frontmatter의 나머지는 자유입니다.** TOW는 어떤 속성으로든 노트를 찾고, 요청한 것만 바꿉니다. 지금 쓰는 폴더와 속성 그대로 쓸 수 있습니다.
 
-초기 설정에서 PARA 사용 여부를 선택하며, 원하지 않으면 기존 구조를 유지합니다. 일반 검색·본문 작업에는 사전이나 메타데이터 정리가 필요하지 않습니다. 검색에 쓰는 `tow search`는 제목과 본문의 단어로 노트의 순위를 매기고 사전의 태그와 속성으로 거릅니다. 결과가 맞지 않으면 다시 검색하고, 답변에서 설명하는 노트만 엽니다. 기존 속성이 있으면 결과를 좁히는 데 활용합니다. `tow-link`·`tow-merge`·`tow-ingest`·`tow-review`도 같은 `tow search`로 노트를 찾습니다. 전체 규약은 [docs/methodology.md](../docs/methodology.md)(영어)에 있습니다.
+다른 도구가 잘하는 일은 맡깁니다. 노트 이동과 링크 점검은 Obsidian CLI, 정확한 낱말 찾기는 `grep`, 글쓰기와 서식은 에이전트의 몫입니다. 규칙과 써 볼 만한 양식은 [노트 관리법](../docs/ko/methodology.md)에 있습니다.
 
-TOW는 로컬 에이전트 호스트에 열두 가지 작업 절차를 설치합니다. vault 전용 작업은 Obsidian 노트를 관리하며, 프로젝트에서는 `tow-query`가 연결된 vault와 현재 프로젝트를 검색하고 `tow-send-vault`가 승인 후 선택한 내용을 새 vault 노트로 만듭니다. 프로젝트 태그와 해시는 프로젝트 `.tow/` 메타데이터에 저장하며 프로젝트 문서는 수정하지 않습니다.
-
-패키지는 스킬·공통 규약·Python helper인 [`scripts/tow.py`](../scripts/tow.py)로 구성됩니다. helper는 분류 규칙을 검사하고, [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm CLI를 호출해 노트 파싱·태그 조회·사전 검증과 변경을 처리합니다. 모델과 파일 도구는 에이전트 호스트가 제공합니다.
+패키지는 스킬, 공통 규약, 에이전트용 명령 `tow`([`scripts/tow.js`](../scripts/tow.js))로 구성됩니다. `tow`는 노트와 프로젝트 문서를 찾고, 분류 규칙을 검사하고, 패키지에 들어 있는 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology)로 태그 사전을 읽고 바꿉니다. 모델과 파일 도구는 에이전트 호스트가 제공합니다.
 
 [Obsidian 플러그인](https://github.com/tag-ontology/obsidian-tag-ontology)이나 [VS Code 확장](https://github.com/tag-ontology/vscode-tag-ontology)을 함께 사용하면, TOW로 관리하는 같은 태그 계층을 인터랙티브 그래프로 시각화하고 편집할 수 있습니다.
 
 ```text
-tag-ontology CLI          사전 검증·조회·변경, 노트 파싱
-      ▲  npx tag-ontology … --json
+tag-ontology              사전 검증·조회·변경, 노트 파싱
+      ▲  scripts/tow.js 안에 포함
 tow (이 플러그인)          vault 규약 검사, 에이전트 스킬
       ▲  Claude Code / Codex / Antigravity
 사용자의 Obsidian vault & 코딩 프로젝트
@@ -61,38 +59,31 @@ tow (이 플러그인)          vault 규약 검사, 에이전트 스킬
 
 ## 스킬
 
-| 스킬 | 이런 때 사용 | 변경 범위 |
+| 스킬 | 이런 때 사용 | 바뀌는 것 |
 | --- | --- | --- |
-| `tow-setup` | vault 설정, 프로젝트용 연결 또는 프로젝트 메타데이터 등록 | 이름을 먼저 확인하고 승인한 `tow/`·`.tow/` 파일이나 개인 연결 설정만 기록합니다. |
-| `tow-send-vault` | 선택한 프로젝트 내용을 연결된 vault로 전송 | 승인 후 새 노트를 만들며, 변환 요청이 없으면 선택한 본문을 보존합니다. |
-| `tow-query` | 자연어 조건·사용자 속성·태그·본문으로 문서 찾기 | 읽기 전용. `tow search`로 태그·속성·제목·본문을 검색해 잘 맞는 것부터 표시. 일치 목록을 보여 주고 답변에서 설명하는 노트만 엽니다 |
-| `tow-check` | frontmatter·Markdown·수식·코드·표·참조 검사 | 먼저 보고하고, 문장·내부 내용·값을 보존하는 승인한 구문만 고칩니다. |
-| `tow-tag-suggest` | 지정한 노트의 개념 태그 추천 | 사용자가 고른 추가·제거만 적용합니다. |
-| `tow-tag-sync` | 새 태그 등록, 별칭 정리, 사전과 노트 태그 맞추기 | 먼저 제안하고, 승인한 사전·태그 변경만 적용합니다. |
-| `tow-classify` | 카테고리 등록·재분류·구 분류 태그 이관 | 등록·이관을 승인받고, 기존 노트 소급 적용은 별도로 결정합니다. |
-| `tow-link` | 제목·별칭이 언급된 곳에 위키링크 연결 | 승인한 첫 언급만 연결하고 표시 문구를 보존합니다. |
-| `tow-edit` | 사용자 템플릿·규칙에 따른 명시적 본문 사후 관리 | 선택한 새 내용·빈 절·변환만 처리하고, 필요한 규칙이 없으면 묻습니다. |
-| `tow-merge` | 선택한 목적지·규칙에 따른 명시적 통합 | 원문 이동이 기본이며, 병합 건별 선택·사실 폐기는 따로 확인합니다. |
-| `tow-review` | 사용자 규칙에 따른 점검·사후 관리 제안 | 구체적 후속 작업을 선택하기 전에는 읽기 전용입니다. |
-| `tow-ingest` | 선택한 규칙에 따른 파일 정리·출처 사후 관리 | 원문 그대로 정리가 기본이며, 메타데이터·파생·재작성을 자동 추가하지 않습니다. |
+| `tow-setup` | 볼트 설정, 프로젝트와 연결, 다른 에이전트에도 TOW 설치 | 동의한 설정 |
+| `tow-frontmatter` | 태그·카테고리·다른 속성의 추천, 추가, 변경, 검사. 프로젝트 문서에 태그 달기 | 고른 값만. 노트 본문과 프로젝트 문서는 바꾸지 않음 |
+| `tow-dictionary` | 태그의 등록, 이름 변경, 합치기, 조회. 카테고리 등록 | 사전, 그리고 이름이 바뀐 태그를 쓰는 노트의 frontmatter |
+| `tow-query` | 볼트와 현재 프로젝트에서 주제·태그·속성·낱말로 노트 찾기 | 없음 |
+| `tow-send-vault` | 프로젝트 문서를 볼트의 새 노트로 보내기 | 고른 내용 그대로 노트 하나를 만듦 |
 
-세 호스트가 같은 스킬·규약·CLI를 공유합니다. Claude Code에서는 `/tow:tow-query`, Codex에서는 `$` 또는 `/skills`로 `tow-query` 선택, Antigravity에서는 `/tow-query`로 호출합니다.
+Claude Code에서는 `/tow:tow-query`, Codex에서는 `$`나 `/skills`로 `tow-query`, Antigravity에서는 `/tow-query`를 선택합니다.
 
-## 본문 보존과 선택적 사후 관리
+## 본문은 그대로입니다
 
-메타데이터만 수정할 때는 독립적인 원본·후보 사본과 `tow verify-body`로 본문 바이트가 같은지 확인합니다. 형식 교정에는 Markdown 문법, 수식 구분자, 코드 펜스·언어별 형식, 표가 포함되지만 내부 내용과 값은 바꾸지 않습니다. 모호하거나 검증할 수 없는 수정은 보고만 합니다. 이 비교 도구는 의미 동등성을 모두 증명하거나 호스트 차원에서 모든 위반을 차단하는 기능은 아닙니다.
+`tow set`은 지정한 값만 바꾸고, 저장하기 전에 노트의 나머지를 바이트 단위로 비교합니다. 커밋하지 않은 수정이 있는 노트도 마찬가지입니다. Claude Code에서는 태그와 사전 스킬이 요청이 끝날 때까지 편집 도구를 막습니다. 본문을 고쳐 달라고 따로 요청하면 평소처럼 고칩니다.
 
-`tow-edit`·`tow-merge`·`tow-ingest`·`tow-review`는 이름을 유지하고 선택적 사후 관리로 사용합니다. 사용자가 제공하거나 기존에 정한 템플릿·규칙을 활용하며, 일반적인 정리 요청이나 템플릿만으로 채워진 본문 재작성·허브 생성·노트 분리를 허용하지 않습니다. [보존 계약](../docs/preservation.md)과 [사후 관리 계약](../docs/post-curation.md)을 참고하세요.
+완전한 잠금은 아닙니다. 지시를 어긴 에이전트가 셸 명령으로 파일을 바꿀 수는 있으므로 Git이나 백업은 계속 쓰는 것이 좋습니다.
 
 ## 요구 사항
 
 - 플러그인을 지원하는 Claude Code, Codex 또는 Google Antigravity
 - Git (GitHub에서 설치할 때 사용)
-- `tag-ontology` 파싱·온톨로지 기능을 사용할 때 Node.js 22.18 이상과 `PATH`에 등록된 npm/npx
+- Node.js 22.18 이상
 - Obsidian CLI는 선택 사항입니다. 활성화와 실행 중인 앱의 대상 vault 접근이 필요하며, 사용할 수 없으면 파일 검색으로 보완합니다.
-- Python 3.10 이상 (표준 라이브러리만 사용)
+- Python 3.10 이상 (검색, 설치, 업데이트를 뺀 명령에 필요, 표준 라이브러리만 사용)
 
-스킬은 지정한 vault 파일을 읽고 승인한 변경만 적용합니다. 열린 노트 내용은 에이전트 호스트의 모델·개인정보 설정에 따라 처리됩니다. TOW 자체 서버는 없으며, npm으로 고정 버전 CLI를 내려받고 파일 접근은 호스트가 제어합니다.
+스킬은 지정한 vault 파일을 읽고 승인한 변경만 적용합니다. 열린 노트 내용은 에이전트 호스트의 모델·개인정보 설정에 따라 처리됩니다. TOW 자체 서버는 없으며, 명령을 실행할 때 아무것도 내려받지 않고 파일 접근은 호스트가 제어합니다.
 
 ## GitHub에서 설치
 
@@ -167,23 +158,22 @@ vault 유지 관리만 할 때는 vault를 호스트 작업 폴더로 엽니다.
 
 ## CLI와 설치 점검
 
-helper가 사용하는 명령은 `npx --yes tag-ontology@0.8.0`입니다. 필요할 때 npm으로 해당 버전을 내려받습니다. 직접 실행할 때는 설치된 `scripts/tow.py` 경로를 사용합니다. 규약 문서의 `tow`는 이 경로를 줄여 쓴 이름입니다.
+에이전트는 `tow` 명령을 씁니다. `tow-setup`에서 한 번 등록하면 항상 설치된 플러그인을 실행하므로, 플러그인을 업데이트하면 명령도 함께 바뀝니다. `tow install`은 다른 에이전트에도 TOW를 설치하고 `tow update`는 모든 에이전트의 TOW를 업데이트합니다. 둘 다 `--apply`를 붙이기 전에는 할 일만 보여 줍니다. 등록하지 않아도 `node <plugin>/scripts/tow.js`로 똑같이 쓸 수 있습니다. 명령 목록은 `tow help`에 있습니다. 프로젝트 명령은 프로젝트에서 실행하고, 볼트를 지정할 때는 `--root <vault>`를 씁니다.
 
-TOW 0.7.0과 `tag-ontology` 0.8.0 모두 `doctor` 명령은 없습니다. 먼저 다음을 확인합니다.
+TOW 0.8.0과 `tag-ontology` 0.8.0 모두 `doctor` 명령은 없습니다. 먼저 다음을 확인합니다.
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
-TOW `lint`는 해당 메타데이터 규약을 채택한 노트에, 사전 검사는 온톨로지를 초기화한 경우에 적용합니다. 선택하지 않은 메타데이터·사전이 없다는 것은 설치 실패가 아닙니다. 이후 [설치 점검 절차](../docs/installation.md#check-the-setup)로 플러그인·설정·사전·노트 태그를 확인합니다. `lint`는 분류 필드와 태그 수 등을 검사하고, check 스킬은 노트별 서식·참조 검토를 더합니다. lint 통과만으로 스킬의 모든 검사 항목을 확인한 것은 아닙니다.
+이후 [설치 점검 절차](../docs/ko/installation.md#설정-점검하기)를 따라 확인하세요. `tow check`는 사전에 없는 태그와 카테고리를 알려 줍니다. 사전이 없는 볼트가 오류는 아닙니다.
 
 ## 문서
 
-- [설치·vault 설정·문제 해결](../docs/installation.md)
-- [vault 규약과 helper 명령](../docs/methodology.md)
-- [내용 보존](../docs/preservation.md)과 [선택적 사후 관리](../docs/post-curation.md)
+- [설치·vault 설정·문제 해결](../docs/ko/installation.md)
+- [노트 관리법](../docs/ko/methodology.md)
 - [평가와 검증 한계](../docs/evaluation.md)
 
 상세 안내는 영어로 관리하며, 한국어판은 [`docs/ko/`](../docs/ko)에 있습니다.

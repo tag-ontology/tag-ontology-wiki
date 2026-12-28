@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TOW vault convention checks (standard library only).
+"""TOW vault convention checks (standard library only). `tow` (tow.js) runs these commands here.
 
   tow.py [--root DIR] config                 print the settings in effect (tow/config.json or older vault config)
   tow.py [--root DIR] init [--scope {para,vault}] [--dictionaries] [--apply]
@@ -12,7 +12,6 @@
   tow.py [--root DIR] find [PREFIX] [--type T] [--status S] [--kind K] [--tag TAG] [--all]
                                              notes that meet every condition (--all: with project archives)
   tow.py [--root DIR] lookup TAG [--exact]    notes matching one concept in the vault and current project
-  tow.py [--root DIR] search "<query>"        search notes with a query
   tow.py [--root DIR] ontology CMD [ARG...]  run the tag-ontology CLI with the vault's settings
   tow.py [--root DIR] project init --mode {local,shared} [--exclude GLOB] [--apply]
                                              initialize project metadata
@@ -24,7 +23,7 @@
                                              print additions for project-only concepts (from inside the vault)
 
 Note metadata is parsed through `tag-ontology scan --json`. `verify-body` only separates a leading frontmatter block.
-Set TOW_TAG_ONTOLOGY to change the CLI command (default: npx --yes tag-ontology@0.8.0).
+Set TOW_TAG_ONTOLOGY to change the CLI command (default: tag-ontology.js beside this file, with Node.js).
 """
 
 from __future__ import annotations
@@ -34,6 +33,7 @@ import contextlib
 import json
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -48,6 +48,7 @@ from tow_core import VaultLayout as VaultLayout
 from tow_core import body_bytes as body_bytes
 from tow_core import is_empty_plugin_dictionary as is_empty_plugin_dictionary
 from tow_core import is_legacy_vault as is_legacy_vault
+from tow_core import project_home as project_home
 from tow_core import read_user_config as read_user_config
 from tow_core import resolve_project as resolve_project
 from tow_core import resolve_vault as resolve_vault
@@ -65,7 +66,6 @@ from tow_project import cmd_project_init as cmd_project_init
 from tow_project import cmd_project_status as cmd_project_status
 from tow_project import cmd_project_tag as cmd_project_tag
 from tow_project import cmd_send as cmd_send
-from tow_search import cmd_search as cmd_search
 
 DEFAULTS: Final[dict[str, str]] = {
     "projects": "01_Projects",
@@ -467,7 +467,6 @@ def scan(root: Path, cfg: dict[str, str], paths: list[str], extra: list[str]) ->
     try:
         return json.loads(result.stdout)
     except ValueError:
-        # A launcher such as npx exits 1 with nothing on stdout when it can't fetch the CLI.
         raise CliError(failure) from None
 
 
@@ -1273,28 +1272,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("tag", help="tag name or alias")
     p.add_argument("--exact", action="store_true", help="match only this tag, not narrower concepts")
-    p = sub.add_parser("search", help="find notes in the vault and current project, best matches first")
-    p.add_argument(
-        "--tags", help="tags with AND, OR, NOT and ( ); a tag brings its aliases and narrower tags, =tag not"
-    )
-    p.add_argument("--about", help="words in the title and description")
-    p.add_argument("--title", help="words the title or file name must have")
-    p.add_argument(
-        "--where",
-        action="append",
-        default=[],
-        metavar="NAME=VALUE",
-        help="a frontmatter property, or NAME!=VALUE; repeatable",
-    )
-    p.add_argument("--path", help="a note, a folder or a glob")
-    p.add_argument("--body", help='words in the title and text; "quoted phrases" as written')
-    q = sub.add_parser("search-tags", help="find tags by name, alias or description, or list the most used")
-    q.add_argument("words", nargs="*")
-    for both in (p, q):
-        both.add_argument("--limit", help="results from each source (default: 10)")
-        both.add_argument("--offset", help="results to skip")
-        both.add_argument("--source", choices=("vault", "project"), help="search only this place")
-        both.add_argument("--json", action="store_true", help="every detail: properties, tags, scope, next searches")
     p = sub.add_parser("find", help="find notes by category prefix, frontmatter fields and tag")
     p.add_argument("prefix", nargs="?", help="category prefix: matches the category and everything below it")
     for key in FIND_FILTERS:
@@ -1304,22 +1281,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("cli_command")
     p.add_argument("cli_args", nargs=argparse.REMAINDER)
     arguments = list(sys.argv[1:] if argv is None else argv)
+    # The search is in tow.js; calls of tow.py from before 0.8.0 still reach it.
+    first = arguments[0] if arguments else ""
+    command = arguments[2 if first == "--root" else 1 if first.startswith("--root=") else 0 :][:1]
+    if command in (["search"], ["search-tags"]):
+        return subprocess.run(["node", str(Path(__file__).with_name("tow.js")), *arguments], check=False).returncode
     args = parser.parse_args(arguments)
     filters: dict[str, str] = {}
     if args.command == "find":
         filters = {key: value for key in FIND_FILTERS if (value := getattr(args, key)) is not None}
         if args.prefix is None and not filters:
             parser.error("find needs a category prefix or at least one of --type, --status, --kind, --tag")
-
-    conditions: list[str] = []
-    if args.command in ("search", "search-tags"):
-        # name=value keeps a value that starts with a dash from being read as an option.
-        named_values = [(key, getattr(args, key, None)) for key in ("tags", "about", "title", "path", "body")]
-        conditions = [f"--{key}={value}" for key, value in named_values if value is not None]
-        conditions += [f"--where={value}" for value in getattr(args, "where", [])]
-        if args.command == "search" and not conditions:
-            parser.error("search needs at least one of --tags, --about, --title, --where, --path, --body")
-        conditions += [f"--{key}={value}" for key in ("limit", "offset") if (value := getattr(args, key)) is not None]
 
     try:
         if args.command == "connect":
@@ -1337,6 +1309,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise
             project = resolve_project(Path.cwd(), vault_ref.root)
             return cmd_project_status(project or Path.cwd(), vault_ref.root, read_config(vault_ref.root))
+        if args.command == "project" and args.project_command == "tag" and args.root is None:
+            # A project has a dictionary of its own, so its documents can be tagged without a vault.
+            try:
+                resolve_vault(Path.cwd(), None, os.environ)
+            except ConfigError as e:
+                if not str(e).startswith("no vault found"):
+                    raise
+                project = resolve_project(Path.cwd(), None) or Path.cwd()
+                return cmd_project_tag(project, None, None, args.changes, args.apply)
         if args.command == "project" and args.project_command == "concepts":
             vault = resolve_vault(Path.cwd(), args.root, os.environ).root
             if not Path.cwd().resolve().is_relative_to(vault.resolve()):
@@ -1344,33 +1325,26 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_project_concepts(args.project_path, vault, read_config(vault))
         vault_ref = resolve_vault(Path.cwd(), args.root, os.environ)
         root = vault_ref.root
-        if args.command in ("lookup", "search", "search-tags"):
+        if args.command == "lookup":
             cfg = read_config(root)
             project = resolve_project(Path.cwd(), root)
             unregistered: Path | None = None
             if (
                 project is not None
-                and tow_kind(project) != "project"
+                and tow_kind(project_home(project)) != "project"
                 and not (project / ".tow" / "config.json").is_file()
             ):
                 unregistered, project = project, None
-            if args.command == "lookup":
-                show_args = [args.tag, "--notes", "--json"]
-                if args.exact:
-                    show_args.append("--exact")
-                vault_args = ontology_args("show", show_args, str(root), cfg, scope_excludes(root, cfg, []))
-                skipped = (
-                    "search scope is empty (no PARA folders); no vault notes were searched"
-                    if warn_if_scope_is_empty(root, cfg, vault_ref.layout)
-                    else None
-                )
-                return cmd_lookup(root, cfg, project, args.tag, args.exact, vault_args, skipped, unregistered)
-            command = "search-docs" if args.command == "search" else "search-tags"
-            words = [] if args.command == "search" else ["--", *args.words]
-            vault_args = ["--root", str(root), *scope_excludes(root, cfg, [])]
-            return cmd_search(
-                command, conditions, root, cfg, vault_args, project, unregistered, args.source, words, args.json
+            show_args = [args.tag, "--notes", "--json"]
+            if args.exact:
+                show_args.append("--exact")
+            vault_args = ontology_args("show", show_args, str(root), cfg, scope_excludes(root, cfg, []))
+            skipped = (
+                "search scope is empty (no PARA folders); no vault notes were searched"
+                if warn_if_scope_is_empty(root, cfg, vault_ref.layout)
+                else None
             )
+            return cmd_lookup(root, cfg, project, args.tag, args.exact, vault_args, skipped, unregistered)
         if args.command == "verify-body":
             return cmd_verify_body(root, args.before, args.after)
         cfg = read_config(root)

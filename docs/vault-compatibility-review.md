@@ -1,6 +1,6 @@
 # Vault compatibility review — 2026-11-03
 
-This is the 0.3.0 instruction snapshot committed in `d0cdc5d`. For the subsequent preservation/post-curation boundaries, see the [0.4.0 evaluation](preservation-evaluation.md). Coverage correction for the published 0.1.2 CLI: usage/show include frontmatter and body tags and scan the configured scope minus exclusions even with selected usage paths or without show note output. The current [scope rules](methodology.md#scope-before-reading-note-contents) supersede the earlier frontmatter-only/scoped-read assumptions below.
+This is the 0.3.0 instruction snapshot committed in `d0cdc5d`. For the subsequent preservation/post-curation boundaries, see the [0.4.0 evaluation](preservation-evaluation.md). Coverage correction for the published 0.1.2 CLI: usage/show include frontmatter and body tags and scan the configured scope minus exclusions even with selected usage paths or without show note output. The current [scope rules](methodology.md) supersede the earlier frontmatter-only/scoped-read assumptions below.
 
 ## Scope and outcome
 
@@ -20,7 +20,7 @@ Reviewed all eleven skill entry points, shared conventions and their Markdown, o
 | `tow-tag-suggest` | Dictionary lookup and ontology handoff unconditional | Suggest without a dictionary, mark vocabulary unverified; apply only selected tags/representation |
 | `tow-tag-sync` | Missing dictionary blocked flow; unrelated lint required | Propose only its tag dictionary if selected; preserve plan/apply/conflict controls and disclose frontmatter-only coverage |
 
-Authoritative rules are in [Vault compatibility](methodology.md#vault-compatibility), [search policy](methodology.md#search-policy), and each [skill](../skills/). `tow lint` remains a TOW-schema checker; it is not a validator for arbitrary custom schemas.
+Authoritative rules are in [Vault compatibility](methodology.md), [search policy](methodology.md), and each [skill](../skills/). `tow lint` remains a TOW-schema checker; it is not a validator for arbitrary custom schemas.
 
 ## Verification
 
