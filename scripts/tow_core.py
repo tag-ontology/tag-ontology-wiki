@@ -44,13 +44,15 @@ def body_bytes(content: bytes) -> bytes:
     raise ConfigError("can't verify body: leading frontmatter has no closing '---' line")
 
 
-def run_cli(args: list[str], capture: bool) -> subprocess.CompletedProcess[str]:
+def run_cli(args: list[str], capture: bool, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
     command = shlex.split(os.environ.get("TOW_TAG_ONTOLOGY", DEFAULT_CLI))
     try:
         result = subprocess.run(
             [*command, *args],
+            input=stdin,
             capture_output=capture,
             text=True,
+            encoding="utf-8",
             check=False,
             env={"npm_config_fetch_retries": "0", **os.environ},
         )

@@ -1,8 +1,8 @@
 ---
 name: tow-query
 description: >-
-  Use when finding vault documents from natural-language conditions, including custom
-  properties, tags, topics, folders, dates, ordering, or counts, with or without frontmatter.
+  Use first, instead of Grep, Glob or rg, whenever the user wants to find, list or count their
+  own notes or documents: by topic, a half-remembered idea, tags, properties, folders or dates.
   Read-only. Triggers: "what do I have on X?", "find my notes about X", "what's in the
   security domain?", "where is X?", "projects tagged rag", "find notes matching these conditions",
   "I wrote this down somewhere", "where did I save this?", "find this in my vault and project".
@@ -12,7 +12,7 @@ description: >-
 
 **Search → read the cards → search again if they don't fit → open only the notes you describe.** Read-only: this skill writes nothing.
 
-`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. This file is `<plugin-root>/skills/<name>/SKILL.md`, so `<plugin-root>` is the folder that holds `skills/`, even when it is a hidden one. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
+`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
 
 ## Workflow
 
@@ -30,6 +30,7 @@ description: >-
 
 ## When something is missing
 
+- **`tow.py` can't run:** don't give up. Say why in one line, then search the user's folders with the host's own search and answer from that.
 - **`unavailable`:** only for what is listed there, use host file search: file names first (`rg -l`), inside the folders `scope` lists. Never search `tow/` or `.tow/`, or ignored and private files. In an unregistered project, read untracked or ignored files only when the user selects them.
 - **Exit 1** means no match in what was searched; **exit 2** names an unknown tag, with similar ones, or a condition it can't read.
 - **No vault connected:** ask for a folder; don't guess one.

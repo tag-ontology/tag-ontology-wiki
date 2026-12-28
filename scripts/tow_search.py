@@ -110,15 +110,15 @@ def _run(
     args: list[str], files: list[str], dictionary: Mapping[str, object] | None, words: list[str]
 ) -> dict[str, Any]:
     """Run one search over exactly these files; a refused condition or unknown tag is a ConfigError."""
-    with tempfile.TemporaryDirectory() as folder:
-        listed = Path(folder) / "files.json"
-        listed.write_text(json.dumps(files), encoding="utf-8")
-        args = [*args, "--files", str(listed), "--json"]
-        if dictionary is not None:
+    args = [*args, "--files", "-", "--json"]
+    listed = json.dumps(files)
+    if dictionary is None:  # no temporary file, so a read-only sandbox can search the vault
+        result = run_cli([*args, *words], capture=True, stdin=listed)
+    else:
+        with tempfile.TemporaryDirectory() as folder:
             merged = Path(folder) / "tag-dictionary.json"
             merged.write_text(serialize_entries(dictionary), encoding="utf-8")
-            args += ["--dictionary", str(merged)]
-        result = run_cli([*args, *words], capture=True)
+            result = run_cli([*args, "--dictionary", str(merged), *words], capture=True, stdin=listed)
     message = result.stderr.strip().removeprefix("tag-ontology: ")
     if result.returncode == 2:
         raise ConfigError(message or "tag-ontology refused the search")

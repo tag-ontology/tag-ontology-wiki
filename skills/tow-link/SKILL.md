@@ -14,7 +14,7 @@ Before any write, run `tow config` and verify the vault root it prints contains 
 
 Wrap existing mentions of other notes in `[[wikilinks]]` for navigation. Read the [conventions](../../docs/methodology.md) and `tow config` first. Tags/categories/dictionaries are not prerequisites for navigation. Preserve words, sentences, headings, sections and existing metadata (including custom `related:`). Use existing target files, once per target at its first eligible body mention.
 
-`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. This file is `<plugin-root>/skills/<name>/SKILL.md`, so `<plugin-root>` is the folder that holds `skills/`, even when it is a hidden one.
+`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it.
 
 ## Workflow
 

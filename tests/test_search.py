@@ -63,7 +63,8 @@ def recorder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int = 0, std
         f"log = pathlib.Path({str(tmp_path / 'calls.jsonl')!r})\n"
         "a = sys.argv[1:]\n"
         "at = lambda name: a[a.index(name) + 1] if name in a else None\n"
-        "read = lambda name: json.loads(pathlib.Path(at(name)).read_text()) if at(name) else None\n"
+        "text = lambda f: sys.stdin.read() if f == '-' else pathlib.Path(f).read_text()\n"
+        "read = lambda name: json.loads(text(at(name))) if at(name) else None\n"
         "row = {'args': a, 'files': read('--files'), 'dictionary': read('--dictionary')}\n"
         "log.open('a').write(json.dumps(row) + chr(10))\n"
         f"sys.stderr.write({stderr!r})\n"
@@ -269,3 +270,17 @@ def test_a_note_without_read_permission_does_not_stop_the_search(
     assert tow.main(["search", "--body", "text"]) == 0
     assert calls(log)[0]["files"] == ["projects/open.md"]
     assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: no permission to read 2 document(s)"]
+
+
+def test_a_vault_search_needs_no_temporary_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise FileNotFoundError("No usable temporary directory found")
+
+    root = make_vault(tmp_path)
+    git(root, "init")
+    write_note(root, "projects/open.md", "text\n")
+    log = recorder(tmp_path, monkeypatch)
+    monkeypatch.setattr("tempfile.TemporaryDirectory", refuse)
+    monkeypatch.chdir(root)
+    assert tow.main(["search", "--body", "x"]) == 0
+    assert calls(log)[0]["files"] == ["projects/open.md"]
