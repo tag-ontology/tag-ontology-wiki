@@ -45,10 +45,10 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist
 
 | 경로 | 역할 |
 | --- | --- |
-| `skills/` | 12개 스킬의 `SKILL.md` 정의 및 스킬 자산 |
+| `skills/` | 다섯 스킬의 `SKILL.md` |
 | `cli/` | `tow`의 TypeScript 소스와 테스트 |
 | `scripts/` | 플러그인이 실행하는 파일: 빌드된 `tow.js`와 `tag-ontology.js`, `tow install`이 등록하는 `launcher.js`, `tow.py`와 모듈, 시작용 템플릿 |
-| `docs/methodology.md`, `recipe.md`, `preservation.md`, `post-curation.md` | **런타임 스킬 입력 문서** — 경로와 상대 링크를 안정적으로 유지해야 합니다. |
+| `docs/methodology.md` | **스킬이 실행할 때 읽는 문서**: 경로와 제목을 그대로 유지하세요 |
 | `docs/installation.md`, `usage.md`, `reference.md`, `development.md` | 사람이 읽는 표준화된 문서 |
 | `readme/` | `README.md`의 다국어 번역본(`ko`, `zh-CN`, `zh-TW`, `ja`, `es`, `fr`) |
 | `tests/` | 단위, 패키징, 문서, CLI 통합 테스트 |
@@ -56,6 +56,5 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist
 
 ## 주요 기여자 제약 사항
 
-- **런타임 문서 경로 안정성 유지:** 스킬은 실행 시 `docs/methodology.md`, `docs/recipe.md`, `docs/preservation.md`, `docs/post-curation.md`를 직접 읽으며, `methodology.md`는 `docs/` 위치를 기준으로 플러그인 루트를 계산합니다.
 - **README 번역본 동기화 유지:** `tests/test_documentation.py`는 모든 `readme/README.<lang>.md` 번역본이 동일한 설치·업데이트 명령, 스킬 표, 유효한 상대 링크를 유지하는지 검증합니다.
 - **합성 픽스처로 스킬 동작 검증:** 자동화된 Python 검사만으로는 LLM이 프롬프트 규칙을 따르는지 증명할 수 없습니다. 스킬 지침을 수정할 때는 [평가](evaluation.md)와 [보존 평가](../preservation-evaluation.md) 절차를 따르세요.

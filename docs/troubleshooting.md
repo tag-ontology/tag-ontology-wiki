@@ -34,10 +34,10 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
 - **Cause:** The Git repository has not been initialized with `.tow/config.json`, or project metadata is missing.
 - **Fix:** This is intentional transparency rather than a crash—run `tow-setup` to register `.tow/` project metadata if you want concept tagging in that repository. Plain search still works without dictionaries.
 
-## `tow verify-body` Fails After a Metadata Edit
+## `tow set` Says to Change a Property by Hand
 
-- **Cause:** A metadata-only workflow accidentally altered body bytes (for example, trailing whitespace, line endings, or body formatting).
-- **Fix:** Restore from the snapshot, restrict the change strictly to frontmatter/metadata, and re-verify with `tow verify-body`. Formatting fixes belong in `tow-check` with explicit user selection.
+- **Cause:** The property has a comment, an anchor or a form that can't be changed without touching something else, or the frontmatter isn't valid YAML. Nothing was written.
+- **Fix:** Change it in Obsidian, or fix the YAML that the message names, and run the command again.
 
 ## Obsidian CLI Native Search Unavailable
 

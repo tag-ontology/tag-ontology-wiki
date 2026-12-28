@@ -14,7 +14,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="readme/README.ko.md">한국어</a> · <a href="readme/README.zh-CN.md">简体中文</a> · <a href="readme/README.zh-TW.md">繁體中文</a> · <a href="readme/README.ja.md">日本語</a> · <a href="readme/README.es.md">Español</a> · <a href="readme/README.fr.md">Français</a></p>
 
-An agent skill plugin for working across an Obsidian vault and a coding project: search both with the best matches first and no index to build, tag project documents in `.tow/` metadata without editing them, and send selected content to the vault as a new note. Vault-maintenance workflows preserve note content. Runs in Claude Code, Codex, and Google Antigravity.
+A plugin that makes your agent use **your** tags and categories. It keeps one dictionary of tags with their other names and hierarchy, suggests tags from it, finds notes through it, and changes frontmatter without touching a word of the note. It works in your Obsidian vault and from any coding project, in Claude Code, Codex, and Google Antigravity.
 
 > **Version:** 0.8.0.
 
@@ -37,15 +37,13 @@ TOW is the **AI agent client** of the Tag Ontology ecosystem—giving Claude Cod
 
 ## Overview
 
-Ordinary maintenance preserves prose, math/code contents and table values; only selected frontmatter and formatting change. Optional post-curation follows your own templates and explicit operation choices. TOW works with existing vault layouts, including notes without frontmatter. Its optional tag-first LLM Wiki recipe has three independently selectable layers:
+Notes about the same thing end up as `ML`, `machine-learning` and `기계학습`, and every agent invents another tag. TOW gives you and your agents one standard to share:
 
-- **PARA folders**: Projects, Areas, Resources, Archives.
-- **Classification fields** in frontmatter: `category`, `type`, `status`, `kind`.
-- **A concept tag ontology**: a tag dictionary with aliases and broader/narrower relations.
+- **A tag dictionary**: each tag with a description, its other names, and what is broader or narrower. An agent looks a tag up before it suggests a new one, and registers a new one only when you agree.
+- **A category dictionary**, if you want one: where a note belongs, such as `ai/rag`.
+- **Everything else in your frontmatter stays yours.** TOW finds notes by any property and changes the ones you ask for. It works with the folders and properties you already have.
 
-Choose PARA during setup or keep your own folders. Ordinary search/body work needs neither dictionaries nor metadata cleanup. Queries use `tow search`, which ranks notes by the words in their title and text and filters them by dictionary tags and properties. `tow-query` searches again when the results don't fit, and opens only the notes it describes in the answer. `tow-link`, `tow-merge`, `tow-ingest` and `tow-review` find notes with the same `tow search`. The full conventions are in [docs/methodology.md](docs/methodology.md).
-
-TOW installs twelve workflows into your local agent host. Vault-only workflows manage notes in Obsidian; from a project, `tow-query` searches the connected vault and current project, and `tow-send-vault` creates a new vault note from selected content after approval. Project tags and hashes are stored in project `.tow/` metadata; project documents are not edited.
+TOW leaves alone what other tools do well: moving notes and checking links (Obsidian CLI), searching for an exact word (`grep`), writing and formatting text (your agent). The rules and a layout you can use are in [Keeping notes in order](docs/methodology.md).
 
 The package contains skills, shared conventions, and `tow`, a command for agents ([`scripts/tow.js`](scripts/tow.js)). `tow` searches your notes and project documents, checks classification rules, and reads and changes the tag dictionary with [`tag-ontology`](https://github.com/tag-ontology/tag-ontology), which is inside the package. Your agent host supplies the model and file tools.
 
@@ -61,28 +59,21 @@ your Obsidian vault & coding projects
 
 ## Skills
 
-| Skill | When to use it | Changes |
+| Skill | Use it to | What it changes |
 | --- | --- | --- |
-| `tow-setup` | Set up a vault, connect it for project use, or register project metadata | Inspects names first; writes only approved `tow/` or `.tow/` files or personal connection settings |
-| `tow-send-vault` | Send selected project content to the connected vault | Creates a new note after approval; preserves the selected body unless a transformation is requested |
-| `tow-query` | Find documents using natural-language conditions, custom properties, tags or text | Read-only; `tow search` over tags, properties, titles and text, best matches first; lists matches and opens only the notes it describes in the answer |
-| `tow-check` | Check frontmatter, Markdown, math, code, tables and references | Reports first; selected syntax fixes preserve prose, payloads and values |
-| `tow-tag-suggest` | Recommend concept tags for selected notes | Applies only the additions/removals you select |
-| `tow-tag-sync` | Register new tags, resolve aliases, or reconcile the dictionary | Proposes first; applies approved dictionary/tag changes |
-| `tow-classify` | Register categories, reclassify notes, convert legacy fields | Approve entries and conversions; retroactive changes are a separate choice |
-| `tow-link` | Link existing title/alias mentions | Approved first mentions only; preserves displayed words |
-| `tow-edit` | Explicit body aftercare under your template/rules | Selected new/empty content or transformations only; missing rules prompt a question |
-| `tow-merge` | Explicit consolidation under chosen destinations/rules | Verbatim transfer by default; per-case choices and separate discard confirmation |
-| `tow-review` | Review notes against your rules and propose aftercare | Read-only until a concrete follow-up operation is selected |
-| `tow-ingest` | Explicit filing/source aftercare under your chosen rules | Verbatim filing by default; no implied metadata, derivation or rewriting |
+| `tow-setup` | Set up a vault, connect it to your projects, install TOW in your other agents | Settings you agreed to |
+| `tow-frontmatter` | Suggest, add, change or check tags, categories and other properties; tag project documents | The chosen values. Never the text of a note, and never a project document |
+| `tow-dictionary` | Register, rename, merge or look up tags; register a category | The dictionary, and the frontmatter of the notes that use a renamed tag |
+| `tow-query` | Find notes by topic, tag, property or words, in the vault and the current project | Nothing |
+| `tow-send-vault` | Send a project document to the vault as a new note | Creates one note with the exact text you chose |
 
-All three hosts share these skills, the conventions, and the CLI. In Claude Code, invoke `/tow:tow-query`; in Codex, select `tow-query` with `$` or `/skills`; in Antigravity, invoke `/tow-query`.
+In Claude Code, invoke `/tow:tow-query`; in Codex, select `tow-query` with `$` or `/skills`; in Antigravity, invoke `/tow-query`.
 
-## Preservation and optional aftercare
+## Your text stays as it is
 
-Metadata-only changes use independent snapshots and `tow verify-body` to check exact body bytes. Formatting includes Markdown syntax, math delimiters, code fences/language-aware formatting and tables, but never changes their contents. Ambiguous or unverifiable fixes remain reports. These are skill instructions plus a narrow byte comparison, not a universal semantic verifier or host-enforced security hook.
+`tow set` changes only the values you named, then compares the rest of the note byte for byte before it saves. That also holds for notes with changes you haven't committed. In Claude Code, the tag and dictionary skills block the editing tools until your request is done; ask for a change to the text in another request and it works as always.
 
-`tow-edit`, `tow-merge`, `tow-ingest` and `tow-review` keep their names and are optional post-curation workflows. They reuse your supplied/established templates and rules; a general cleanup request or a template alone does not authorize rewriting filled prose, generating a hub or splitting notes. See [preservation](docs/preservation.md) and [post-curation](docs/post-curation.md).
+This is a strong habit, not a lock: an agent that ignores its instructions can still change a file with a shell command. Git or a backup remains a good idea.
 
 ## Requirements
 
@@ -178,7 +169,7 @@ node --version
 tow --version
 ```
 
-Run TOW `lint` only for adopted TOW metadata; dictionary checks apply only to initialized ontology features. Missing optional metadata/dictionaries are not installation failures. Then follow the [setup checks](docs/installation.md#check-the-setup) to verify the installed plugin, configuration, dictionaries, and note tags. `lint` covers classification fields and tag counts; the check skill adds the note-by-note formatting/reference review. A clean lint result alone does not cover every skill check.
+Then follow the [setup checks](docs/installation.md#check-the-setup). `tow check` lists tags and categories that your dictionaries don't have; a vault without dictionaries is not an error.
 
 ## Documentation
 
@@ -186,13 +177,12 @@ Run TOW `lint` only for adopted TOW metadata; dictionary checks apply only to in
 | --- | --- |
 | [Installation & Troubleshooting](docs/installation.md) | Host install commands, vault settings, project connection, and updates |
 | [Usage & Workflows](docs/usage.md) | Everyday search, tagging, sync, and vault/project workflows |
-| [Reference](docs/reference.md) | All 12 skills, helper CLI architecture, and file storage locations |
-| [Troubleshooting](docs/troubleshooting.md) | Session refresh, a `tow` command that is not found, scope precedence, and `verify-body` fixes |
-| [FAQ](docs/faq.md) | PARA/frontmatter requirements, privacy, `tow/` vs `.tow/`, and preservation Q&A |
+| [Reference](docs/reference.md) | The five skills, the `tow` commands, and where files are |
+| [Troubleshooting](docs/troubleshooting.md) | Session refresh, a `tow` command that is not found, and which vault or project is searched |
+| [FAQ](docs/faq.md) | PARA/frontmatter requirements, privacy, `tow/` vs `.tow/`, and what TOW doesn't do |
 | [Architecture](docs/architecture.md) | Host → skill → `tow` → `tag-ontology` execution model |
 | [Development Guide](docs/development.md) | Local `uv`/pytest checks, CLI integration tests, and repository map |
-| [Vault Conventions & Helper (`methodology.md`)](docs/methodology.md) | Canonical runtime conventions and `tow search` / helper contract |
-| [Content Preservation](docs/preservation.md) · [Post-Curation](docs/post-curation.md) | Byte-verified preservation rules and optional aftercare boundaries |
+| [Keeping notes in order](docs/methodology.md) | What to tag, the rules the skills follow, and a layout you can use |
 | [Evaluation & Verification Limits](docs/evaluation.md) | Recorded host evaluation scenarios and verification scope |
 
 Detailed guides are maintained in English, with a Korean edition in [`docs/ko/`](docs/ko).

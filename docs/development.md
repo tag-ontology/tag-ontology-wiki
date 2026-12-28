@@ -45,10 +45,10 @@ All tests copy `tests/fixtures/vault` into temporary directories—never point t
 
 | Path | Responsibility |
 | --- | --- |
-| `skills/` | All 12 `SKILL.md` definitions and skill assets |
+| `skills/` | The five `SKILL.md` files |
 | `cli/` | TypeScript source and tests of `tow` |
 | `scripts/` | What the plugin runs: `tow.js` and `tag-ontology.js` (built), `launcher.js` (what `tow install` registers), `tow.py` and its modules, starter templates |
-| `docs/methodology.md`, `recipe.md`, `preservation.md`, `post-curation.md` | **Runtime skill inputs** — keep paths and relative links stable |
+| `docs/methodology.md` | **Read by skills at run time**: keep its path and headings stable |
 | `docs/installation.md`, `usage.md`, `reference.md`, `development.md` | Human-facing standardized documentation |
 | `readme/` | Reader translations of `README.md` (`ko`, `zh-CN`, `zh-TW`, `ja`, `es`, `fr`) |
 | `tests/` | Unit, packaging, documentation, and CLI integration tests |
@@ -56,6 +56,5 @@ All tests copy `tests/fixtures/vault` into temporary directories—never point t
 
 ## Important Contributor Constraints
 
-- **Keep runtime doc paths stable:** Skills read `docs/methodology.md`, `docs/recipe.md`, `docs/preservation.md`, and `docs/post-curation.md` directly at runtime; `methodology.md` resolves the plugin root relative to `docs/`.
 - **Keep README editions in sync:** `tests/test_documentation.py` verifies that all `readme/README.<lang>.md` editions keep exact install/update commands, skill tables, and valid relative links.
 - **Verify skill behavior on synthetic fixtures:** Automated Python checks do not prove an LLM follows prompt rules; follow [Evaluation](evaluation.md) and [Preservation Evaluation](preservation-evaluation.md) when modifying skill instructions.
