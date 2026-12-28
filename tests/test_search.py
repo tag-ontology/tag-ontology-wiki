@@ -362,9 +362,28 @@ def test_the_plain_output_of_tags_names_their_neighbours(
         "aliases": ["근사 검색"],
         "broader": [{"tag": "search"}],
         "narrower": [{"tag": "hnsw"}],
+        "related": [{"tag": "knn"}],
     }
     fake_cli(tmp_path, monkeypatch, {}, {"search-tags": json.dumps({"ok": True, "total": 1, "tags": [tag]})})
     monkeypatch.chdir(root)
 
     assert tow.main(["search-tags", "ann"]) == 0
-    assert capsys.readouterr().out.splitlines()[1] == "ann 4 (근사 검색) broader: search; narrower: hnsw"
+    assert capsys.readouterr().out.splitlines()[1] == "ann 4 (근사 검색) broader: search; narrower: hnsw; related: knn"
+
+
+def test_a_printed_path_can_be_opened_and_cannot_act_on_the_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    git(root, "init")
+    kept = ["projects/two  spaces.md", "projects/no\u00a0break.md", "projects/\U0001f468\u200d\U0001f4bb.md"]
+    paths = [*kept, "projects/a\nnot searched: x.md", "projects/\u202egnp.md"]
+    documents = [{"path": path} for path in paths]
+    reply: dict[str, Any] = {"ok": True, "total": 5, "documents": documents, "next": [], "issues": []}
+    fake_cli(tmp_path, monkeypatch, {}, {"search-docs": json.dumps(reply)})
+    monkeypatch.chdir(root)
+
+    assert tow.main(["search", "--body", "x"]) == 0
+    printed = capsys.readouterr().out.split("\n")[1:-1]
+    assert printed[:3] == kept
+    assert [json.loads(line) for line in printed[3:]] == paths[3:]

@@ -7,6 +7,7 @@ import os
 import stat
 import subprocess
 import tempfile
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -18,6 +19,9 @@ PARA = ("projects", "areas", "resources", "archives")
 GIT_UNAVAILABLE = (
     "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched"
 )
+
+
+BIDI = ("LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI")
 
 
 @dataclass
@@ -141,6 +145,12 @@ def _one_line(text: object, most: int = 160) -> str:
     return line if len(line) <= most else line[: most - 1] + "…"
 
 
+def _path(path: str) -> str:
+    """The path as it is, so that it can be opened; as a JSON string when it holds a control or direction character."""
+    odd = any(unicodedata.category(c) in ("Cc", "Zl", "Zp") or unicodedata.bidirectional(c) in BIDI for c in path)
+    return json.dumps(path) if odd else path
+
+
 def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
     """What was found, about as short as grep prints it: path, a title the file name doesn't give, the line that fit."""
     lines: list[str] = []
@@ -151,14 +161,14 @@ def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
             if "tag" in item:
                 near = [
                     f"{name}: {', '.join(tag['tag'] for tag in item[name])}"
-                    for name in ("broader", "narrower")
+                    for name in ("broader", "narrower", "related")
                     if item.get(name)
                 ]
                 aliases = [f"({', '.join(item['aliases'])})"] if item.get("aliases") else []
                 lines.append(_one_line(" ".join([item["tag"], str(item["documents"]), *aliases, "; ".join(near)]), 300))
                 continue
             title, stem = _one_line(item.get("title")), PurePosixPath(item["path"]).stem
-            lines.append(_one_line(item["path"], 1000))
+            lines.append(_path(item["path"]))
             fit = _one_line(item.get("match"))
             if fit.lstrip("# ") in ("", title, stem):  # a heading that repeats the title says nothing new
                 fit = _one_line(item.get("description") or item.get("excerpt"))
