@@ -70,7 +70,7 @@ test("a vault that only the Obsidian plugin used before 0.10 can be searched aft
   assert.equal(file('Tag-Dictionary.json'), old);
   assert.equal(has('01_Projects'), false);
   assert.match(ok('search', '--tags', 'rag'), /Notes\/a\.md/);
-  assert.equal(ok('init', '--apply'), 'nothing to create\n');
+  assert.match(ok('init', '--apply'), /older files[^]*: Tag-Dictionary\.json\.[^]*\nnothing to create\n$/);
 });
 
 test('the Markdown dictionaries and settings of TOW 0.4 become the new files', context => {
@@ -120,6 +120,19 @@ test('settings that can not be read are not passed over', context => {
     assert.equal(file('tow/config.json'), '{broken');
     assert.equal(has('tow/tags.md'), false);
   }
+});
+
+test('older files that are not taken over are named, and an empty dictionary never hides one', context => {
+  const tags = JSON.stringify(TAGS);
+  for (const files of [{ '.tow/tag-dictionary.json': tags }, { '.tow/config.json': '{broken', '.tow/tag-dictionary.json': tags }, { 'tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': tags }, { 'tow.json': { tagDictionary: 'typo.json' }, 'Tag-Dictionary.json': tags, '01_Projects/a.md': NOTE }]) {
+    const { no, has } = setUp(context, files);
+    no(/would be made empty, and \S*ag-dictionary\.json holds a dictionary/i, 'init', '--dictionaries', '--apply');
+    assert.equal(has('tow/tags.md'), false);
+  }
+  const { ok, file } = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault' }, 'tow/tags.md': 'new\n', 'Tag-Dictionary.md': 'old\n', 'Category-Dictionary.md': '- `ai` : AI\n', '.tow/categories.md': 'x' });
+  assert.match(ok('init', '--apply'), /does not read these older files, and nothing was taken from them: Tag-Dictionary\.md, \.tow\/categories\.md\./);
+  assert.equal(file('tow/tags.md'), 'new\n');
+  assert.deepEqual(JSON.parse(file('tow/category-dictionary.json')), { ai: { description: 'AI' } });
 });
 
 test('files that are not UTF-8 are neither rewritten nor copied', context => {

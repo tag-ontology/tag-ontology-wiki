@@ -69,17 +69,18 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   if (layout === 'dot') copyDotFolder(root, settings, files);
   if (layout === 'legacy') {
     if (cfg.tagDictionary === 'Tag-Dictionary.json') delete settings.tagDictionary;
-    if (cfg.categoryDictionary!.endsWith('.md')) {
-      delete settings.categoryDictionary;
-      const path = cfg.categoryDictionary!;
-      if (isFile(join(root, path))) files.set('tow/category-dictionary.json', { text: serialize(categoriesIn(textIn(root, path)) as RawDictionary), from: path });
-    }
+    if (cfg.categoryDictionary!.endsWith('.md')) delete settings.categoryDictionary;
   }
   const { kind, ...rest } = settings, now = loadConfig({ kind, ...rest }, TOW_DEFAULTS);
   if (now.tagDictionary === now.categoryDictionary) throw new ConfigError(`the settings use ${now.tagDictionary} for two things`);
   const starter = (name: string) => readFileSync(join(plugin, 'scripts', 'starters', name), 'utf8');
   const add = (path: string, file: File) => { if (!files.has(path)) files.set(path, file); };
 
+  // TOW 0.4 kept the categories in a Markdown list.
+  const list = cfg.categoryDictionary!.endsWith('.md') ? cfg.categoryDictionary! : 'Category-Dictionary.md';
+  if (isFile(join(root, list)) && now.categoryDictionary === TOW_DEFAULTS.categoryDictionary && (layout === 'legacy' || !isFile(join(root, now.categoryDictionary!)))) {
+    add(now.categoryDictionary!, { text: serialize(categoriesIn(textIn(root, list)) as RawDictionary), from: list });
+  }
   // The plugin made its dictionary at the root before its version 0.10, and an empty one before that was filled.
   const first = isFile(join(root, 'Tag-Dictionary.json')) ? textIn(root, 'Tag-Dictionary.json') : '', empty = /^\s*\{\s*\}\s*$/.test(first);
   if (first && !empty && now.tagDictionary === TOW_DEFAULTS.tagDictionary && (layout === 'legacy' || !isFile(join(root, now.tagDictionary!)))) {
@@ -93,9 +94,19 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   }
   if (older) {
     addRules(root, files, 'Tag-Dictionary.md', 'tow/tags.md');
-    addRules(root, files, cfg.categoryDictionary!.endsWith('.md') ? cfg.categoryDictionary! : 'Category-Dictionary.md', 'tow/categories.md');
+    addRules(root, files, list, 'tow/categories.md');
   }
-  if (now.scope === 'para' || dictionaries) for (const key of ['tagDictionary', 'categoryDictionary']) add(now[key]!, { text: serialize({}) });
+  const used = new Set([...files.values()].flatMap(({ from }) => from ?? []));
+  const left = olderFiles(root).filter(path => !used.has(path) && path !== old && !Object.values(now).includes(path));
+  if (now.scope === 'para' || dictionaries) {
+    for (const [key, name] of [['tagDictionary', 'tag-dictionary.json'], ['categoryDictionary', 'category-dictionary.json']] as const) {
+      const path = now[key]!, other = left.find(item => item.toLowerCase().endsWith(name));
+      if (files.has(path) || isFile(join(root, path))) continue;
+      // An empty dictionary would hide the user's from TOW and the plugin.
+      if (other !== undefined) throw new ConfigError(`${path} would be made empty, and ${other} holds a dictionary that the settings don't lead to; move that one to ${path}, or correct the settings, then run this again`);
+      add(path, { text: serialize({}) });
+    }
+  }
   // Last, because the folder counts as set up from then on.
   if (layout !== 'tow') files.set('tow/config.json', { text: Object.keys(rest).length ? `${JSON.stringify({ kind, ...rest }, null, 2)}\n` : '{"kind": "vault"}\n', ...old !== null && isFile(join(root, old)) ? { from: old } : {} });
   if (older && scope === undefined && raw.scope === undefined && !vaultScope(root, now).length) {
@@ -112,6 +123,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   if (empty && layout === 'plain') console.error('tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one');
 
   const missing = folders.filter(path => !isFolderAt(root, path)), would = apply ? '' : 'would ';
+  if (left.length) console.log(`TOW does not read these older files, and nothing was taken from them: ${left.join(', ')}. Look whether they hold something you need before you delete them.`);
   if (!missing.length && !files.size) { console.log('nothing to create'); return 0; }
   for (const path of missing) {
     if (apply) mkdirSync(join(root, path), { recursive: true });
@@ -137,6 +149,16 @@ const isFolderAt = (root: string, path: string): boolean => statSync(join(root, 
 function textIn(root: string, path: string): string {
   if (!isInside(real(join(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
   return readText(join(root, path));
+}
+
+// What an older TOW or plugin left, also when it can't be read. An empty dictionary is the plugin's first one.
+function olderFiles(root: string): string[] {
+  const names = ['tow.json', 'Tag-Dictionary.json', 'Tag-Dictionary.md', 'Category-Dictionary.md', ...['config.json', 'tags.md', 'categories.md', 'tag-dictionary.json', 'category-dictionary.json'].map(name => `.tow/${name}`)];
+  return names.filter(name => {
+    const path = join(root, name);
+    if (!lstatSync(path, { throwIfNoEntry: false })) return false;
+    try { return !/^\s*\{\s*\}\s*$/.test(readFileSync(path, 'utf8')); } catch { return true; }
+  });
 }
 
 // TOW 0.5.0 kept its files in .tow/, which Obsidian Sync leaves out.
