@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// tow launcher of tag-ontology-wiki, format 1. `tow install` copied it here; `tow uninstall --apply` removes it.
+// It has no features: it runs the newest TOW plugin that an agent installed, so an update of the plugin updates `tow`.
+// Set TOW_HOME to a TOW folder to run that one. Only import() is used, so that it runs as CommonJS and as a module.
+(async () => {
+  const { existsSync, readFileSync, readdirSync } = await import('node:fs');
+  const { homedir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const fail = message => { console.error(`tow: ${message}`); process.exit(2); };
+  if (Number(process.versions.node.split('.')[0]) < 22) fail(`Node.js 22.18 or newer is needed, this is ${process.version}`);
+
+  const env = process.env, home = homedir(), cached = ['plugins', 'cache', 'tag-ontology-wiki', 'tow'];
+  const versionsIn = folder => {
+    try { return readdirSync(folder).map(name => join(folder, name)); } catch { return []; }
+  };
+  const folders = env.TOW_HOME ? [env.TOW_HOME] : [
+    ...versionsIn(join(env.CLAUDE_CONFIG_DIR || join(home, '.claude'), ...cached)),
+    ...versionsIn(join(env.CODEX_HOME || join(home, '.codex'), ...cached)),
+    join(home, '.gemini', 'config', 'plugins', 'tow'),
+  ];
+  const found = [];
+  for (const folder of folders) {
+    const program = join(folder, 'scripts', 'tow.js');
+    // Claude Code marks a version it no longer uses.
+    if (!existsSync(program) || existsSync(join(folder, '.orphaned_at'))) continue;
+    try {
+      const version = String(JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8')).version).split('.').map(part => parseInt(part, 10) || 0);
+      found.push({ program, version });
+    } catch { /* A half-written installation is skipped. */ }
+  }
+  const [newest] = found.sort((a, b) => b.version[0] - a.version[0] || b.version[1] - a.version[1] || b.version[2] - a.version[2]);
+  if (!newest) {
+    fail(env.TOW_HOME ? `TOW_HOME has no scripts/tow.js and plugin.json: ${env.TOW_HOME}`
+      : 'no TOW plugin 0.8.0 or newer is installed; install or update the TOW plugin in your agent');
+  }
+  process.argv[1] = newest.program;
+  await import(pathToFileURL(newest.program).href);
+})().catch(error => { console.error(`tow: ${error && error.message || error}`); process.exitCode = 70; });

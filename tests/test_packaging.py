@@ -104,8 +104,9 @@ def test_distribution_declares_local_execution_and_bundles_a_valid_icon() -> Non
         assert (ROOT / manifest[key]).read_bytes() == image
 
 
-def test_distribution_pins_an_exact_published_cli_version() -> None:
-    assert re.fullmatch(r"npx --yes tag-ontology@\d+\.\d+\.\d+", tow.DEFAULT_CLI)
+def test_distribution_pins_an_exact_published_core_version() -> None:
+    package = json.loads((ROOT / "cli/package.json").read_text())
+    assert re.fullmatch(r"\d+\.\d+\.\d+", package["devDependencies"]["tag-ontology"])
 
 
 def test_codex_marketplace_points_at_the_complete_package() -> None:

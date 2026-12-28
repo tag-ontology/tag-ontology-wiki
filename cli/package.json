@@ -1,0 +1,18 @@
+{
+  "name": "tow-cli",
+  "private": true,
+  "description": "Source of scripts/tow.js, the agent CLI that the TOW plugin ships.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc && node build.mjs --check",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "esbuild": "0.25.5",
+    "tag-ontology": "0.8.0",
+    "typescript": "5.8.3"
+  }
+}

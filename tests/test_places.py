@@ -10,6 +10,7 @@ import tow_core
 from tow_core import (
     ConfigError,
     is_legacy_vault,
+    project_home,
     read_user_config,
     resolve_project,
     resolve_vault,
@@ -426,6 +427,36 @@ def test_exclusive_atomic_write_fallback_refuses_a_target_created_after_the_init
         tow_core.write_text_atomic(path, "replacement", exclusive=True)
 
     assert path.read_text(encoding="utf-8") == "original"
+
+
+def linked_worktree(tmp_path: Path) -> tuple[Path, Path]:
+    """A project that keeps .tow/ out of Git, and a worktree of it."""
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    (main / ".tow").mkdir(parents=True)
+    (main / ".tow/config.json").write_text('{"kind": "project"}')
+    (main / ".tow/.gitignore").write_text("*\n")
+    (main / "docs").mkdir()
+    (main / "docs/a.md").write_text("# A\n")
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for args in (
+        ["init", "-q"],
+        ["add", "."],
+        [*identity, "commit", "-qm", "x"],
+        ["worktree", "add", "-q", str(linked)],
+    ):
+        subprocess.run(["git", "-C", str(main), *args], check=True, capture_output=True)
+    return main.resolve(), linked.resolve()
+
+
+def test_a_worktree_uses_the_metadata_of_the_folder_it_was_made_from(tmp_path: Path) -> None:
+    main, linked = linked_worktree(tmp_path)
+    assert not (linked / ".tow").exists()
+    assert resolve_project(linked / "docs", None) == linked
+    assert project_home(linked) == main
+    assert project_home(main) == main
+    (linked / ".tow").mkdir()
+    (linked / ".tow/config.json").write_text('{"kind": "project"}')
+    assert project_home(linked) == linked
 
 
 def test_shared_plumbing_remains_importable_from_tow() -> None:

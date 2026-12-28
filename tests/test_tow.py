@@ -1,4 +1,5 @@
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -495,28 +496,10 @@ def test_workflow_root_folders_reject_nested_paths(key: str, value: str) -> None
 # tag-ontology arguments
 
 
-def test_default_cli_is_pinned_to_an_exact_version() -> None:
-    assert tow_core.DEFAULT_CLI == "npx --yes tag-ontology@0.8.0"
-
-
-def test_run_cli_turns_off_npm_retries_unless_the_user_set_them(monkeypatch: pytest.MonkeyPatch) -> None:
-    code = "import os; print(os.environ.get('npm_config_fetch_retries'))"
-    monkeypatch.setenv("TOW_TAG_ONTOLOGY", f"{shlex.quote(sys.executable)} -c {shlex.quote(code)}")
-    monkeypatch.delenv("npm_config_fetch_retries", raising=False)
-
-    assert tow_core.run_cli([], capture=True).stdout == "0\n"
-
-    monkeypatch.setenv("npm_config_fetch_retries", "3")
-    assert tow_core.run_cli([], capture=True).stdout == "3\n"
-
-
-def test_run_cli_explains_a_network_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    code = "import sys; sys.stderr.write('npm error code ENOTFOUND\\n'); sys.exit(1)"
-    monkeypatch.setenv("TOW_TAG_ONTOLOGY", f"{shlex.quote(sys.executable)} -c {shlex.quote(code)}")
-
-    result = tow_core.run_cli([], capture=True)
-
-    assert result.stderr.startswith(tow_core.NETWORK_HINT)
+def test_default_cli_is_the_one_in_the_plugin(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TOW_TAG_ONTOLOGY", raising=False)
+    assert "npx" not in tow_core.DEFAULT_CLI
+    assert re.fullmatch(r"\d+\.\d+\.\d+\n", tow_core.run_cli(["--version"], capture=True).stdout)
 
 
 def test_run_cli_leaves_other_failures_alone(monkeypatch: pytest.MonkeyPatch) -> None:
