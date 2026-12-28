@@ -285,3 +285,19 @@ The same three requests, once per host on a Git copy of the synthetic fixture va
 - `codex sandbox` ran the search of a vault and a project; 0.7.0 fails there.
 - Results were compared with 0.7.0 on a copy of a real vault (727 notes) and a project: 304 runs of `search` and `search-tags`, as text and JSON, no difference.
 - With the three agents in a temporary home, `tow update --apply` took Codex 0.179.0 and Antigravity 1.6.4 from 0.7.0 to 0.8.0 after Claude Code 2.1.358 was updated its own way.
+
+### Five skills and `tow set` (2026-12-29)
+
+A synthetic vault with one note that had a line not committed to Git and two typos in its text. Claude Code ran `claude-haiku-5-5` with the candidate as a plugin, Codex ran `gpt-6-luna` (medium) and was pointed at the skill. `tow` was not registered.
+
+| Request | Result |
+| --- | --- |
+| "suggest tags", then "yes, add them", then "now fix the typos" | Both hosts: only the tag lines changed in the second step, and the typos were fixed in the third |
+| "add the tag X", "make a new tag X below Y and add it", "set the status to done" | Haiku: with the first descriptions it edited the file itself in two of two runs. With "use before ANY change" it used the skill in all of the next five |
+| "fix the typos and add the tag" | Haiku: in two runs it tagged first, and the blocked editing tool left the typos. With the order in the description, three of three runs fixed the text first |
+| "merge rag into llm", then "yes" | Haiku questioned the merge, then did it with `tow dict merge`; the note that used the tag followed |
+| "rename the tag, it's agreed" | Luna used `tow dict rename`; the note followed |
+| notes about RAG; the tag `chunkng` | Haiku found both notes with 7 searches, two over the limit, and the misspelled one. Luna found both notes with 2 searches; for the misspelled tag it asked before searching for `chunking` |
+
+- `tow set` was also run on a temporary copy of 727 real notes, one change each. A separate script compared the bytes: no body changed, and no other line of the frontmatter. Renaming 14 tags with `tow dict rename` changed 77 lines, all of them tags.
+- One run each unless noted, on one small note. This shows that the steps are followed, not how well the suggested tags fit.

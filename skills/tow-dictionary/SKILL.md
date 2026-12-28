@@ -1,11 +1,12 @@
 ---
 name: tow-dictionary
 description: >-
-  Use when the user wants to register, rename, merge, describe or look up tags, their aliases and
-  their place under broader tags, or register a category. Renaming and merging also update the
-  frontmatter of the notes; their text is never changed. Triggers: "add this to the tag
-  dictionary", "sync the tag dictionary", "merge duplicate tags", "rename this tag", "where does
-  this tag fit?", "register a category", "import the project's tags".
+  Use before ANY change to the user's tag or category dictionary, even one new tag, instead of
+  editing its JSON file: to register, rename, merge, describe or look up tags, their aliases and
+  broader tags, or to register a category. Renaming and merging also update the frontmatter of
+  the notes, never their text. Triggers: "make a new tag", "add this to the tag dictionary",
+  "sync the tag dictionary", "merge duplicate tags", "rename this tag", "where does this tag
+  fit?", "register a category", "import the project's tags".
 disallowed-tools: Edit Write NotebookEdit
 ---
 
