@@ -26,7 +26,7 @@ export function git(cwd: string, ...args: string[]): string {
 
 // Folders of its own for each test, with a home that has no settings.
 export function place(context: TestContext) {
-  const at = realpathSync(mkdtempSync(join(tmpdir(), 'tow cli ')));
+  const at = (WINDOWS ? realpathSync.native : realpathSync)(mkdtempSync(join(tmpdir(), 'tow cli ')));
   context.after(() => rmSync(at, { recursive: true, force: true, maxRetries: 3 }));
   const home = join(at, 'home');
   mkdirSync(home);

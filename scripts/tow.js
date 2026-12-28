@@ -8168,10 +8168,11 @@ var isFolder = (path) => {
     return false;
   }
 };
+var realPath = process.platform === "win32" ? realpathSync.native : realpathSync;
 var real = (path) => {
   const full = resolve(path);
   try {
-    return realpathSync(full);
+    return realPath(full);
   } catch {
     return full;
   }

@@ -40,10 +40,12 @@ export const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry
 export const isFolder = (path: string): boolean => {
   try { return statSync(path).isDirectory(); } catch { return false; }
 };
-// The path without symbolic links; unlike realpathSync.native it keeps the case it was given, as the notes' paths do.
+// The path without symbolic links. It keeps the case it was given, as the notes' paths do; on Windows it is the full
+// name instead, because a folder can also be given by a short one (RUNNER~1), which Git never prints.
+const realPath = process.platform === 'win32' ? realpathSync.native : realpathSync;
 export const real = (path: string): string => {
   const full = resolve(path);
-  try { return realpathSync(full); } catch { return full; }
+  try { return realPath(full); } catch { return full; }
 };
 export const isInside = (path: string, folder: string): boolean => {
   const from = relative(folder, path);

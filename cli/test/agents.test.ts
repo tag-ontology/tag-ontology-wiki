@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -28,7 +29,7 @@ test('install shows its plan, registers tow once, and uninstall removes it', con
   const { tow, launcher, bin } = setUp(context);
   const shown = tow(['install', '--agents', 'none']);
   assert.equal(shown.code, 0, shown.err);
-  assert.match(shown.out, /would register .*tow\nNothing was changed/s);
+  assert.match(shown.out, /would register .*tow(\.cmd)?\nNothing was changed/s);
   assert.equal(existsSync(bin), false);
   // The program is not in a folder that the launcher knows, so it says that nothing is installed yet.
   assert.match(tow(['install', '--agents', 'none', '--apply']).out, /registered at/);
@@ -100,13 +101,14 @@ fs.writeFileSync(path.join(folder, 'plugin.json'), JSON.stringify({ version }));
 fs.writeFileSync(path.join(folder, 'scripts/tow.js'), 'console.log("' + version + '")');
 `;
   for (const [name, folder, versioned] of [['claude', `.claude/${CACHE}`, true], ['codex', `.codex/${CACHE}`, true], ['agy', '.gemini/config/plugins/tow', false]] as const) {
-    write(bin, { [name]: script(name, folder, versioned) });
+    write(bin, WINDOWS ? { [`${name}.js`]: script(name, folder, versioned), [`${name}.cmd`]: `@node "%~dp0${name}.js" %*\r\n` } : { [name]: script(name, folder, versioned) });
+    if (WINDOWS) continue;
     chmodSync(join(bin, name), 0o755);
   }
   return () => { const file = join(home, 'calls'), text = existsSync(file) ? readFileSync(file, 'utf8') : ''; rmSync(file, { force: true }); return text.trim().split('\n').filter(Boolean); };
 }
 
-test('install and update reach every agent with its own commands', { skip: WINDOWS && 'the stand-in agents are shell scripts' }, context => {
+test('install and update reach every agent with its own commands', context => {
   const { tow, home, bin, start } = setUp(context);
   const calls = agents(home, bin);
   assert.match(tow(['install']).out, /Claude Code: would install TOW with\n {2}claude plugin marketplace add tag-ontology\/tag-ontology-wiki\n/);
@@ -148,4 +150,21 @@ test('it says when typing tow would not find it', { skip: WINDOWS }, context => 
   const other = write(join(at, 'other'), { tow: 'x' });
   writeFileSync(join(other, 'tow'), 'x', { mode: 0o755 });
   assert.match(tow(['install', '--agents', 'none', '--apply'], { PATH: `${other}${delimiter}${PATH}` }).out, /typing tow runs .*other/);
+});
+
+test('PowerShell, cmd and Git Bash find the registered tow', { skip: !WINDOWS }, context => {
+  const { tow, home, at, env, PATH } = setUp(context);
+  // It says every argument, to see that they arrive as they were given.
+  plugin(join(home, '.claude', CACHE, '0.8.0'), '0.8.0', 'console.log(JSON.stringify(process.argv.slice(2))); process.exitCode = 3');
+  tow(['install', '--agents', 'none', '--apply']);
+  const words = ['search', '--body', 'two words', '--where', 'a!=b', '--title=한글'];
+  for (const [shell, args] of [
+    ['powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Restricted', '-Command', "tow search --body 'two words' --where 'a!=b' '--title=한글'; exit $LASTEXITCODE"]],
+    ['cmd.exe', ['/d', '/s', '/c', '"tow search --body "two words" --where "a!=b" "--title=한글""']],
+    ['C:\\Program Files\\Git\\bin\\bash.exe', ['-c', "tow search --body 'two words' --where 'a!=b' '--title=한글'"]],
+  ] as const) {
+    const more = `${PATH}${delimiter}${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0`;
+    const { status, stdout, stderr } = spawnSync(shell, args, { cwd: at, encoding: 'utf8', env: { ...env, PATH: more, Path: more }, windowsVerbatimArguments: shell === 'cmd.exe' });
+    assert.deepEqual([shell, status, stdout.trim()], [shell, 3, JSON.stringify(words)], stderr);
+  }
 });
