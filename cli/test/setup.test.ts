@@ -104,6 +104,24 @@ test('two dictionaries that differ are for the user to settle', context => {
   assert.equal(has('tow/config.json'), false);
 });
 
+test('rules in .tow/ are not left out when tow/ has others', context => {
+  for (const [name, old] of [['tags.md', 'Tag-Dictionary.md'], ['categories.md', 'Category-Dictionary.md']]) {
+    const { no, file, has } = setUp(context, { '.tow/config.json': { kind: 'vault' }, [`.tow/${name}`]: 'mine\n', [`tow/${name}`]: 'other\n', [old!]: 'old\n', '01_Projects/a.md': NOTE });
+    no(/is already there and differs from \.tow\//, 'init', '--apply');
+    assert.equal(file(`tow/${name}`), 'other\n');
+    assert.equal(has('tow/config.json'), false);
+  }
+});
+
+test('settings that can not be read are not passed over', context => {
+  for (const files of [{}, { 'Tag-Dictionary.json': TAGS, '01_Projects/a.md': NOTE }]) {
+    const { no, file, has } = setUp(context, { ...files, 'tow/config.json': '{broken' });
+    no(/tow\/config\.json is there but can't be read/, 'init', '--apply');
+    assert.equal(file('tow/config.json'), '{broken');
+    assert.equal(has('tow/tags.md'), false);
+  }
+});
+
 test('files that are not UTF-8 are neither rewritten nor copied', context => {
   const korean = Buffer.from('b3bb20b1d4c4a20a', 'hex'), files = { 'Tag-Dictionary.json': TAGS, '01_Projects/a.md': NOTE };
   for (const [path, more] of Object.entries({ 'tow/tags.md': { 'Tag-Dictionary.md': 'rule\n' }, 'Tag-Dictionary.md': {}, 'Category-Dictionary.md': {}, 'Tag-Dictionary.json': {}, 'tow.json': {} })) {

@@ -59,6 +59,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   const { root, layout } = vault;
   if (apply) requireInside(vault, cwd, 'init --apply');
   if (scope !== undefined && scope !== 'para' && scope !== 'vault') throw new ConfigError('--scope must be para or vault');
+  if (layout !== 'tow' && isFile(join(root, 'tow/config.json'))) throw new ConfigError('tow/config.json is there but can\'t be read as the settings of a vault ({"kind": "vault"}); correct or remove it first');
   const cfg = readConfig(vault), old = configFile(layout), raw: Json = old !== null && isFile(join(root, old)) ? readObject(join(root, old)) : {};
   if (scope !== undefined && (layout === 'tow' || raw.scope !== undefined) && cfg.scope !== scope) {
     throw new ConfigError(`this vault already has settings; set "scope": "${scope}" in ${old}`);
@@ -86,6 +87,10 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   }
   add('tow/tags.md', { text: starter('tags.md') });
   add('tow/categories.md', { text: starter('categories.md') });
+  // What is there stays. A copy that would differ means two versions of one file, and only the user knows which is right.
+  for (const [path, { text, from }] of files) {
+    if (from !== undefined && isFile(join(root, path)) && !readFileSync(join(root, path)).equals(Buffer.from(text))) throw new ConfigError(`${path} is already there and differs from ${from}; keep one of them, then run this again`);
+  }
   if (older) {
     addRules(root, files, 'Tag-Dictionary.md', 'tow/tags.md');
     addRules(root, files, cfg.categoryDictionary!.endsWith('.md') ? cfg.categoryDictionary! : 'Category-Dictionary.md', 'tow/categories.md');
@@ -100,13 +105,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   const folders = now.scope === 'para' && (!older || scope === 'para') ? [...PARA, 'inbox'].map(key => now[key]!) : [];
   checkTargets(root, folders, [...files.keys()]);
 
-  for (const [path, file] of files) {
-    if (!isFile(join(root, path))) continue;
-    if (file.replaces) continue;
-    // What is there stays. A copy that would differ means two versions of one file, and only the user knows which is right.
-    if (file.from !== undefined && !readFileSync(join(root, path)).equals(Buffer.from(file.text))) throw new ConfigError(`${path} is already there and differs from ${file.from}; keep one of them, then run this again`);
-    files.delete(path);
-  }
+  for (const [path, { replaces }] of files) if (!replaces && isFile(join(root, path))) files.delete(path);
   if (layout === 'plain' && !vaultScope(root, now).length && hasOtherNotes(root, now)) {
     console.error('tow: this vault has notes outside the PARA folders; to keep its folders and search all of them, preview "tow init --scope vault" instead');
   }
@@ -148,7 +147,10 @@ function copyDotFolder(root: string, settings: Json, files: Map<string, File>): 
       const path = `${folder}/${entry.name}`;
       if (entry.isDirectory()) visit(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
-      else if (path !== '.tow/config.json') files.set(path.slice(1), { text: readFileSync(join(root, path)), from: path });
+      else if (path !== '.tow/config.json') {
+        if (/\.(md|json)$/.test(path)) textIn(root, path);
+        files.set(path.slice(1), { text: readFileSync(join(root, path)), from: path });
+      }
     }
   };
   visit('.tow');

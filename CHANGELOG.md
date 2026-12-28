@@ -17,7 +17,7 @@ TOW needs only Node.js now: Python is gone, and every `tow` command runs in one 
 ### Changed & Performance
 
 - **No Python:** Setting up a vault, registering and tagging projects, sending notes and registering categories run in Node.js 22.18 or later.
-- **Older vaults without PARA folders:** `tow init` asks for `--scope vault` or `--scope para` instead of leaving a vault that searches can't read. This is the usual case for a vault that so far only the Obsidian plugin used. `--scope vault` now also works for a vault with its files in `.tow/`, and creates no empty category dictionary.
+- **Older vaults without PARA folders:** `tow init` asks for `--scope vault` or `--scope para` instead of leaving a vault that searches can't read. This is the usual case for a vault that so far only the Obsidian plugin used. `--scope vault` now also works for a vault with its files in `.tow/`, where `tow init` also adds the starter files that were missing, and creates no empty category dictionary.
 
 ### Fixed
 
