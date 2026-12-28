@@ -22,12 +22,20 @@
 | `tow dict show/add/edit/rename/merge/remove/import/category` | 사전을 보고 바꿉니다 |
 | `tow project init/files` | 프로젝트를 등록하고, 문서를 Git 상태별로 보여 줍니다 |
 | `tow send <초안> <위치> --source <원문>` | 볼트에 노트를 만듭니다 |
-| `tow connect`, `tow config`, `tow init`, `tow migrate` | 볼트의 연결, 설정, 파일 |
+| `tow connect`, `tow config`, `tow init` | 볼트의 연결, 설정, 파일. `init`은 옛 볼트의 파일도 이어받음 |
 | `tow install`, `tow update`, `tow uninstall` | `tow` 명령과 모든 에이전트의 TOW |
 
 파일을 바꾸는 명령은 `--apply`를 붙이기 전까지 할 일만 보여 줍니다. `tow help <명령>`에 자세한 설명이 있습니다. 종료 코드: 0은 찾았거나 끝냄, 1은 찾지 못했거나 문제를 알림, 2는 잘못된 사용이나 설정입니다.
 
-`lint`, `find`, `lookup`, `verify-body`, `category add`, `project tag`, `ontology`는 0.8.0 전의 이름입니다. 아직 동작하지만 0.9.0에서 없어지므로 `check`, `search`, `set`, `dict`를 쓰세요.
+0.8.0 전의 이름은 0.9.0에서 없어졌습니다. 실행하면 대신 쓸 명령을 알려 줍니다.
+
+| 전 | 지금 |
+| --- | --- |
+| `lint`, `project status` | `check` |
+| `find`, `lookup` | `search` |
+| `project tag`, `verify-body` | `set` |
+| `ontology`, `category add`, `project concepts` | `dict` |
+| `migrate` | `init` |
 
 ## 아키텍처와 `tow` 명령
 
@@ -39,10 +47,10 @@ tow                       search, vault convention checks, projects, installatio
 your Obsidian vault & coding projects
 ```
 
-- **`tow`:** `scripts/tow.js` 파일 하나이며 Node.js 22.18 이상에서 실행됩니다. `tow help`는 명령 목록을, `tow help <명령>`은 옵션을 보여 줍니다. 검색, 설치, 업데이트는 여기서 처리하고, 나머지 명령은 아직 Python 3.10 이상 표준 라이브러리만 쓰는 `scripts/tow.py`에서 실행됩니다.
+- **`tow`:** `scripts/tow.js` 파일 하나이며 Node.js 22.18 이상에서 실행됩니다. `tow help`는 명령 목록을, `tow help <명령>`은 옵션을 보여 줍니다.
 - **등록:** `tow install --apply`는 `~/.local/bin`에 작은 실행 파일을 둡니다(`tow`, Windows에서는 `tow.cmd`도). 이 파일은 Claude Code, Codex, Antigravity에 설치된 TOW 가운데 가장 새로운 것을 실행합니다. `TOW_HOME=<폴더>`로 다른 사본을 실행할 수 있습니다. `tow uninstall --apply`로 지웁니다.
 - **에이전트:** `tow install`과 `tow update`는 각 에이전트의 공식 플러그인 명령을 실행하며, 먼저 보여 줍니다. `--agents claude,codex,antigravity` 또는 `none`으로 고릅니다.
-- **코어:** `tag-ontology` 0.8.0이 플러그인에 들어 있습니다. `TOW_TAG_ONTOLOGY`를 지정하면 Python 명령이 다른 빌드를 씁니다.
+- **코어:** `tag-ontology` 0.8.0이 플러그인에 들어 있습니다.
 
 ## 주요 파일 및 저장 위치
 

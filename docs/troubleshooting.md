@@ -17,10 +17,10 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
 - **Cause:** The registered command runs the plugin that an agent installed, and none is new enough or it was removed.
 - **Fix:** Update or install the TOW plugin in one agent, then run `tow install --apply` for the others.
 
-## `tow` Says That Node.js or Python Is Missing
+## `tow` Says That Node.js Is Missing or Too Old
 
-- **Cause:** `tow` needs Node.js 22.18 or later. Commands other than search, installation and updates also need Python 3.10 or later.
-- **Fix:** Check `node --version` and `python3 --version` (`py -3 --version` on Windows) in the shell that the agent uses.
+- **Cause:** `tow` needs Node.js 22.18 or later.
+- **Fix:** Check `node --version` in the shell that the agent uses.
 
 ## Vault vs. Project Scope Mismatch
 

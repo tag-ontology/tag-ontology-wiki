@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { place, WINDOWS, write } from './helpers.ts';
+
+const TAGS = { rag: { description: 'RAG', broader: [] } }, NOTE = '---\ntags: [rag]\n---\nx\n';
+
+function setUp(context: TestContext, files: Record<string, unknown>) {
+  const { at, home, tow } = place(context), vault = write(join(at, 'vault'), files);
+  mkdirSync(vault, { recursive: true });
+  const run = (...args: string[]) => tow(vault, ['--root', vault, ...args]);
+  const ok = (...args: string[]) => { const { code, out, err } = run(...args); assert.equal(code, 0, out + err); return out + err; };
+  const no = (message: RegExp, ...args: string[]) => { const { code, out, err } = run(...args); assert.equal(code, 2, out + err); assert.match(err, message); };
+  const file = (path: string) => readFileSync(join(vault, path), 'utf8');
+  return { at, home, tow, vault, ok, no, file, has: (path: string) => existsSync(join(vault, path)) };
+}
+
+test('init shows and then creates the files and PARA folders of a new vault', context => {
+  const { vault, ok, file } = setUp(context, {});
+  assert.match(ok('init'), /would create 01_Projects\/[^]*would create tow\/config\.json\nNothing was changed/);
+  assert.deepEqual(readdirSync(vault), []);
+  ok('init', '--apply');
+  assert.deepEqual(readdirSync(vault).sort(), ['00_Inbox', '01_Projects', '02_Areas', '03_Resources', '04_Archives', 'tow']);
+  assert.deepEqual(readdirSync(join(vault, 'tow')).sort(), ['categories.md', 'category-dictionary.json', 'config.json', 'tag-dictionary.json', 'tags.md']);
+  assert.equal(file('tow/config.json'), '{"kind": "vault"}\n');
+  writeFileSync(join(vault, 'tow/tags.md'), 'mine');
+  assert.equal(ok('init', '--apply'), 'nothing to create\n');
+  assert.equal(file('tow/tags.md'), 'mine');
+});
+
+test('init --scope vault keeps the folders, and dictionaries come only when asked for', context => {
+  const { vault, ok, no, has } = setUp(context, { 'Notes/a.md': NOTE });
+  assert.match(ok('init'), /notes outside the PARA folders/);
+  ok('init', '--scope', 'vault', '--apply');
+  assert.deepEqual(readdirSync(vault).sort(), ['Notes', 'tow']);
+  assert.equal(has('tow/tag-dictionary.json'), false);
+  ok('init', '--dictionaries', '--apply');
+  assert.equal(has('tow/tag-dictionary.json') && has('tow/category-dictionary.json'), true);
+  no(/set "scope": "para" in tow\/config\.json/, 'init', '--scope', 'para');
+  no(/--scope must be/, 'init', '--scope', 'all');
+});
+
+test('init writes only from inside the vault, and to places of the settings', context => {
+  const { at, vault, tow, no, ok, has } = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault', tagDictionary: 'meta/t.json', categoryDictionary: 'meta/c.json' } });
+  assert.match(tow(at, ['--root', vault, 'init', '--apply']).err, /run it inside/);
+  ok('init', '--dictionaries', '--apply');
+  assert.equal(has('meta/t.json') && has('meta/c.json') && !has('tow/tag-dictionary.json'), true);
+  write(vault, { 'tow/config.json': { kind: 'vault', tagDictionary: 'x/one', categoryDictionary: 'x/one' } });
+  no(/for two things/, 'init', '--apply');
+  write(vault, { 'tow/config.json': { kind: 'vault' }, '02_Areas': 'a file' });
+  no(/02_Areas should be a folder/, 'init', '--apply');
+  assert.equal(has('01_Projects'), false, 'nothing is made before everything was looked at');
+});
+
+test('init does not follow links out of the vault', { skip: WINDOWS }, context => {
+  const { at, vault, no } = setUp(context, {}), out = join(at, 'out');
+  mkdirSync(out);
+  symlinkSync(out, join(vault, 'tow'));
+  no(/leads out/, 'init', '--apply');
+  assert.deepEqual(readdirSync(out), []);
+});
+
+test("a vault that only the Obsidian plugin used before 0.10 can be searched after init, and its files stay", context => {
+  const old = JSON.stringify(TAGS), { ok, no, file, has } = setUp(context, { 'Tag-Dictionary.json': old, 'Notes/a.md': NOTE });
+  assert.match(ok('config'), /tow init copies them/);
+  no(/add --scope vault to search every folder/, 'init');
+  assert.match(ok('init', '--scope', 'vault', '--apply'), /created tow\/tag-dictionary\.json from Tag-Dictionary\.json[^]*They can be deleted once/);
+  assert.equal(file('tow/tag-dictionary.json'), old);
+  assert.equal(file('Tag-Dictionary.json'), old);
+  assert.equal(has('01_Projects'), false);
+  assert.match(ok('search', '--tags', 'rag'), /Notes\/a\.md/);
+  assert.equal(ok('init', '--apply'), 'nothing to create\n');
+});
+
+test('the Markdown dictionaries and settings of TOW 0.4 become the new files', context => {
+  const { ok, file, has } = setUp(context, {
+    'tow.json': { projects: 'P', scope: 'vault' }, 'Tag-Dictionary.json': TAGS, 'Tag-Dictionary.md': '---\nupdated: 1\n---\r\n\r\n# Rules\r\n\r\nkeep me\r\n', 'tow/categories.md': 'my own\n',
+    'Category-Dictionary.md': '# Categories\n\n### `ai` — artificial intelligence\n- `ai/rag` : retrieval (RAG)\n- no value\n', 'P/a.md': NOTE,
+  });
+  const out = ok('init', '--apply');
+  assert.match(out, /added the text of Category-Dictionary\.md to tow\/categories\.md/);
+  assert.deepEqual(JSON.parse(file('tow/config.json')), { kind: 'vault', projects: 'P', scope: 'vault' });
+  assert.deepEqual(JSON.parse(file('tow/category-dictionary.json')), { ai: { description: 'artificial intelligence' }, 'ai/rag': { description: 'retrieval (RAG)' } });
+  assert.match(file('tow/tags.md'), /^# Concept tags[^]*\n\n## Moved from Tag-Dictionary\.md\n\n# Rules\n\nkeep me\n$/);
+  assert.match(file('tow/categories.md'), /^my own\n\n## Moved from Category-Dictionary\.md\n\n# Categories/);
+  assert.equal(has('Category-Dictionary.md') && has('tow.json'), true);
+  assert.match(ok('config'), /"projects": "P"/);
+});
+
+test('a vault with its files in .tow/ gets them in tow/', context => {
+  const { ok, file, has } = setUp(context, {
+    '.tow/config.json': { kind: 'vault', tagDictionary: '.tow/mine.json', inbox: 'In' }, '.tow/mine.json': TAGS, '.tow/tags.md': 'rules\n', '.tow/sub/x.txt': 'x', '01_Projects/a.md': NOTE,
+  });
+  ok('init', '--apply');
+  assert.deepEqual(JSON.parse(file('tow/config.json')), { kind: 'vault', tagDictionary: 'tow/mine.json', inbox: 'In' });
+  assert.deepEqual([file('tow/mine.json'), file('tow/tags.md'), file('tow/sub/x.txt')], [file('.tow/mine.json'), 'rules\n', 'x']);
+  assert.equal(has('In'), false, 'no folder is made in a vault that has its own');
+});
+
+test('two dictionaries that differ are for the user to settle', context => {
+  const { no, has } = setUp(context, { 'Tag-Dictionary.json': TAGS, 'tow/tag-dictionary.json': { ai: { description: 'AI', broader: [] } }, '01_Projects/a.md': NOTE });
+  no(/tow\/tag-dictionary\.json is already there and differs from Tag-Dictionary\.json/, 'init', '--apply');
+  assert.equal(has('tow/config.json'), false);
+});
+
+test("the plugin's empty first dictionary is not taken for an older vault", context => {
+  const { ok, file } = setUp(context, { 'Tag-Dictionary.json': '{\n}\n' });
+  assert.match(ok('init', '--scope', 'vault', '--dictionaries', '--apply'), /you can delete the old one/);
+  assert.equal(file('tow/tag-dictionary.json'), '{\n}\n');
+});
+
+test('connect shows, previews and saves the vault of the user', context => {
+  const { at, home, vault, tow } = setUp(context, { 'tow/config.json': { kind: 'vault' } }), saved = join(home, '.tow/config.json');
+  assert.equal(tow(at, ['connect']).out, 'not connected\n');
+  assert.match(tow(at, ['connect', 'vault']).out, /would connect not connected → /);
+  assert.equal(existsSync(saved), false);
+  assert.equal(tow(at, ['connect', 'vault', '--apply']).code, 0);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')), { kind: 'user', vault });
+  assert.equal(tow(at, ['connect']).out, `connected: ${vault} (from ~/.tow/config.json)\n`);
+  assert.match(tow(at, ['connect', 'home', '--apply']).err, /not a TOW vault yet/);
+  const other = write(join(at, 'other'), { 'tow/config.json': { kind: 'vault' } });
+  assert.match(tow(at, ['connect'], { TOW_VAULT: other }).out, /other \(from TOW_VAULT/);
+  assert.match(tow(at, ['connect', 'vault'], { TOW_VAULT: other }).err, /still overrides/);
+  assert.match(tow(at, ['config']).err, /\(from user, tow\)/);
+});
+
+test('config prints the settings and says when the plugin uses another dictionary', context => {
+  const { vault, tow, ok } = setUp(context, { 'tow/config.json': { kind: 'vault', inbox: 'In' } });
+  const settings = JSON.parse(tow(vault, ['config']).out) as Record<string, string>;
+  assert.equal(settings.inbox, 'In');
+  assert.equal(settings.tagDictionary, 'tow/tag-dictionary.json');
+  assert.match(ok('config'), /plugin settings not checked/);
+  const plugin = (settings: object) => { write(vault, { '.obsidian/plugins/tag-ontology/data.json': settings }); return ok('config'); };
+  assert.match(plugin({ dictionaryPath: 'x.json', dictionaryPathExplicit: true }), /plugin uses x\.json/);
+  assert.doesNotMatch(plugin({ dictionaryPath: 'x.json', dictionaryPathExplicit: false }), /warning/);
+});
+
+test('names from before 0.8.0 are gone and say what to use', context => {
+  const { vault, tow } = setUp(context, { 'tow/config.json': { kind: 'vault' } });
+  for (const [old, now] of [['lint', 'tow check'], ['find ai', 'tow search --where'], ['lookup rag', 'tow search --tags'], ['category add a b', 'tow dict category'], ['verify-body a b', 'tow set'], ['ontology check', 'tow dict'], ['migrate', 'tow init'], ['project tag -', 'tow set'], ['project status', 'tow check'], ['project concepts x', 'tow dict import'], ['help lint', 'tow check']] as const) {
+    const { code, out, err } = tow(vault, old.split(' '));
+    assert.equal(code, 2, old);
+    assert.equal(out, '');
+    assert.ok(err.includes('is gone since 0.9.0') && err.includes(now), err);
+  }
+  assert.match(tow(vault, ['nothing']).err, /unknown command: nothing/);
+  assert.match(tow(vault, ['project', 'x']).err, /needs init or files/);
+  for (const name of ['connect', 'config', 'init', 'project', 'send', 'set', 'check', 'dict', 'search', 'search-tags', 'install', 'update', 'uninstall']) {
+    assert.match(tow(vault, ['help', name]).out, /^Usage: tow/, name);
+    assert.equal(tow(vault, [name, '--help']).out, tow(vault, ['help', name]).out);
+  }
+});

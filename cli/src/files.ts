@@ -1,5 +1,5 @@
 // Which documents a search may read: the vault's scope, the project's scope, and what Git ignores.
-import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ConfigError, git, isFolder, PARA, readObject, real, requireProject, type Config, type GitResult, type Project } from './places.ts';
 
@@ -29,6 +29,8 @@ function walk(root: string, enter: (path: string) => boolean): string[] {
   visit('');
   return found;
 }
+
+export const visibleNotes = (root: string): string[] => walk(root, () => true).sort(byCodeUnit);
 
 // null when Git's ignore rules can't be known, so that no private note is read.
 export function vaultFiles(root: string, cfg: Config): string[] | null {
@@ -86,11 +88,7 @@ export function projectFiles(project: Project): ProjectFiles {
   const files = walk(project.root, path => !excluded(path))
     .filter(path => !excluded(path) && (!scope.length || scope.some(doc => path === doc || path.startsWith(`${doc}/`))))
     .sort(byCodeUnit);
-  const top = git(project.root, 'rev-parse', '--show-toplevel');
-  if (!top?.ok || !top.out.trim()) {
-    if (!insideGit(project.root)) return { tracked: [], other: files };
-    throw new ConfigError(`Git failed for project ${project.root} (${top?.error || 'git executable is unavailable'}); repair Git access before continuing`);
-  }
+  if (gitTop(project.root) === null) return { tracked: [], other: files };
   const tracked = git(project.root, 'ls-files', '-z');
   if (!tracked?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(tracked)}`);
   const known = new Set(names(tracked.out));
@@ -99,6 +97,62 @@ export function projectFiles(project: Project): ProjectFiles {
   if (!others?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(others)}`);
   const loose = new Set(names(others.out));
   return { tracked: files.filter(path => known.has(path)), other: files.filter(path => !known.has(path) && loose.has(path)) };
+}
+
+// The checkout around a project; null when there is none. One that Git refuses is an error, so that nothing private is
+// taken for a file of the project.
+export function gitTop(root: string): string | null {
+  const top = git(root, 'rev-parse', '--show-toplevel');
+  if (top?.ok && top.out.trim()) return top.out.trim();
+  if (!insideGit(root)) return null;
+  throw new ConfigError(`Git failed for project ${root} (${top?.error || 'git executable is unavailable'}); repair Git access before continuing`);
+}
+
+export function isIgnored(root: string, path: string): boolean {
+  const result = git(root, 'check-ignore', '-q', path);
+  if (result?.status === 0 || result?.status === 1) return result.status === 0;
+  throw new ConfigError(`Git failed while looking for ignore rules: ${problem(result)}`);
+}
+
+export function trackedFiles(root: string, path: string): string[] {
+  if (gitTop(root) === null) return [];
+  const result = git(root, '--literal-pathspecs', 'ls-files', '-z', '--', path);
+  if (!result?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(result)}`);
+  return names(result.out);
+}
+
+// `tow project files`: names only, with their Git status, so that the user can choose what may be read.
+export function listProject(project: Project): number {
+  const { tracked, other } = projectFiles(project), inGit = gitTop(project.root) !== null;
+  const listed = inGit ? git(project.root, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard') : null;
+  if (inGit && !listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
+  const ignored = new Set(names(listed?.out ?? ''));
+  for (const path of tracked) console.log(`tracked ${path}`);
+  for (const path of other) if (!ignored.has(path)) console.log(`untracked ${path}`);
+  for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);
+  return 0;
+}
+
+// ---- Writing
+
+export function replaceFile(file: string, content: string | Buffer): void {
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, content, { flag: 'wx' });
+    renameSync(temporary, file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+// Never over a file that is there, also when it appeared meanwhile.
+export function createFile(file: string, content: string | Buffer): void {
+  try {
+    writeFileSync(file, content, { flag: 'wx' });
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) rmSync(file, { force: true });
+    throw error;
+  }
 }
 
 const problem = (result: GitResult | null): string => result === null ? 'git executable is unavailable' : result.error || 'git failed';

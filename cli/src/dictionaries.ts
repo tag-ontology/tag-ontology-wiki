@@ -56,17 +56,40 @@ export function freeTag(given: string): string {
   return tag;
 }
 
+// Entries of the vault that a project's tags need, with everything above them.
+export function fromVault(vault: RawDictionary, project: RawDictionary, tags: readonly string[]): RawDictionary {
+  const added: RawDictionary = {}, pending = [...tags];
+  while (pending.length) {
+    const tag = pending.pop()!;
+    if (Object.hasOwn(added, tag) || nameOf(project, tag) !== undefined || !Object.hasOwn(vault, tag)) continue;
+    added[tag] = structuredClone(vault[tag]!);
+    pending.push(...added[tag]!.broader ?? []);
+  }
+  for (const entry of Object.values(added)) {
+    // The other dictionary can know a tag by a name that is an alias here.
+    const here = (tag: string) => Object.hasOwn(added, tag) ? tag : nameOf(project, tag);
+    if (entry.broader) entry.broader = [...new Set(entry.broader.map(tag => here(tag) ?? tag))];
+    const related = [...new Set(entry.related?.flatMap(tag => here(tag) ?? []) ?? [])];
+    if (related.length) entry.related = related; else delete entry.related;
+  }
+  return added;
+}
+
 // null when the vault has no category dictionary: category is then a property like any other.
 export function readCategories(vault: Vault, cfg: Config): Set<string> | null {
   const file = join(vault.root, cfg.categoryDictionary!);
   if (!isFile(file)) return null;
   if (file.endsWith('.json')) return new Set(Object.keys(readObject(file)));
   try {
-    return new Set([...readFileSync(file, 'utf8').matchAll(/^(?:- |### )`([^`]+)`/gm)].map(found => found[1]!));
+    return new Set(Object.keys(categoriesIn(readFileSync(file, 'utf8'))));
   } catch (error) {
     throw new ConfigError(`can't read ${file}: ${messageOf(error)}`);
   }
 }
+
+// The category dictionary of TOW 0.4 was a Markdown list.
+export const categoriesIn = (markdown: string): Record<string, { description: string }> =>
+  Object.fromEntries([...markdown.matchAll(/^(?:- |### )`([^`]+)`(.*)$/gm)].map(([, value, rest]) => [value!, { description: rest!.replace(/^[\s:—-]+/, '').trim() }]));
 
 export function knownCategory(categories: Set<string>, value: string): string {
   if (categories.has(value)) return value;

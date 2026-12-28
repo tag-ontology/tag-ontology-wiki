@@ -1,14 +1,14 @@
 // `tow dict`: the tag dictionary of the vault, or of the project the command runs in. Renaming and merging also change
 // the tags of the notes or documents that use them; the text of a note is never changed.
-import { accessSync, constants, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { draftOf, emptyDraft, isKebabName, planChanges, serialize, type Change as DictionaryChange, type Draft, type EntryDiff, type RawDictionary } from 'tag-ontology';
 import { readDictionary, readNotes, writeDictionary } from 'tag-ontology/vault';
-import { aliasesOf, DOCUMENTS, freeTag, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
-import { plainFiles, vaultFiles } from './files.ts';
+import { aliasesOf, DOCUMENTS, freeTag, fromVault, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
+import { plainFiles, replaceFile, vaultFiles } from './files.ts';
 import { itemsOf, readNote, setProperty, writeNote, type NoteFile } from './note.ts';
 import { ConfigError, isInside, messageOf, readConfig, readObject, real, requireProject, type Config, type Project, type Vault } from './places.ts';
-import type { Change } from './set.ts';
+import { requireInside, type Change } from './set.ts';
 
 export interface Target {
   // Which dictionary is written; `vaultTags` are the vault's when the target is a project.
@@ -64,25 +64,6 @@ function diffLines(diff: EntryDiff[]): string[] {
     return [`~ ${item.tag}`, ...fields.filter(field => JSON.stringify(item.before[field]) !== JSON.stringify(item.after[field]))
       .map(field => `    ${field}: ${text(item.before[field])} → ${text(item.after[field])}`)];
   });
-}
-
-// Entries of the vault that a project's tags need, with everything above them, as `project tag` adds them.
-function fromVault(vault: RawDictionary, project: RawDictionary, tags: readonly string[]): RawDictionary {
-  const added: RawDictionary = {}, pending = [...tags];
-  while (pending.length) {
-    const tag = pending.pop()!;
-    if (Object.hasOwn(added, tag) || nameOf(project, tag) !== undefined || !Object.hasOwn(vault, tag)) continue;
-    added[tag] = structuredClone(vault[tag]!);
-    pending.push(...added[tag]!.broader ?? []);
-  }
-  for (const entry of Object.values(added)) {
-    // The other dictionary can know a tag by a name that is an alias here.
-    const here = (tag: string) => Object.hasOwn(added, tag) ? tag : nameOf(project, tag);
-    if (entry.broader) entry.broader = [...new Set(entry.broader.map(tag => here(tag) ?? tag))];
-    const related = [...new Set(entry.related?.flatMap(tag => here(tag) ?? []) ?? [])];
-    if (related.length) entry.related = related; else delete entry.related;
-  }
-  return added;
 }
 
 export interface Request { command: 'add' | 'edit' | 'rename' | 'merge' | 'remove' | 'show' | 'import'; words: string[]; changes: Change[]; alias: boolean; apply: boolean }
@@ -211,15 +192,6 @@ function all(writes: Write[]): void {
     throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `These were changed before that and could not be put back: ${stuck.map(write => write.file).join(', ')}` : 'All other files are as they were'}`);
   }
 }
-function replaceFile(file: string, content: string | Buffer): void {
-  const temporary = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporary, content, { flag: 'wx' });
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
 
 function merging(tags: RawDictionary, from: string, to: string, alias: boolean): DictionaryChange[] {
   const source = draftOf(tags, from), target = draftOf(tags, to), not = (...names: string[]) => (tag: string) => !names.includes(tag);
@@ -315,4 +287,23 @@ export function changedInVault(vault: RawDictionary, project: RawDictionary): { 
     return now === undefined ? [] : [`${tag}: the vault calls it ${now}; tow dict rename ${tag} ${now} follows it`];
   });
   return { renamed, differ };
+}
+
+// `tow dict category`: a new entry in the vault's category dictionary.
+export function addCategory(vault: Vault, cwd: string, words: string[], apply: boolean): number {
+  const [value, description] = words, file = join(vault.root, readConfig(vault).categoryDictionary!);
+  if (value === undefined || !description?.trim() || words.length !== 2) throw new ConfigError('dict category needs a value and what it means: tow dict category ai/rag "Retrieval-augmented generation"');
+  if (apply) requireInside(vault, cwd, 'dict category');
+  if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
+  if (!file.endsWith('.json')) throw new ConfigError('the category dictionary is a Markdown file of an older TOW; tow init makes the new one from it');
+  if (!existsSync(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);
+  const before = readFileSync(file, 'utf8'), entries = readObject(file);
+  if (Object.hasOwn(entries, value)) throw new ConfigError(`${value} is already in the category dictionary`);
+  if (apply) {
+    if (readFileSync(file, 'utf8') !== before) throw new ConfigError('the dictionary changed while this ran; run the command again');
+    replaceFile(file, serialize({ ...entries, [value]: { description } } as unknown as RawDictionary));
+  }
+  console.log(`${apply ? 'added' : 'would add'} ${JSON.stringify(value)}: ${description}`);
+  if (!apply) console.log('Nothing was changed. Add --apply to do this.');
+  return 0;
 }

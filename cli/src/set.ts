@@ -1,10 +1,10 @@
 // `tow set`: changes chosen frontmatter values of vault notes, and the tags of project documents in .tow/.
-import { readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import type { RawDictionary } from 'tag-ontology';
 import { readFrontmatter } from 'tag-ontology/vault';
 import { DOCUMENTS, freeTag, joinTags, knownCategory, knownTag, projectTags, readCategories, vaultTags } from './dictionaries.ts';
 import { itemsOf, propertyOf, readNote, setProperty, writeNote, type Items, type NoteFile } from './note.ts';
+import { tagDocuments } from './projects.ts';
 import { ConfigError, isInside, readConfig, readObject, real, requireProject, type Project, type Vault } from './places.ts';
 
 export interface Change { kind: 'add' | 'remove' | 'set'; name: string; value?: string }
@@ -97,8 +97,7 @@ export function setInVault(vault: Vault, cwd: string, paths: string[], changes: 
   return 0;
 }
 
-// Tags of project documents. `tag` runs tow.py's `project tag`, which adds missing concepts, with the whole tag lists.
-export function setInProject(project: Project, vault: RawDictionary | null, cwd: string, paths: string[], changes: Change[], tag: (changes: string) => number): number {
+export function setInProject(project: Project, vault: RawDictionary | null, cwd: string, paths: string[], changes: Change[], apply: boolean): number {
   requireProject(project);
   if (changes.some(change => change.name !== 'tags' || change.value === undefined || change.kind === 'set')) {
     throw new ConfigError('project documents are not edited: only their tags change, in .tow/, with --add tags=… and --remove tags=…');
@@ -116,13 +115,11 @@ export function setInProject(project: Project, vault: RawDictionary | null, cwd:
     }
     documents[path] = tags;
   }
-  return tag(JSON.stringify({ documents, concepts: {} }));
+  return tagDocuments(project, vault, documents, apply);
 }
 
 // A note that is sent to the vault has only tags and categories that the vault knows, by their own names.
-export function checkDraft(vault: Vault, draft: string): void {
-  let text: string;
-  try { text = readFileSync(draft, 'utf8'); } catch { return; } // tow.py says what is wrong with the file.
+export function checkDraft(vault: Vault, text: string): void {
   const { frontmatter, error } = readFrontmatter(text), rules = rulesOf(vault);
   if (error) throw new ConfigError(`the draft's frontmatter can't be read: ${error}`);
   for (const [name, known] of [['tags', rules.tag], ['category', rules.category]] as const) {

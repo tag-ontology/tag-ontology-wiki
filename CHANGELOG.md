@@ -4,6 +4,27 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-29
+
+TOW needs only Node.js now: Python is gone, and every `tow` command runs in one program. Contains `tag-ontology` 0.8.0.
+
+### Breaking Changes
+
+- **Old command names are gone:** `lint`, `find`, `lookup`, `verify-body`, `category add`, `project tag`, `project status`, `project concepts` and `ontology`, as 0.8.0 announced. Each says what to use instead.
+- **`tow migrate` is part of `tow init`:** In a vault with files of an older TOW or plugin, `tow init` makes the files in `tow/` from them. It never deletes the old ones, so `--remove-legacy` is gone; it names those that you can delete.
+- **`tow check` in a project exits with 1 when it finds something,** as it does in a vault. Before, changed documents and unknown tags still gave 0.
+
+### Changed & Performance
+
+- **No Python:** Setting up a vault, registering and tagging projects, sending notes and registering categories run in Node.js 22.18 or later.
+- **Older vaults without PARA folders:** `tow init` asks for `--scope vault` or `--scope para` instead of leaving a vault that searches can't read. This is the usual case for a vault that so far only the Obsidian plugin used.
+
+### Fixed
+
+- **Two dictionaries in one vault:** When `tow/` already has a dictionary with other contents than the old one, `tow init` stops and names both.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.8.0...v0.9.0)
+
 ## 0.8.0 — 2026-12-29
 
 TOW now does one thing: your agents use your tags, categories and frontmatter, and leave the text of your notes alone. Five skills replace twelve, and one `tow` command works in every agent. Contains `tag-ontology` 0.8.0.

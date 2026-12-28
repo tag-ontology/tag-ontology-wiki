@@ -13,7 +13,7 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/dist/cli/main.js" uv run p
 
 CI는 Node.js 22에서 배포된 0.2.0을 대상으로 별도 작업에서 실행합니다.
 
-[`test_cli_integration.py`](../../tests/test_cli_integration.py)는 테스트마다 [합성 볼트](../../tests/fixtures/vault)를 새 임시 디렉터리에 복사해 다음을 검사합니다.
+[`test_cli_integration.py`](https://github.com/tag-ontology/tag-ontology-wiki/blob/v0.8.0/tests/test_cli_integration.py)는 테스트마다 [합성 볼트](../../tests/fixtures/vault)를 새 임시 디렉터리에 복사해 다음을 검사합니다.
 
 - 사용자 정의 폴더와 사전 설정, 정확한 프론트매터 필터, 대소문자를 가리지 않는 태그, 본문·별칭의 잘못된 일치, 보관 폴더 포함.
 - 별칭 조회, 직접 붙은 노트와 자손까지 포함한 노트의 결과 차이, `usage`와 `show`가 쓰는 노트 범위.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import fs, { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -150,14 +150,18 @@ test('check reports what does not fit the dictionaries, and no fixed values', co
   assert.doesNotMatch(tow(vault, ['check']).out, /category/);
 });
 
-test('a category is registered through dict too, and old command names still work', context => {
-  const { vault, ok, tow } = setUp(context);
+test('a category is registered through dict too', context => {
+  const { vault, ok, no, file } = setUp(context);
+  assert.match(no(['dict', 'category', 'ai/rag', 'x']), /there is no category dictionary/);
   write(vault, { 'tow/category-dictionary.json': {} });
-  mkdirSync(join(vault, 'x'));
+  assert.match(ok(['dict', 'category', 'ai/rag', 'x']), /would add/);
+  assert.equal(file('tow/category-dictionary.json'), '{}');
   ok(['dict', 'category', 'ai/rag', 'Generation from sources', '--apply']);
-  assert.ok(readFileSync(join(vault, 'tow/category-dictionary.json'), 'utf8').includes('ai/rag'));
-  for (const old of [['lint'], ['find', 'ai'], ['lookup', 'rag'], ['ontology', 'check'], ['project', 'status']]) assert.notEqual(tow(vault, old).code, 70, old[0]);
-  assert.equal(existsSync(join(vault, '.tow-tmp')), false);
+  ok(['dict', 'category', '한글', '설명', '--apply']);
+  assert.equal(file('tow/category-dictionary.json'), '{\n"ai/rag": {"description": "Generation from sources"},\n"한글": {"description": "설명"}\n}\n');
+  assert.match(no(['dict', 'category', '한글', 'x', '--apply']), /already in/);
+  for (const wrong of ['a b', '/a', 'a/', 'a//b', '`a`']) assert.match(no(['dict', 'category', wrong, 'x', '--apply']), /is not a category/);
+  assert.match(no(['dict', 'category', 'a']), /needs a value/);
 });
 
 test('a rename that fails halfway puts everything back', { skip: WINDOWS || process.getuid?.() === 0 }, context => {
@@ -211,7 +215,7 @@ test('a dictionary that is saved while the notes are written is not overwritten'
   fs.ftruncateSync = (...args) => { real(...args); if (!saved) { saved = true; write(vault, { 'tow/tag-dictionary.json': mine }); } };
   syncBuiltinESMExports();
   try {
-    assert.throws(() => dict(targetOf('vault', vault, { root: vault, layout: 'tow' }, null), vault, { command: 'rename', words: ['rag', 'gg'], changes: [], alias: true, apply: true }), /the dictionary changed while this ran/);
+    assert.throws(() => dict(targetOf('vault', vault, { root: vault, layout: 'tow', source: '--root' }, null), vault, { command: 'rename', words: ['rag', 'gg'], changes: [], alias: true, apply: true }), /the dictionary changed while this ran/);
   } finally {
     fs.ftruncateSync = real;
     syncBuiltinESMExports();

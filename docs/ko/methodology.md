@@ -76,7 +76,7 @@ updated: 2026-10-19
 | `<프로젝트>/.tow/` | `config.json`(`docs`, `exclude`), 프로젝트의 `tag-dictionary.json`, 문서의 태그를 적는 `documents.json`. Git 워크트리는 원래 폴더의 `.tow/`를 씁니다 |
 | `~/.tow/config.json` 또는 `$TOW_VAULT` | 다른 폴더에서 작업할 때 쓸 내 볼트 |
 
-`tow`는 `--root`, 현재 폴더를 감싼 볼트, `$TOW_VAULT`, `~/.tow/config.json` 순서로 볼트를 찾습니다. Obsidian을 보고 추측하지 않습니다. 이 파일들을 `.tow/`나 볼트 맨 위에 둔 예전 볼트도 그대로 쓸 수 있고, `tow migrate`로 옮길 수 있습니다.
+`tow`는 `--root`, 현재 폴더를 감싼 볼트, `$TOW_VAULT`, `~/.tow/config.json` 순서로 볼트를 찾습니다. Obsidian을 보고 추측하지 않습니다. 이 파일들을 `.tow/`나 볼트 맨 위에 둔 예전 볼트도 그대로 쓸 수 있고, `tow init`이 그것으로 새 파일을 만듭니다.
 
 `tow/config.json`에는 아래 기본값과 다른 것만 적습니다.
 

@@ -13,7 +13,7 @@ TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/dist/cli/main.js" uv run p
 
 CI runs them in a separate job against published 0.2.0 on Node.js 22.
 
-[`test_cli_integration.py`](../tests/test_cli_integration.py) copies the [synthetic vault](../tests/fixtures/vault) into a new temporary directory for each test. It checks:
+[`test_cli_integration.py`](https://github.com/tag-ontology/tag-ontology-wiki/blob/v0.8.0/tests/test_cli_integration.py) copies the [synthetic vault](../tests/fixtures/vault) into a new temporary directory for each test. It checks:
 
 - Custom folder and dictionary settings; exact frontmatter filters, case-insensitive tags, body/alias false positives, and archive inclusion.
 - Alias lookup, direct versus descendant note results, and the note scope used by `usage` and `show`.

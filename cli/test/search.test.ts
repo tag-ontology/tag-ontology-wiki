@@ -246,15 +246,3 @@ test('searching writes nothing, and works where nothing can be written', { skip:
   assert.deepEqual((JSON.parse(stdout) as Result).sources.map(item => item.total), [1, 1]);
   assert.deepEqual(files(), before);
 });
-
-test('other commands run in tow.py, with its output and exit code', context => {
-  const { vault, tow } = setUp(context);
-  const config = tow(vault, ['config']);
-  assert.equal(config.code, 0, config.err);
-  assert.equal((JSON.parse(config.out) as Record<string, string>).projects, 'projects');
-  assert.equal(tow(vault, ['lookup', 'rag']).code, 0);
-  assert.equal(tow(vault, ['verify-body', 'no.md', 'none.md']).code, 2);
-  assert.match(tow(vault, ['help', 'send']).out, /--transformed/);
-  assert.match(tow(vault, ['help', 'search']).out, /--where <name=value>/);
-  assert.deepEqual((JSON.parse(tow(vault, ['ontology', 'check', '--json']).out) as { ok: boolean }).ok, true);
-});

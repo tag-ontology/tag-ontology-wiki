@@ -36,11 +36,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: astral-sh/setup-uv@v10.3.3
       - name: Test what the release will hold
         run: |
-          uv sync --locked
-          uv run pytest
           cd cli
           npm ci
           npm run check
@@ -65,7 +62,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           REF: ${{ inputs.ref || github.sha }}
         run: |
-          python3 .github/scripts/release_assets.py --version "$VERSION" --ref "$REF" --out "$RUNNER_TEMP/dist"
+          node .github/scripts/release-assets.mjs "$VERSION" "$RUNNER_TEMP/dist" "$REF"
           git rev-parse "$REF^{commit}" > "$RUNNER_TEMP/target"
       - name: Create draft release
         env:

@@ -1,4 +1,4 @@
-// Which vault and project a command is about, and the vault's settings. scripts/tow_core.py has the same rules.
+// Which vault and project a command is about, and the vault's settings.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -9,7 +9,7 @@ export class ConfigError extends Error {}
 export class NoVaultError extends ConfigError {}
 
 export type Layout = 'tow' | 'dot' | 'legacy' | 'plain';
-export interface Vault { root: string; layout: Layout }
+export interface Vault { root: string; layout: Layout; source: '--root' | 'ancestor' | 'TOW_VAULT' | 'user' }
 export type Config = Record<string, string>;
 export type Json = Record<string, unknown>;
 
@@ -32,6 +32,7 @@ const DEFAULTS: Config = {
 const dictionariesIn = (folder: string): Config => ({
   ...DEFAULTS, tagDictionary: `${folder}/tag-dictionary.json`, categoryDictionary: `${folder}/category-dictionary.json`,
 });
+export const TOW_DEFAULTS = dictionariesIn('tow');
 
 const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -46,6 +47,10 @@ const realPath = process.platform === 'win32' ? realpathSync.native : realpathSy
 export const real = (path: string): string => {
   const full = resolve(path);
   try { return realPath(full); } catch { return full; }
+};
+// The same for a path that may not exist yet: its folders are followed as far as they do.
+export const realTarget = (path: string): string => {
+  try { return realPath(path); } catch { return dirname(path) === path ? path : join(realTarget(dirname(path)), basename(path)); }
 };
 export const isInside = (path: string, folder: string): boolean => {
   const from = relative(folder, path);
@@ -105,13 +110,15 @@ function* upward(start: string): Generator<string> {
   }
 }
 
-function configuredVault(value: string, cwd: string): Vault {
-  const root = real(resolve(cwd, value.replace(/^~(?=$|[\\/])/, () => homedir())));
+export const expanded = (value: string, cwd: string): string => real(resolve(cwd, value.replace(/^~(?=$|[\\/])/, () => homedir())));
+
+function configuredVault(value: string, cwd: string, source: Vault['source']): Vault {
+  const root = expanded(value, cwd);
   if (!isFolder(root)) throw new ConfigError(`configured vault does not exist or is not a directory: ${root}`);
-  return { root, layout: vaultLayout(root) };
+  return { root, layout: vaultLayout(root), source };
 }
 
-function userVault(): string | null {
+export function userVault(): string | null {
   const path = join(homedir(), '.tow', 'config.json');
   const expected = `invalid user config ${path}: expected {"kind": "user", "vault": <absolute path>}`;
   let raw: unknown;
@@ -129,18 +136,20 @@ function userVault(): string | null {
 
 // --root, then a vault around the current folder, then the personal connection.
 export function resolveVault(cwd: string, root: string | undefined): Vault {
-  if (root !== undefined) return configuredVault(root, cwd);
-  for (const folder of upward(cwd)) if (vaultLayout(folder) !== 'plain') return configuredVault(folder, cwd);
-  const connected = process.env.TOW_VAULT || userVault();
-  if (connected) return configuredVault(connected, cwd);
+  if (root !== undefined) return configuredVault(root, cwd, '--root');
+  for (const folder of upward(cwd)) if (vaultLayout(folder) !== 'plain') return configuredVault(folder, cwd, 'ancestor');
+  if (process.env.TOW_VAULT) return configuredVault(process.env.TOW_VAULT, cwd, 'TOW_VAULT');
+  const connected = userVault();
+  if (connected !== null) return configuredVault(connected, cwd, 'user');
   throw new NoVaultError('no vault found; run tow-setup');
 }
 
+// null for a folder that is not a vault yet.
+export const configFile = (layout: Layout): string | null => ({ tow: 'tow/config.json', dot: '.tow/config.json', legacy: 'tow.json', plain: null })[layout];
+
 export function readConfig({ root, layout }: Vault): Config {
-  const folder = layout === 'tow' ? 'tow' : layout === 'dot' ? '.tow' : null;
-  const defaults = folder === null ? DEFAULTS : dictionariesIn(folder);
-  const file = folder === null ? 'tow.json' : `${folder}/config.json`;
-  if (folder === null && (layout === 'plain' || !existsSync(join(root, file)))) return defaults;
+  const defaults = layout === 'tow' ? TOW_DEFAULTS : layout === 'dot' ? dictionariesIn('.tow') : DEFAULTS, file = configFile(layout);
+  if (file === null || layout === 'legacy' && !existsSync(join(root, file))) return defaults;
   try {
     return loadConfig(JSON.parse(readFileSync(join(root, file), 'utf8')), defaults);
   } catch (error) {
@@ -148,7 +157,7 @@ export function readConfig({ root, layout }: Vault): Config {
   }
 }
 
-function loadConfig(raw: unknown, defaults: Config): Config {
+export function loadConfig(raw: unknown, defaults: Config): Config {
   if (!isRecord(raw)) throw new ConfigError('must be a JSON object');
   const { kind, ...settings } = raw;
   if ('kind' in raw && kind !== 'vault') throw new ConfigError('kind: must be "vault"');
@@ -171,11 +180,11 @@ function loadConfig(raw: unknown, defaults: Config): Config {
 
 // ---- Projects
 
-export interface GitResult { ok: boolean; out: string; error: string }
+export interface GitResult { ok: boolean; status: number | null; out: string; error: string }
 // null when there is no git to run.
 export function git(cwd: string, ...args: string[]): GitResult | null {
   const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: Infinity });
-  return result.error ? null : { ok: result.status === 0, out: result.stdout, error: result.stderr.trim() };
+  return result.error ? null : { ok: result.status === 0, status: result.status, out: result.stdout, error: result.stderr.trim() };
 }
 
 export interface Project {

@@ -1,18 +1,32 @@
 // `tow check`: what doesn't fit the dictionaries. It reads and reports; it changes nothing.
 import { existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { isWellFormed, usage, validate, type Issue } from 'tag-ontology';
+import { isWellFormed, usage, validate, type Issue, type RawDictionary } from 'tag-ontology';
 import { PathError, readDictionary, readNotes } from 'tag-ontology/vault';
-import { readCategories } from './dictionaries.ts';
+import { projectTags, readCategories } from './dictionaries.ts';
+import { changedInVault } from './dict.ts';
 import { GIT_UNAVAILABLE, plainFiles, vaultFiles, vaultScope } from './files.ts';
 import { itemsOf } from './note.ts';
-import { ConfigError, isFolder, readConfig, real, type Vault } from './places.ts';
+import { ConfigError, configFile, isFolder, readConfig, real, type Project, type Vault } from './places.ts';
+import { projectFindings } from './projects.ts';
 import { oneLine } from './text.ts';
+
+export const scopeFix = ({ layout }: Vault): string => layout === 'tow' ? `set "scope": "vault" in ${configFile(layout)}` : 'preview tow init --scope vault';
+
+export function checkProject(project: Project, vault: RawDictionary | null): number {
+  const { renamed, differ } = vault ? changedInVault(vault, projectTags(project)) : { renamed: [], differ: [] };
+  const found = [...projectFindings(project, vault), ...renamed];
+  if (!vault) console.log('The vault has no tag dictionary here, so only the project\'s was compared.');
+  for (const line of found) console.log(line);
+  if (differ.length) console.log(`The project and the vault describe these differently, which can be intended: ${differ.join(', ')}`);
+  if (!found.length) console.log('OK');
+  return found.length ? 1 : 0;
+}
 
 export function checkVault(vault: Vault, cwd: string, given: string[], json: boolean): number {
   const cfg = readConfig(vault), file = join(vault.root, cfg.tagDictionary!);
   if (!given.length && !vaultScope(vault.root, cfg).length) {
-    throw new ConfigError('the search scope is empty (no PARA folders), so no note was read; name notes or folders, or set the scope with tow-setup');
+    throw new ConfigError('the search scope is empty (no PARA folders), so no note was read; name notes or folders, or read every folder: ' + scopeFix(vault));
   }
   const paths = vaultFiles(vault.root, cfg);
   if (paths === null && !given.length) throw new ConfigError(GIT_UNAVAILABLE);

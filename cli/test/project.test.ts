@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { git, place, WINDOWS, write } from './helpers.ts';
+
+const TAGS = {
+  ai: { description: 'AI', broader: [] }, llm: { description: 'LLM', broader: ['ai'] },
+  rag: { description: 'RAG', aliases: ['Retrieval'], broader: ['ai'], related: ['llm'] },
+};
+
+// A connected vault, and a project in Git with a document that is not in Git and one that is ignored.
+function setUp(context: TestContext, inGit = true) {
+  const { at, home, tow } = place(context);
+  const vault = write(join(at, 'vault'), { 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': TAGS, 'tow/tags.md': 'my rules\r\n', '01_Projects/x.md': '# x\n' });
+  const project = write(join(at, 'my project'), { 'a.md': '# a\n', 'docs/한글.md': '# b\n', 'new.md': '# new\n', 'secret.md': 's\n', '.gitignore': 'secret.md\n' });
+  write(home, { '.tow/config.json': { kind: 'user', vault } });
+  if (inGit) {
+    git(project, 'init', '-q');
+    git(project, 'add', 'a.md', 'docs', '.gitignore');
+    git(project, 'commit', '-qm', 'x');
+  }
+  const ok = (args: string[], cwd = project) => { const { code, out, err } = tow(cwd, args); assert.equal(code, 0, out + err); return out; };
+  const no = (args: string[], message: RegExp, cwd = project, code = 2) => { const result = tow(cwd, args); assert.equal(result.code, code, result.out + result.err); assert.match(result.out + result.err, message); };
+  const json = (name: string, root = project) => JSON.parse(readFileSync(join(root, '.tow', name), 'utf8')) as Record<string, { tags?: string[]; sha256?: string }>;
+  return { at, home, tow, vault, project, ok, no, json };
+}
+
+test('init previews, then creates .tow/ with the rules of the vault, and keeps it out of Git', context => {
+  const { project, ok, no } = setUp(context);
+  assert.match(ok(['project', 'init', '--mode', 'local']), /would create \.tow\/config\.json/);
+  assert.equal(existsSync(join(project, '.tow')), false);
+  ok(['project', 'init', '--mode', 'local', '--exclude', 'node_modules', '--exclude', 'old/**', '--apply'], join(project, 'docs'));
+  assert.equal(readFileSync(join(project, '.tow/config.json'), 'utf8'), '{\n  "kind": "project",\n  "exclude": [\n    "node_modules",\n    "old/**"\n  ]\n}\n');
+  assert.equal(readFileSync(join(project, '.tow/tags.md'), 'utf8'), 'my rules\r\n');
+  assert.deepEqual(readdirSync(join(project, '.tow')).sort(), ['.gitignore', 'config.json', 'documents.json', 'tag-dictionary.json', 'tags.md']);
+  assert.doesNotMatch(git(project, 'status', '--short', '-uall'), /\.tow/);
+  no(['project', 'init', '--mode', 'local', '--apply'], /already exists/);
+});
+
+test('shared mode leaves only the tags of loose documents out of Git', context => {
+  const { project, ok, json } = setUp(context);
+  ok(['project', 'init', '--mode', 'shared', '--apply']);
+  assert.match(git(project, 'status', '--short', '-uall'), /\.tow\/config\.json/);
+  ok(['set', 'a.md', 'new.md', 'secret.md', '--add', 'tags=llm', '--apply']);
+  assert.deepEqual(Object.keys(json('documents.json')), ['a.md']);
+  assert.deepEqual(Object.keys(json('documents.local.json')), ['new.md', 'secret.md']);
+  ok(['set', 'secret.md', '--add', 'tags=rag', '--apply']);
+  assert.equal(Object.hasOwn(json('tag-dictionary.json'), 'rag'), false, 'a tag that only a loose document has stays out of the shared dictionary');
+  git(project, 'add', 'new.md');
+  ok(['set', 'new.md', '--add', 'tags=rag', '--apply']);
+  assert.deepEqual(Object.keys(json('documents.json')), ['a.md', 'new.md']);
+  assert.equal(existsSync(join(project, '.tow/documents.local.json')) && Object.hasOwn(json('documents.local.json'), 'new.md'), false);
+  writeFileSync(join(project, '.tow/.gitignore'), '');
+  assert.throws(() => ok(['set', 'secret.md', '--add', 'tags=ai', '--apply']), /doesn't ignore/);
+});
+
+test('init refuses what is not a project, and leaves nothing behind when it fails', context => {
+  const { at, home, vault, project, no, ok } = setUp(context), args = ['project', 'init', '--mode', 'local', '--apply'];
+  no(args, /outside the vault/, vault);
+  no(args, /home folder/, home);
+  no(['project', 'init'], /--mode must be/);
+  write(project, { '.gitignore': '.tow\n' });
+  no(['project', 'init', '--mode', 'shared', '--apply'], /can't be shared/);
+  write(project, { '.gitignore': '!.tow/\n!.tow/**\n', '.tow/old.txt': 'x' });
+  git(project, 'add', '-f', '.tow');
+  no(args, /has files in Git/);
+  assert.deepEqual(readdirSync(join(project, '.tow')), ['old.txt']);
+  const other = write(join(at, 'plain'), { 'a.md': 'x' });
+  ok(args, other);
+  assert.match(ok(['project', 'files'], other), /^untracked a\.md\n$/);
+});
+
+test('files lists names with their Git status, without what is excluded', context => {
+  const { project, ok, no } = setUp(context);
+  no(['project', 'files'], /run tow project init first/);
+  write(project, { '.tow/config.json': { kind: 'project', exclude: ['skip'] }, 'skip/a.md': 'x', '.hidden/a.md': 'x' });
+  assert.equal(ok(['project', 'files']), 'tracked a.md\ntracked docs/한글.md\nuntracked new.md\nignored secret.md\n');
+  write(project, { '.tow/config.json': { kind: 'project', docs: ['docs/'] } });
+  assert.equal(ok(['project', 'files']), 'tracked docs/한글.md\n');
+  writeFileSync(join(project, '.git/HEAD'), 'broken');
+  no(['project', 'files'], /repair Git access/);
+});
+
+test('tagging adds what the tags need from the vault, and no document is written', context => {
+  const { project, ok, no, json } = setUp(context);
+  write(project, { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': { llm: { description: 'my own', broader: [] } }, '.tow/documents.json': { 'docs/한글.md': { tags: ['llm'], sha256: 'x', note: 1 } } });
+  assert.match(ok(['set', 'a.md', '--add', 'tags=Retrieval']), /would add rag to \.tow\/tag-dictionary\.json/);
+  assert.match(ok(['set', 'a.md', '--add', 'tags=Retrieval', '--apply']), /added a\.md to \.tow\/documents\.json/);
+  assert.deepEqual(json('documents.json'), {
+    'a.md': { tags: ['rag'], sha256: createHash('sha256').update('# a\n').digest('hex') }, 'docs/한글.md': { tags: ['llm'], sha256: 'x', note: 1 },
+  });
+  assert.deepEqual(json('tag-dictionary.json'), { ai: TAGS.ai, llm: { description: 'my own', broader: [] }, rag: TAGS.rag });
+  assert.equal(readFileSync(join(project, 'a.md'), 'utf8'), '# a\n');
+  no(['set', 'A.md', '--add', 'tags=ai', '--apply'], /exactly this name/);
+  no(['set', 'gone.md', '--add', 'tags=ai', '--apply'], /exactly this name/);
+  no(['set', '../vault/01_Projects/x.md', '--add', 'tags=ai', '--apply'], /not a \.md document/);
+  assert.match(ok(['set', 'a.md', '--remove', 'tags=rag', '--apply']), /removed a\.md from/);
+});
+
+test('nothing is tagged by a dictionary that has errors', context => {
+  const { project, no } = setUp(context);
+  write(project, { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': { own: { description: 'o', broader: ['nowhere'] } } });
+  no(['set', 'a.md', '--add', 'tags=rag', '--apply'], /has errors/);
+  assert.equal(existsSync(join(project, '.tow/documents.json')), false);
+});
+
+test('check says what changed, moved or has an unknown tag, and exits 1 for it', context => {
+  const { project, ok, no } = setUp(context);
+  ok(['project', 'init', '--mode', 'shared', '--apply']);
+  ok(['set', 'a.md', 'docs/한글.md', '--add', 'tags=rag', '--apply']);
+  assert.match(ok(['check']), /^OK$/m);
+  writeFileSync(join(project, 'a.md'), 'changed\n');
+  renameSync(join(project, 'docs/한글.md'), join(project, 'docs/moved.md'));
+  no(['check'], /stale a\.md\nmissing docs\/한글\.md\n {2}moved\? docs\/moved\.md/, project, 1);
+  write(project, { '.tow/documents.json': { 'new.md': { tags: ['zzz'], sha256: createHash('sha256').update('# new\n').digest('hex') } } });
+  no(['check'], /local-entry-in-shared new\.md\nunknown-tag new\.md zzz/, project, 1);
+});
+
+test('a worktree reads and writes the .tow/ of the folder it was made from', context => {
+  const { at, project, ok, no, json } = setUp(context), tree = join(at, 'tree');
+  ok(['project', 'init', '--mode', 'local', '--apply']);
+  git(project, 'worktree', 'add', '-q', tree);
+  ok(['set', 'a.md', '--add', 'tags=llm', '--apply'], tree);
+  assert.deepEqual(json('documents.json')['a.md']?.tags, ['llm']);
+  assert.equal(existsSync(join(tree, '.tow')), false);
+  no(['project', 'init', '--mode', 'local', '--apply'], /already uses/, tree);
+});
+
+test('send previews, then makes the note with its folders, and never writes over one', context => {
+  const { vault, project, ok, no } = setUp(context), draft = '---\r\ntags: [rag]\r\n---\r\nbody\r\n';
+  write(project, { 's.md': '---\nprivate: x\n---\nbody\r\n', 'd.md': draft, 'other.md': '---\ntags: [rag]\n---\nother\r\n', 'open.md': '---\nbody\r\n' });
+  const args = ['send', 'd.md', '03_Resources/new/n.md', '--source', 's.md'];
+  assert.match(ok(args), /would create 03_Resources\/new\/n\.md/);
+  assert.equal(existsSync(join(vault, '03_Resources')), false);
+  ok([...args, '--apply']);
+  assert.equal(readFileSync(join(vault, '03_Resources/new/n.md'), 'utf8'), draft);
+  no([...args, '--apply'], /already exists/);
+  no(['send', 'other.md', '03_Resources/o.md', '--source', 's.md', '--apply'], /not the text of the source/);
+  ok(['send', 'other.md', '03_Resources/o.md', '--source', 's.md', '--transformed', '--apply']);
+  no(['send', 'open.md', '03_Resources/p.md', '--source', 's.md', '--apply'], /no closing ---/);
+  no(['send', 'gone.md', '03_Resources/p.md', '--source', 's.md', '--apply'], /can't read gone\.md/);
+  no(['send', 'd.md', '03_Resources/p.md'], /--source/);
+  for (const dest of ['../x.md', '01_Projects/../../x.md', '/tmp/x.md', 'Other/x.md', '01_Projects/.h/x.md', '01_Projects/x.txt', '01_Projects', 'x.md']) {
+    no(['send', 'd.md', dest, '--source', 's.md', '--apply'], /note folder/);
+  }
+});
+
+test('send does not follow a link out of the vault', { skip: WINDOWS }, context => {
+  const { at, vault, project, no } = setUp(context), out = join(at, 'out');
+  mkdirSync(out);
+  symlinkSync(out, join(vault, '02_Areas'));
+  write(project, { 's.md': 'x\n' });
+  no(['send', 's.md', '02_Areas/x.md', '--source', 's.md', '--apply'], /leads out/);
+  assert.deepEqual(readdirSync(out), []);
+});

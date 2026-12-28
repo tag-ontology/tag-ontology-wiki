@@ -16,7 +16,7 @@
 
 讓代理使用**你自己的**標籤和類別的外掛程式。它維護一部標籤字典，記錄每個標籤的別名和階層；從中建議標籤，藉由它尋找筆記，並在不更動內文一個字的前提下修改 frontmatter。可在 Obsidian vault 中使用，也可在任何程式專案中使用，支援 Claude Code、Codex 和 Google Antigravity。
 
-> **版本：** 0.8.0。
+> **版本：** 0.9.0。
 
 ## 為什麼開發 TOW？
 
@@ -81,7 +81,6 @@ tow (this plugin)         vault 慣例檢查、代理技能
 - Git，用於從 GitHub 安裝
 - Node.js 22.18 以上版本
 - Obsidian CLI 為選用；原生搜尋需要啟用 CLI，且執行中的應用程式能存取目標 vault。沒有 CLI 時仍可使用檔案搜尋
-- Python 3.10 以上版本，用於搜尋、安裝和更新以外的指令（僅使用標準函式庫）
 
 技能會讀取你限定範圍內的 vault 檔案，並且只套用你核准的變更。你的代理宿主會依照自身的模型及隱私設定處理已開啟筆記的內容。TOW 沒有託管後端；執行指令時不會下載任何內容，檔案存取則由宿主控制。
 
@@ -160,10 +159,9 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 代理使用 `tow` 指令。透過 `tow-setup` 註冊一次後，它一律執行已安裝的外掛程式，因此更新外掛程式就會更新指令。`tow install` 也會將 TOW 安裝到你的其他代理，`tow update` 則更新所有代理中的 TOW；加上 `--apply` 之前，兩者都只顯示計畫。不註冊也可以用 `node <plugin>/scripts/tow.js` 完成相同操作。`tow help` 會列出所有指令。專案指令在專案中執行；指定 vault 時使用 `--root <vault>`。
 
-TOW 0.8.0 和 `tag-ontology` 0.8.0 都沒有 `doctor` 指令。請先執行：
+TOW 0.9.0 和 `tag-ontology` 0.8.0 都沒有 `doctor` 指令。請先執行：
 
 ```bash
-python3 --version
 node --version
 tow --version
 ```
