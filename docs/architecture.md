@@ -17,10 +17,10 @@ skills/<skill>/SKILL.md
   ▼
 scripts/tow.py  (Python 3.10+ stdlib only)
   │  • vault & project scope resolution (tow/ vs .tow/ vs ~/.tow/config.json)
-  │  • unified `tow search` (concepts + titles + headings + text + properties)
+  │  • unified `tow search` (tags + properties + titles + text, ranked by the core)
   │  • byte-exact `verify-body` snapshot verification
   │  • classification lint & starter templates
-  ▼  npx --yes tag-ontology@0.7.0 … --json
+  ▼  npx --yes tag-ontology@0.8.0 … --json
 tag-ontology CLI
   │  deterministic note parsing, hierarchy roll-up, dictionary validation & plan/apply
   ▼
@@ -31,7 +31,7 @@ Obsidian Vault (tow/)  +  Coding Project (.tow/, source files untouched)
 
 1. **Deterministic Core + Model Judgment Split:** The LLM interprets user intent, picks candidate concepts, and explains results; deterministic code (`scripts/tow.py` + `tag-ontology` CLI) executes hierarchy roll-ups, boolean `AND`/`OR`/`NOT` matching, and byte-level body verification.
 2. **Runtime Documentation as Code:** `docs/methodology.md`, `docs/recipe.md`, `docs/preservation.md`, and `docs/post-curation.md` are read at runtime by skills—keeping their paths stable directly under `docs/` is verified by `tests/test_packaging.py`.
-3. **One Search, Few Opens:** `tow-query` runs a single `tow search` query across vault and project scopes and opens only the matched notes needed to answer, avoiding full-vault scanning or embedding pipelines.
+3. **Search Cards, Open Few:** `tow-query` searches the vault and project with `tow search`, searches again when the note cards don't fit, and opens only the notes needed to answer, avoiding full-vault scanning or embedding pipelines.
 4. **Zero Third-Party Python Runtime Dependencies:** `scripts/tow.py` uses only the Python 3.10+ standard library so it runs immediately across macOS, Linux, and Windows hosts without virtualenvs.
 
 For local testing and contributor rules, see [Development](development.md) and [Evaluation](evaluation.md).

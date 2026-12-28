@@ -7,11 +7,11 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
 - **Cause:** Agent hosts cache plugin manifests per session.
 - **Fix:** Start a brand-new Claude Code, Codex, or Antigravity session after installing or updating TOW, then check your host's plugin list to confirm the installed version.
 
-## `npx --yes tag-ontology@0.7.0` Fails or Times Out
+## `npx --yes tag-ontology@0.8.0` Fails or Times Out
 
 - **Cause:** Node.js `< 22.18`, `npx` not on `PATH`, or an unreachable npm registry (TOW disables npm fetch retries by default so offline failures return quickly).
 - **Fix:**
-  1. Run `python3 --version`, `node --version`, and `npx --yes tag-ontology@0.7.0 --version` in your shell.
+  1. Run `python3 --version`, `node --version`, and `npx --yes tag-ontology@0.8.0 --version` in your shell.
   2. If working offline, warm the npm cache once while online or point `TOW_TAG_ONTOLOGY` to a local CLI binary.
 
 ## Vault vs. Project Scope Mismatch
@@ -21,7 +21,7 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
   1. For cross-project + vault search, open your **coding project** as the workspace rather than the vault.
   2. Use `--root <vault>` when invoking `scripts/tow.py` manually to target a specific vault.
 
-## Project Reported Under `unavailable` During `tow-query`
+## Project Reported as `not searched` During `tow-query`
 
 - **Cause:** The Git repository has not been initialized with `.tow/config.json`, or project metadata is missing.
 - **Fix:** This is intentional transparency rather than a crash—run `tow-setup` to register `.tow/` project metadata if you want concept tagging in that repository. Plain search still works without dictionaries.

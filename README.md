@@ -14,15 +14,15 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="readme/README.ko.md">한국어</a> · <a href="readme/README.zh-CN.md">简体中文</a> · <a href="readme/README.zh-TW.md">繁體中文</a> · <a href="readme/README.ja.md">日本語</a> · <a href="readme/README.es.md">Español</a> · <a href="readme/README.fr.md">Français</a></p>
 
-An agent skill plugin for working across an Obsidian vault and a coding project: search both by concept, tag project documents in `.tow/` metadata without editing them, and send selected content to the vault as a new note. Vault-maintenance workflows preserve note content. Runs in Claude Code, Codex, and Google Antigravity.
+An agent skill plugin for working across an Obsidian vault and a coding project: search both with the best matches first and no index to build, tag project documents in `.tow/` metadata without editing them, and send selected content to the vault as a new note. Vault-maintenance workflows preserve note content. Runs in Claude Code, Codex, and Google Antigravity.
 
-> **Version:** 0.6.1.
+> **Version:** 0.7.0.
 
 ## Why TOW?
 
 **One index for people and AI to find the right book, not a snippet.** Instead of chunking or rewriting documents for AI retrieval, the Tag Ontology ecosystem indexes only the **map**—concept tags, aliases, descriptions, and their hierarchy—so humans and AI agents share the exact same navigation index while keeping original notes intact. Read the full [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md).
 
-TOW began as a way to automate Inbox organization in a PARA-based Obsidian vault without letting an LLM alter the author's intent or rewrite prose. From Inbox organization, it grew into a set of agent skills for concept-first search, dictionary maintenance, and cross-project integration.
+TOW began as a way to automate Inbox organization in a PARA-based Obsidian vault without letting an LLM alter the author's intent or rewrite prose. From Inbox organization, it grew into a set of agent skills for ranked search, dictionary maintenance, and cross-project integration.
 
 ## Role in the Ecosystem
 
@@ -43,7 +43,7 @@ Ordinary maintenance preserves prose, math/code contents and table values; only 
 - **Classification fields** in frontmatter: `category`, `type`, `status`, `kind`.
 - **A concept tag ontology**: a tag dictionary with aliases and broader/narrower relations.
 
-Choose PARA during setup or keep your own folders. Ordinary search/body work needs neither dictionaries nor metadata cleanup. Queries run one `tow search` that combines concepts from the tag dictionary, titles, headings, text and properties with AND, OR and NOT, then open only the notes they describe in the answer; available properties improve precision. `tow-link`, `tow-merge`, `tow-ingest` and `tow-review` find notes with the same `tow search`. The full conventions are in [docs/methodology.md](docs/methodology.md).
+Choose PARA during setup or keep your own folders. Ordinary search/body work needs neither dictionaries nor metadata cleanup. Queries use `tow search`, which ranks notes by the words in their title and text and filters them by dictionary tags and properties. `tow-query` searches again when the results don't fit, and opens only the notes it describes in the answer. `tow-link`, `tow-merge`, `tow-ingest` and `tow-review` find notes with the same `tow search`. The full conventions are in [docs/methodology.md](docs/methodology.md).
 
 TOW installs twelve workflows into your local agent host. Vault-only workflows manage notes in Obsidian; from a project, `tow-query` searches the connected vault and current project, and `tow-send-vault` creates a new vault note from selected content after approval. Project tags and hashes are stored in project `.tow/` metadata; project documents are not edited.
 
@@ -65,7 +65,7 @@ your Obsidian vault & coding projects
 | --- | --- | --- |
 | `tow-setup` | Set up a vault, connect it for project use, or register project metadata | Inspects names first; writes only approved `tow/` or `.tow/` files or personal connection settings |
 | `tow-send-vault` | Send selected project content to the connected vault | Creates a new note after approval; preserves the selected body unless a transformation is requested |
-| `tow-query` | Find documents using natural-language conditions, custom properties, tags or text | Read-only; one `tow search` query (AND, OR, NOT) over concepts, titles, text and fields; lists matches and opens only the notes it describes in the answer |
+| `tow-query` | Find documents using natural-language conditions, custom properties, tags or text | Read-only; `tow search` over tags, properties, titles and text, best matches first; lists matches and opens only the notes it describes in the answer |
 | `tow-check` | Check frontmatter, Markdown, math, code, tables and references | Reports first; selected syntax fixes preserve prose, payloads and values |
 | `tow-tag-suggest` | Recommend concept tags for selected notes | Applies only the additions/removals you select |
 | `tow-tag-sync` | Register new tags, resolve aliases, or reconcile the dictionary | Proposes first; applies approved dictionary/tag changes |
@@ -168,14 +168,14 @@ Search works without project registration or dictionaries; project tagging requi
 
 ## CLI and setup checks
 
-The helper uses `npx --yes tag-ontology@0.7.0`; npm fetches that exact version when needed. Manual helper commands use the installed `scripts/tow.py` path. The name `tow` in the conventions is shorthand for that path. For project commands, run it from the project; vault-targeted commands may use `--root <vault>`.
+The helper uses `npx --yes tag-ontology@0.8.0`; npm fetches that exact version when needed. Manual helper commands use the installed `scripts/tow.py` path. The name `tow` in the conventions is shorthand for that path. For project commands, run it from the project; vault-targeted commands may use `--root <vault>`.
 
-Neither TOW 0.6.1 nor `tag-ontology` 0.7.0 has a `doctor` command. Start with:
+Neither TOW 0.7.0 nor `tag-ontology` 0.8.0 has a `doctor` command. Start with:
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.7.0 --version
+npx --yes tag-ontology@0.8.0 --version
 ```
 
 Run TOW `lint` only for adopted TOW metadata; dictionary checks apply only to initialized ontology features. Missing optional metadata/dictionaries are not installation failures. Then follow the [setup checks](docs/installation.md#check-the-setup) to verify the installed plugin, configuration, dictionaries, and note tags. `lint` covers classification fields and tag counts; the check skill adds the note-by-note formatting/reference review. A clean lint result alone does not cover every skill check.

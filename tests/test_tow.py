@@ -496,7 +496,7 @@ def test_workflow_root_folders_reject_nested_paths(key: str, value: str) -> None
 
 
 def test_default_cli_is_pinned_to_an_exact_version() -> None:
-    assert tow_core.DEFAULT_CLI == "npx --yes tag-ontology@0.7.0"
+    assert tow_core.DEFAULT_CLI == "npx --yes tag-ontology@0.8.0"
 
 
 def test_run_cli_turns_off_npm_retries_unless_the_user_set_them(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -873,14 +873,6 @@ def test_main_find_filters_without_a_prefix(
     fake_cli(tmp_path, monkeypatch, scan_of(*notes))
     assert tow.main(["--root", str(root), "find", "--type", "project"]) == 0
     assert capsys.readouterr().out.strip() == "03_Resources/a.md"
-
-
-def test_lookup_help_describes_search_shortcut(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit) as error:
-        tow.main(["--help"])
-
-    assert error.value.code == 0
-    assert "shortcut of tow search tag:<tag>" in capsys.readouterr().out
 
 
 def test_main_find_needs_a_prefix_or_a_filter(tmp_path: Path) -> None:

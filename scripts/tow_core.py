@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal, cast
 
-DEFAULT_CLI: Final = "npx --yes tag-ontology@0.7.0"
+DEFAULT_CLI: Final = "npx --yes tag-ontology@0.8.0"
 NETWORK_HINT: Final[str] = (
     "the tag-ontology CLI could not be fetched from npm, often because a sandbox blocks network access; "
     "allow network for this command, or set TOW_TAG_ONTOLOGY to a local CLI such as 'node <path>/dist/cli/main.js'"
@@ -44,13 +44,15 @@ def body_bytes(content: bytes) -> bytes:
     raise ConfigError("can't verify body: leading frontmatter has no closing '---' line")
 
 
-def run_cli(args: list[str], capture: bool) -> subprocess.CompletedProcess[str]:
+def run_cli(args: list[str], capture: bool, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
     command = shlex.split(os.environ.get("TOW_TAG_ONTOLOGY", DEFAULT_CLI))
     try:
         result = subprocess.run(
             [*command, *args],
+            input=stdin,
             capture_output=capture,
             text=True,
+            encoding="utf-8",
             check=False,
             env={"npm_config_fetch_retries": "0", **os.environ},
         )

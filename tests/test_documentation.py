@@ -71,20 +71,26 @@ def test_starter_manuals_do_not_create_obsidian_tagged_notes() -> None:
         assert not re.search(r"(?m)^tags\s*:", content), name
 
 
-def test_tow_query_runs_one_search_and_opens_few_notes() -> None:
+def test_tow_query_searches_again_and_opens_few_notes() -> None:
     text = (ROOT / "skills/tow-query/SKILL.md").read_text()
-    assert 'Run `tow search "<query>"` once' in text
-    assert "`query.interpreted`" in text and "`retry`" in text
+    for condition in ("--body", "--tags", "--about", "--title", "--where", "--path"):
+        assert f"`{condition} " in text, condition
+    assert "after five searches" in text and "a search from `next`" in text
     assert "do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it" in text
     assert "unless the user names only one of them" in text
     assert "only when the request names a category" in text
     assert "do not open or grep the tag dictionary" in text
-    assert "Consult the configured vault tag dictionary" not in text
     assert "rg -l" in text
     assert "Never search `tow/` or `.tow/`" in text
     assert "open at most five notes" in text
     assert "until one is confirmed" in text
     assert "of every note you report as meeting them" in text
+
+
+def test_no_skill_or_guide_uses_the_old_query_prefixes() -> None:
+    current = [ROOT / "docs/methodology.md", ROOT / "docs/ko/methodology.md", *(ROOT / "skills").rglob("*.md")]
+    for path in current:
+        assert not re.search(r"`(tag|text|title|heading|category):", path.read_text(encoding="utf-8")), path
 
 
 def test_every_readme_edition_names_the_released_version() -> None:

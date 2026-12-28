@@ -125,5 +125,5 @@ def test_candidates_fall_back_to_walk_when_git_is_missing_for_git_vault(
     assert result.paths == ["projects/ignored/visible-too.md", "projects/visible.md"]
     assert result.contents_ok is False
     assert result.unavailable == [
-        "vault: git is not available, so .gitignore rules can't be applied; body and heading search skipped"
+        "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched"
     ]
