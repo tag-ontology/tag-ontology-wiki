@@ -66,7 +66,8 @@ The tag dictionary of the vault, or of the project you are in. Shows what it wou
   import <project>      Inside the vault: add the tags that only that project has
   category <value> "<description>"   Register a category, in the vault's category dictionary
 
-The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a
+Renaming and merging reach every note folder of the vault, also the inbox, but not what Git ignores. They change all
+of it or nothing. The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a
 tag in the vault, for a note you send there.
 `,
   search: `Usage: tow [--root <vault>] search <conditions> [options]

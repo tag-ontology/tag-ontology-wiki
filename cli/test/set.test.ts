@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { readFrontmatter } from 'tag-ontology/vault';
@@ -55,7 +56,7 @@ test('one property changes and every other character stays', () => {
 test('frontmatter that can not be changed safely is refused', () => {
   for (const text of [
     '---\ntags: [rag\n---\n', '---\n- a\n---\n', '---\n{tags: [rag]}\n---\n', '---\ntags:\n  - rag # why\n---\n', '---\ntags: &t [rag]\nb: *t\n---\n',
-    '---\na: &t [rag]\ntags: *t\n---\n', '---\ntags:\n  - |\n    rag\n---\n', '---\ntags: [rag]\ntags: [llm]\n---\n', '---\ra: 1\r---\r',
+    '---\na: &t [rag]\ntags: *t\n---\n', '---\ntags:\n  a: b\n---\n', '---\ntags:\n  - |\n    rag\n---\n', '---\ntags: [rag]\ntags: [llm]\n---\n', '---\ra: 1\r---\r',
   ]) assert.throws(() => setProperty(text, 'tags', [0, 'llm']), /by hand/, text);
   assert.throws(() => setProperty('---\na: 1\n---\n', 'a', { scalar: 'b\nc' }), /line break/);
 });
@@ -98,7 +99,7 @@ test('only names of the dictionaries are written, and one refused note leaves al
   }
   assert.equal(read(), '---\ntags: [mine]\n---\n');
   // A tag that was already there is no reason to refuse another.
-  assert.equal(set(['a.md', '--add', 'tags=rag', '--apply']).code, 0);
+  assert.equal(set(['a.md', './a.md', '--add', 'tags=rag', '--apply']).code, 0);
   assert.equal(read(), '---\ntags: [mine, rag]\n---\n');
   if (!WINDOWS) {
     symlinkSync(join(vault, 'a.md'), join(vault, 'link.md'));
@@ -135,6 +136,21 @@ test('a note that changed meanwhile is not written', context => {
   assert.equal(read(), '---\ntags: [rag]\n---\nsomeone typed\n');
 });
 
+test('what another program saves in the same moment stays', context => {
+  const { vault, note, read } = setUp(context);
+  note('---\ntags: [rag]\n---\nold\n');
+  const seen = readNote(vault, 'a.md'), real = fs.ftruncateSync;
+  fs.ftruncateSync = (...args) => { real(...args); fs.writeFileSync(join(vault, 'a.md'), 'the user typed this\n'); };
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => writeNote(seen, setProperty(seen.text, 'tags', [])), /saved by another program/);
+  } finally {
+    fs.ftruncateSync = real;
+    syncBuiltinESMExports();
+  }
+  assert.equal(read(), 'the user typed this\n');
+});
+
 test('project documents are not edited: their tags go to .tow/', context => {
   const { at, vault, tow } = setUp(context), text = '---\ntags: [x]\n---\nword\n';
   const project = write(join(at, 'project'), { '.tow/config.json': { kind: 'project' }, 'docs/a.md': text });
@@ -164,6 +180,7 @@ test('sending to the vault checks tags and categories by its dictionaries', cont
   };
   assert.match(send('tags: [nope]').err, /nope is not in the tag dictionary/);
   assert.match(send('tags: [Retrieval-Augmented-Generation]').err, /write rag instead/);
+  assert.match(tow(project, ['--root', vault, 'send', '--sour', 's.md', 'd.md', '00_Inbox/n.md', '--apply']).err, /Unknown option '--sour'/);
   assert.match(send('category: [zzz]').err, /zzz is not in the category dictionary/);
   assert.equal(send('tags: [rag]\ncategory: [ai/rag]').code, 0);
   assert.match(tow(project, ['--root', vault, 'dict', 'add', 'evals', '--source', 'vault', '--set', 'description=e', '--add', 'broader=ai', '--apply']).out, /\+ evals/);

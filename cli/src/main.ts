@@ -160,7 +160,8 @@ function main(argv: string[]): number {
     return code || (renamed.length ? 1 : 0);
   }
   if (command === 'send') {
-    const draft = args.find((arg, index) => !arg.startsWith('-') && args[index - 1] !== '--source');
+    // Read as strictly as here, so that the draft that is checked is the one that is sent.
+    const [draft] = asked ? [] : parse(command, args, { source: { type: 'string' }, transformed: { type: 'boolean' }, apply: { type: 'boolean' } }, true).positionals;
     if (draft !== undefined) checkDraft(resolveVault(process.cwd(), root), draft);
   }
   if (command === 'uninstall') return unregister(plugin, parse(command, args, { apply: { type: 'boolean' } }).values.apply ?? false);

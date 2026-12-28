@@ -18,7 +18,7 @@ export function changeOf(kind: Change['kind'], text: string): Change {
 
 // The names a value may have: a tag or category of the dictionary, or anything where there is none.
 interface Rules { tag: (given: string) => string; category: (value: string) => string }
-const equal = (name: string, a: string, b: string): boolean => name === 'tags' ? a.replace(/^#/, '').toLowerCase() === b.toLowerCase() : a === b;
+const equal = (name: string, a: string, b: string): boolean => name === 'tags' ? a.trim().replace(/^#/, '').toLowerCase() === b.toLowerCase() : a === b;
 
 function edit(note: NoteFile, changes: Change[], rules: Rules): { text: string; done: string[] } {
   let text = note.text;
@@ -78,8 +78,8 @@ export function setInVault(vault: Vault, cwd: string, paths: string[], changes: 
   requireInside(vault, cwd, 'set');
   const rules = rulesOf(vault);
   // Every note is worked out before the first is written, so a refused one leaves all of them as they were.
-  const plans = paths.map(given => {
-    const path = relative(vault.root, resolve(real(cwd), given)).split(sep).join('/');
+  const wanted = new Map(paths.map(given => [relative(vault.root, resolve(real(cwd), given)).split(sep).join('/'), given]));
+  const plans = [...wanted].map(([path, given]) => {
     if (path.startsWith('..') || !path.endsWith('.md') || path.split('/').some(part => part.startsWith('.')) || path.startsWith('tow/')) {
       throw new ConfigError(`${given} is not a note of the vault`);
     }

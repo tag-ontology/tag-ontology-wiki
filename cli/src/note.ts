@@ -60,6 +60,7 @@ export function setProperty(text: string, name: string, value: Value): string {
   const written = propertyOf(before.frontmatter, name) ?? name;
   const pair = pairs.find(item => isScalar(item.key) && item.key.value === written);
   const key = pair?.key as Scalar | undefined, node = (pair?.value ?? undefined) as Node | undefined;
+  if (isMap(node)) refuse('the property holds properties of its own');
   const nodes = isSeq(node) ? node.items : isScalar(node) && node.value !== null ? [node] : [];
   if (node) visit(node, (_, part) => {
     const { anchor, comment, commentBefore, tag } = part as { anchor?: string; comment?: string; commentBefore?: string; tag?: string };
@@ -168,11 +169,12 @@ export function writeNote({ path, file, bytes }: NoteFile, text: string): void {
     if (!now().equals(bytes)) throw new ConfigError(`${path} changed while this ran; nothing was written to it, run the command again`);
     try {
       put(next);
-      if (!now().equals(next)) throw new Error('the file is not what was written');
     } catch (error) {
       put(bytes);
       throw error;
     }
+    // Something else saved the note in the same moment. What it wrote is the user's, so it stays.
+    if (!now().equals(next)) throw new ConfigError(`${path} was saved by another program while this wrote to it; look at the note, then run the command again`);
   } finally {
     closeSync(handle);
   }

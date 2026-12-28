@@ -8795,7 +8795,8 @@ The tag dictionary of the vault, or of the project you are in. Shows what it wou
   import <project>      Inside the vault: add the tags that only that project has
   category <value> "<description>"   Register a category, in the vault's category dictionary
 
-The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a
+Renaming and merging reach every note folder of the vault, also the inbox, but not what Git ignores. They change all
+of it or nothing. The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a
 tag in the vault, for a note you send there.
 `,
   search: `Usage: tow [--root <vault>] search <conditions> [options]
@@ -9520,6 +9521,7 @@ function setProperty(text2, name, value) {
   const written = propertyOf(before.frontmatter, name) ?? name;
   const pair = pairs.find((item) => (0, import_yaml2.isScalar)(item.key) && item.key.value === written);
   const key = pair?.key, node = pair?.value ?? void 0;
+  if ((0, import_yaml2.isMap)(node)) refuse("the property holds properties of its own");
   const nodes = (0, import_yaml2.isSeq)(node) ? node.items : (0, import_yaml2.isScalar)(node) && node.value !== null ? [node] : [];
   if (node) (0, import_yaml2.visit)(node, (_, part) => {
     const { anchor, comment, commentBefore, tag } = part;
@@ -9611,11 +9613,11 @@ function writeNote({ path, file, bytes }, text2) {
     if (!now().equals(bytes)) throw new ConfigError(`${path} changed while this ran; nothing was written to it, run the command again`);
     try {
       put2(next);
-      if (!now().equals(next)) throw new Error("the file is not what was written");
     } catch (error) {
       put2(bytes);
       throw error;
     }
+    if (!now().equals(next)) throw new ConfigError(`${path} was saved by another program while this wrote to it; look at the note, then run the command again`);
   } finally {
     closeSync(handle);
   }
@@ -9670,6 +9672,7 @@ function checkVault(vault, cwd, given, json) {
   const wanted = given.map((path) => relative4(vault.root, resolve4(real(cwd), path)).split(sep4).join("/"));
   const chosen2 = !given.length ? paths : wanted.flatMap((path) => {
     if (path.startsWith("..")) throw new ConfigError(`${path} is outside the vault`);
+    if (!path.endsWith(".md") && !isFolder(join8(vault.root, path))) throw new ConfigError(`${path} is not a note or a folder of the vault`);
     return path.endsWith(".md") ? [path] : (paths ?? []).filter((item) => path === "" || item.startsWith(`${path}/`));
   });
   let read;
@@ -9729,14 +9732,14 @@ function checkVault(vault, cwd, given, json) {
 }
 
 // src/dict.ts
-import { existsSync as existsSync5, readFileSync as readFileSync8, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { accessSync as accessSync3, constants as constants3, existsSync as existsSync5, readFileSync as readFileSync8, renameSync as renameSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join9 } from "node:path";
 function targetOf(source, cwd, vault, project) {
   const cfg = vault && readConfig(vault), inside = vault !== null && isInside(real(cwd), vault.root);
   const name = source ?? (inside ? "vault" : "project");
   if (name === "vault") {
     if (!vault || !cfg) throw new ConfigError("no vault found; run tow-setup");
-    return { name, file: join9(vault.root, cfg.tagDictionary), vault, cfg, project: null };
+    return { name, file: real(join9(vault.root, cfg.tagDictionary)), vault, cfg, project: null };
   }
   if (name !== "project") throw new ConfigError("--source must be vault or project");
   if (!project) throw new ConfigError("there is no TOW project here; run the command in the vault or the project, or name one with --source");
@@ -9781,7 +9784,9 @@ function fromVault(vault, project, tags) {
     pending.push(...added[tag].broader ?? []);
   }
   for (const entry of Object.values(added)) {
-    const related = entry.related?.filter((tag) => Object.hasOwn(added, tag) || Object.hasOwn(project, tag)) ?? [];
+    const here = (tag) => Object.hasOwn(added, tag) ? tag : nameOf(project, tag);
+    if (entry.broader) entry.broader = [...new Set(entry.broader.map((tag) => here(tag) ?? tag))];
+    const related = [...new Set(entry.related?.flatMap((tag) => here(tag) ?? []) ?? [])];
     if (related.length) entry.related = related;
     else delete entry.related;
   }
@@ -9833,14 +9838,17 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   } else if (command === "remove") {
     steps.push({ kind: "delete", tag: known(first) });
   } else if (command === "import") {
-    const own = projectTags({ root: real(first), home: real(first) }), more = Object.keys(own).filter((tag) => nameOf(now, tag) === void 0);
+    const place = { root: real(first), home: real(first) };
+    requireProject(place);
+    const own = projectTags(place), more = Object.keys(own).filter((tag) => nameOf(now, tag) === void 0);
     base = { ...now, ...fromVault(own, now, more) };
   } else {
     const from = known(first);
     if (command === "rename") {
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
       if (vaults === to && !Object.hasOwn(now, to)) {
-        base = { ...now, ...fromVault(above, now, [to]) };
+        const freed = { ...now, [from]: { ...now[from], aliases: aliasesOf(now[from]).filter((name) => name.toLowerCase() !== to.toLowerCase()) } };
+        base = { ...freed, ...fromVault(above, freed, [to]) };
         steps.push(...merging(base, from, to, false));
       } else {
         if (taken !== void 0 && taken !== from) throw new ConfigError(`${taken} is already in the dictionary; tow dict merge ${from} ${taken} joins them`);
@@ -9872,11 +9880,46 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   const saves = !users ? [] : target.name === "vault" ? notesWith(vault, cfg, users.from, users.to) : documentsWith(project, users.from, users.to);
   if (apply2) {
     if (readDictionary(target.file).hash !== hash) throw new ConfigError("the dictionary changed while this ran; run the command again");
-    writeDictionary(target.file, plan.dictionary, { eol: readFileSync8(target.file, "utf8").includes("\r\n") ? "\r\n" : "\n" });
-    for (const save of saves) save();
+    const before = readFileSync8(target.file);
+    all([...saves, {
+      save: () => {
+        writeDictionary(target.file, plan.dictionary, { eol: before.includes("\r\n") ? "\r\n" : "\n" });
+      },
+      undo: () => {
+        replaceFile(target.file, before);
+      }
+    }]);
   }
   console.log(apply2 ? "Done." : "Nothing was changed. Add --apply to do this.");
   return 0;
+}
+function all(writes) {
+  const done = [];
+  try {
+    for (const write of writes) {
+      write.save();
+      done.push(write);
+    }
+  } catch (error) {
+    const stuck = done.reverse().filter((write) => {
+      try {
+        write.undo();
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `${stuck.length} file(s) that were changed before this could not be put back` : "Everything is as it was"}`);
+  }
+}
+function replaceFile(file, content) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync3(temporary, content, { flag: "wx" });
+    renameSync3(temporary, file);
+  } finally {
+    rmSync3(temporary, { force: true });
+  }
 }
 function merging(tags, from, to, alias) {
   const source = draftOf(tags, from), target = draftOf(tags, to), not = (...names2) => (tag) => !names2.includes(tag);
@@ -9896,19 +9939,22 @@ function merging(tags, from, to, alias) {
   ];
 }
 function notesWith(vault, cfg, from, to) {
-  const paths = vaultFiles(vault.root, cfg);
+  const paths = vaultFiles(vault.root, { ...cfg, scope: "vault" });
   if (paths === null) throw new ConfigError("git is missing or refused the vault, so the notes that use the tag can't be found");
-  const { files, closed } = plainFiles(vault.root, paths), has = (tag) => String(tag).replace(/^#/, "").toLowerCase() === from.toLowerCase();
+  const { files, closed } = plainFiles(vault.root, paths), has = (tag) => String(tag).trim().replace(/^#/, "").toLowerCase() === from.toLowerCase();
   if (closed) console.log(`  no permission to read ${closed} note(s)`);
   const saves = [], inText = [], left = [];
-  for (const { path, frontmatter, tags, bodyTags } of readNotes(vault.root, { paths: files }).notes) {
+  const { notes, issues } = readNotes(vault.root, { paths: files });
+  const unread = issues.flatMap((item) => item.path !== void 0 && readFileSync8(join9(vault.root, item.path), "utf8").toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
+  if (unread.length) console.log(`  ${unread.length} note(s) with frontmatter that can't be read mention ${from}, and are left as they are: ${shown(unread)}`);
+  for (const { path, frontmatter, tags, bodyTags } of notes) {
     if (bodyTags.some(has)) inText.push(path);
     if (!tags.some(has)) continue;
     if (!to) {
       left.push(path);
       continue;
     }
-    const items = itemsOf(frontmatter, "tags"), present = items.some((tag) => String(tag).replace(/^#/, "") === to);
+    const items = itemsOf(frontmatter, "tags"), present = items.some((tag) => String(tag).trim().replace(/^#/, "") === to);
     let placed = present;
     const next = items.flatMap((tag, index) => {
       if (!has(tag)) return [index];
@@ -9917,7 +9963,8 @@ function notesWith(vault, cfg, from, to) {
       return [to];
     });
     const note = readNote(vault.root, path), changed = setProperty(note.text, "tags", next);
-    saves.push(() => writeNote(note, changed));
+    accessSync3(note.file, constants3.W_OK);
+    saves.push({ save: () => writeNote(note, changed), undo: () => writeNote({ ...note, bytes: Buffer.from(changed) }, note.text) });
     console.log(`  ${path}: tags ${from} → ${to}`);
   }
   if (left.length) console.log(`  ${left.length} note(s) keep the tag, which is then not in the dictionary: ${shown(left)}`);
@@ -9929,8 +9976,8 @@ function documentsWith(project, from, to) {
   return DOCUMENTS.flatMap((name) => {
     const file = join9(project.home, name), before = existsSync5(file) ? readFileSync8(file, "utf8") : null;
     if (before === null) return [];
-    const all = readObject(file), changed = [];
-    for (const [path, entry] of Object.entries(all)) {
+    const entries = readObject(file), changed = [];
+    for (const [path, entry] of Object.entries(entries)) {
       if (!entry.tags?.includes(from)) continue;
       changed.push(path);
       if (to) entry.tags = [...new Set(entry.tags.map((tag) => tag === from ? to : tag))];
@@ -9938,10 +9985,14 @@ function documentsWith(project, from, to) {
     if (!changed.length) return [];
     console.log(to ? `  ${changed.length} document(s) with the tag: ${shown(changed)}` : `  ${changed.length} document(s) keep the tag, which is then not in the dictionary: ${shown(changed)}`);
     if (!to) return [];
-    return [() => {
-      if (readFileSync8(file, "utf8") !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
-      writeFileSync3(`${file}.tmp`, serialize(all));
-      renameSync3(`${file}.tmp`, file);
+    return [{
+      save: () => {
+        if (readFileSync8(file, "utf8") !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
+        replaceFile(file, serialize(entries));
+      },
+      undo: () => {
+        replaceFile(file, before);
+      }
     }];
   });
 }
@@ -10049,12 +10100,12 @@ function changeOf(kind, text2) {
   if (/[\p{Cc}:#]/u.test(name)) throw new ConfigError(`${name} is not a property name`);
   return { kind, name: /^tags$/i.test(name) ? "tags" : name, ...at === -1 ? {} : { value: text2.slice(at + 1).trim() } };
 }
-var equal = (name, a, b) => name === "tags" ? a.replace(/^#/, "").toLowerCase() === b.toLowerCase() : a === b;
+var equal = (name, a, b) => name === "tags" ? a.trim().replace(/^#/, "").toLowerCase() === b.toLowerCase() : a === b;
 function edit(note, changes, rules) {
   let text2 = note.text;
   const done = [], replaced = /* @__PURE__ */ new Set();
   for (const { kind, name, value } of changes) {
-    const { frontmatter } = readFrontmatter(text2), items = itemsOf(frontmatter, name), all = items.map((_, index) => index);
+    const { frontmatter } = readFrontmatter(text2), items = itemsOf(frontmatter, name), all2 = items.map((_, index) => index);
     if (value === void 0) {
       if (propertyOf(frontmatter, name) === void 0) continue;
       text2 = setProperty(text2, name, null);
@@ -10066,11 +10117,11 @@ function edit(note, changes, rules) {
     const has = (item) => equal(name, String(item), wanted);
     if (kind === "remove") {
       if (!items.some(has)) continue;
-      text2 = setProperty(text2, name, all.filter((index) => !has(items[index])));
+      text2 = setProperty(text2, name, all2.filter((index) => !has(items[index])));
       done.push(`${name} - ${wanted}`);
     } else if (kind === "add") {
       if (items.some(has)) continue;
-      text2 = setProperty(text2, name, [...all, wanted]);
+      text2 = setProperty(text2, name, [...all2, wanted]);
       done.push(`${name} + ${wanted}`);
     } else {
       const key = propertyOf(frontmatter, name), old = key === void 0 ? void 0 : frontmatter[key];
@@ -10079,7 +10130,7 @@ function edit(note, changes, rules) {
         if (String(old) === wanted) continue;
         text2 = setProperty(text2, name, { scalar: wanted });
       } else {
-        const kept = replaced.has(name) ? all : [], place = items.findIndex(has);
+        const kept = replaced.has(name) ? all2 : [], place = items.findIndex(has);
         if (!replaced.has(name) && wants === 1 && items.length === 1 && place === 0) continue;
         replaced.add(name);
         text2 = setProperty(text2, name, [...kept, !kept.length && place >= 0 ? place : wanted]);
@@ -10103,8 +10154,8 @@ function rulesOf(vault) {
 function setInVault(vault, cwd, paths, changes, apply2) {
   requireInside(vault, cwd, "set");
   const rules = rulesOf(vault);
-  const plans = paths.map((given) => {
-    const path = relative5(vault.root, resolve5(real(cwd), given)).split(sep5).join("/");
+  const wanted = new Map(paths.map((given) => [relative5(vault.root, resolve5(real(cwd), given)).split(sep5).join("/"), given]));
+  const plans = [...wanted].map(([path, given]) => {
     if (path.startsWith("..") || !path.endsWith(".md") || path.split("/").some((part) => part.startsWith(".")) || path.startsWith("tow/")) {
       throw new ConfigError(`${given} is not a note of the vault`);
     }
@@ -10316,7 +10367,7 @@ tow help dict explains them`);
     return code || (renamed.length ? 1 : 0);
   }
   if (command === "send") {
-    const draft = args.find((arg, index) => !arg.startsWith("-") && args[index - 1] !== "--source");
+    const [draft] = asked2 ? [] : parse3(command, args, { source: { type: "string" }, transformed: { type: "boolean" }, apply: { type: "boolean" } }, true).positionals;
     if (draft !== void 0) checkDraft(resolveVault(process.cwd(), root), draft);
   }
   if (command === "uninstall") return unregister(plugin, parse3(command, args, { apply: { type: "boolean" } }).values.apply ?? false);

@@ -6,7 +6,7 @@ import { PathError, readDictionary, readNotes } from 'tag-ontology/vault';
 import { readCategories } from './dictionaries.ts';
 import { GIT_UNAVAILABLE, plainFiles, vaultFiles, vaultScope } from './files.ts';
 import { itemsOf } from './note.ts';
-import { ConfigError, readConfig, real, type Vault } from './places.ts';
+import { ConfigError, isFolder, readConfig, real, type Vault } from './places.ts';
 import { oneLine } from './text.ts';
 
 export function checkVault(vault: Vault, cwd: string, given: string[], json: boolean): number {
@@ -20,6 +20,7 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
   // A folder means the notes of the search scope below it; a note is read because it was named.
   const chosen = !given.length ? paths! : wanted.flatMap(path => {
     if (path.startsWith('..')) throw new ConfigError(`${path} is outside the vault`);
+    if (!path.endsWith('.md') && !isFolder(join(vault.root, path))) throw new ConfigError(`${path} is not a note or a folder of the vault`);
     return path.endsWith('.md') ? [path] : (paths ?? []).filter(item => path === '' || item.startsWith(`${path}/`));
   });
   let read;

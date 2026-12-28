@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import type { RawDictionary } from 'tag-ontology';
-import { git, place, write } from './helpers.ts';
+import { git, place, WINDOWS, write } from './helpers.ts';
 
 const TAGS = {
   ai: { description: 'a', broader: [] }, rag: { aliases: ['retrieval-augmented-generation'], description: 'r', broader: ['ai'] },
@@ -157,4 +157,47 @@ test('a category is registered through dict too, and old command names still wor
   assert.ok(readFileSync(join(vault, 'tow/category-dictionary.json'), 'utf8').includes('ai/rag'));
   for (const old of [['lint'], ['find', 'ai'], ['lookup', 'rag'], ['ontology', 'check'], ['project', 'status']]) assert.notEqual(tow(vault, old).code, 70, old[0]);
   assert.equal(existsSync(join(vault, '.tow-tmp')), false);
+});
+
+test('a rename that fails halfway puts everything back', { skip: WINDOWS || process.getuid?.() === 0 }, context => {
+  const { vault, project, no, ok, file } = setUp(context), note = '---\ntags: [rag]\n---\nx\n', before = file('tow/tag-dictionary.json');
+  write(vault, { 'a.md': note, 'b.md': note, 'c.md': note });
+  chmodSync(join(vault, 'b.md'), 0o444);
+  assert.match(no(['dict', 'rename', 'rag', 'gg', '--apply']), /EACCES/);
+  assert.deepEqual([file('a.md'), file('c.md'), file('tow/tag-dictionary.json')], [note, note, before]);
+  chmodSync(join(vault, 'b.md'), 0o644);
+  // The dictionary is written last: when its folder is closed, the notes go back.
+  chmodSync(join(vault, 'tow'), 0o555);
+  assert.match(no(['dict', 'rename', 'rag', 'gg', '--apply']), /Everything is as it was/);
+  chmodSync(join(vault, 'tow'), 0o755);
+  assert.deepEqual([file('a.md'), file('b.md'), file('tow/tag-dictionary.json')], [note, note, before]);
+  ok(['dict', 'rename', 'rag', 'gg', '--apply']);
+  assert.deepEqual([file('a.md'), file('b.md')], [note.replace('rag', 'gg'), note.replace('rag', 'gg')]);
+  assert.equal(existsSync(join(project, '.tow/documents.json')), false);
+});
+
+test('a rename reaches notes outside the search scope, spaced tags, and names what it can not read', context => {
+  const { vault, ok, file } = setUp(context);
+  write(vault, { 'tow/config.json': { kind: 'vault' }, '00_Inbox/a.md': '---\ntags: [rag]\n---\n', '03_Resources/b.md': '---\ntags: [" rag "]\n---\n', '03_Resources/bad.md': '---\ntags: [rag\n---\n' });
+  const out = ok(['dict', 'rename', 'rag', 'gg', '--apply']);
+  assert.deepEqual([file('00_Inbox/a.md'), file('03_Resources/b.md')], ['---\ntags: [gg]\n---\n', '---\ntags: ["gg"]\n---\n']);
+  assert.match(out, /1 note\(s\) with frontmatter that can't be read mention rag, and are left as they are: 03_Resources\/bad\.md/);
+});
+
+test('a project follows a rename to a former alias, and its own tags still reach the vault', context => {
+  const { project, tags, ok, tow, file, vault, no } = setUp(context);
+  git(project, 'add', 'docs');
+  write(project, { '.tow/documents.json': {} });
+  ok(['set', 'docs/a.md', '--add', 'tags=rag', '--apply'], project);
+  ok(['dict', 'add', 'lab', '--set', 'description=ours', '--add', 'broader=rag', '--apply'], project);
+  ok(['dict', 'rename', 'rag', 'retrieval-augmented-generation', '--apply']);
+  // Before the project follows: its tag goes below the tag's new name.
+  ok(['dict', 'import', project, '--apply']);
+  assert.deepEqual(tags().lab?.broader, ['retrieval-augmented-generation']);
+  const command = /tow (dict rename rag retrieval-augmented-generation) follows it/.exec(tow(project, ['check'], { TOW_VAULT: vault }).out);
+  ok([...command![1]!.split(' '), '--apply'], project);
+  assert.deepEqual((JSON.parse(file('.tow/documents.json', project)) as Record<string, { tags: string[] }>)['docs/a.md']?.tags, ['retrieval-augmented-generation']);
+  assert.deepEqual([tags(project).rag, tags(project).lab?.broader], [undefined, ['retrieval-augmented-generation']]);
+  assert.match(no(['dict', 'import', join(project, 'nowhere')]), /not a TOW project/);
+  assert.match(no(['check', 'nowhere']), /not a note or a folder/);
 });

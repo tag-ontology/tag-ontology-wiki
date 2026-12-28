@@ -1,13 +1,13 @@
 // `tow dict`: the tag dictionary of the vault, or of the project the command runs in. Renaming and merging also change
 // the tags of the notes or documents that use them; the text of a note is never changed.
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { draftOf, emptyDraft, isKebabName, planChanges, serialize, type Change as DictionaryChange, type Draft, type EntryDiff, type RawDictionary } from 'tag-ontology';
 import { readDictionary, readNotes, writeDictionary } from 'tag-ontology/vault';
-import { DOCUMENTS, freeTag, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
+import { aliasesOf, DOCUMENTS, freeTag, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
 import { plainFiles, vaultFiles } from './files.ts';
 import { itemsOf, readNote, setProperty, writeNote, type NoteFile } from './note.ts';
-import { ConfigError, isInside, readConfig, readObject, real, requireProject, type Config, type Project, type Vault } from './places.ts';
+import { ConfigError, isInside, messageOf, readConfig, readObject, real, requireProject, type Config, type Project, type Vault } from './places.ts';
 import type { Change } from './set.ts';
 
 export interface Target {
@@ -24,7 +24,7 @@ export function targetOf(source: string | undefined, cwd: string, vault: Vault |
   const name = source ?? (inside ? 'vault' : 'project');
   if (name === 'vault') {
     if (!vault || !cfg) throw new ConfigError('no vault found; run tow-setup');
-    return { name, file: join(vault.root, cfg.tagDictionary!), vault, cfg, project: null };
+    return { name, file: real(join(vault.root, cfg.tagDictionary!)), vault, cfg, project: null };
   }
   if (name !== 'project') throw new ConfigError('--source must be vault or project');
   if (!project) throw new ConfigError('there is no TOW project here; run the command in the vault or the project, or name one with --source');
@@ -76,7 +76,10 @@ function fromVault(vault: RawDictionary, project: RawDictionary, tags: readonly 
     pending.push(...added[tag]!.broader ?? []);
   }
   for (const entry of Object.values(added)) {
-    const related = entry.related?.filter(tag => Object.hasOwn(added, tag) || Object.hasOwn(project, tag)) ?? [];
+    // The other dictionary can know a tag by a name that is an alias here.
+    const here = (tag: string) => Object.hasOwn(added, tag) ? tag : nameOf(project, tag);
+    if (entry.broader) entry.broader = [...new Set(entry.broader.map(tag => here(tag) ?? tag))];
+    const related = [...new Set(entry.related?.flatMap(tag => here(tag) ?? []) ?? [])];
     if (related.length) entry.related = related; else delete entry.related;
   }
   return added;
@@ -133,7 +136,9 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   } else if (command === 'remove') {
     steps.push({ kind: 'delete', tag: known(first) });
   } else if (command === 'import') {
-    const own = projectTags({ root: real(first), home: real(first) }), more = Object.keys(own).filter(tag => nameOf(now, tag) === undefined);
+    const place = { root: real(first), home: real(first) };
+    requireProject(place);
+    const own = projectTags(place), more = Object.keys(own).filter(tag => nameOf(now, tag) === undefined);
     base = { ...now, ...fromVault(own, now, more) };
   } else {
     const from = known(first);
@@ -141,7 +146,8 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
       if (vaults === to && !Object.hasOwn(now, to)) {
         // The vault renamed it: the project takes the vault's entry in place of its old copy.
-        base = { ...now, ...fromVault(above, now, [to]) };
+        const freed = { ...now, [from]: { ...now[from]!, aliases: aliasesOf(now[from]).filter(name => name.toLowerCase() !== to.toLowerCase()) } };
+        base = { ...freed, ...fromVault(above, freed, [to]) };
         steps.push(...merging(base, from, to, false));
       } else {
         if (taken !== undefined && taken !== from) throw new ConfigError(`${taken} is already in the dictionary; tow dict merge ${from} ${taken} joins them`);
@@ -173,12 +179,35 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   const saves = !users ? [] : target.name === 'vault' ? notesWith(vault!, cfg!, users.from, users.to) : documentsWith(project!, users.from, users.to);
   if (apply) {
     if (readDictionary(target.file).hash !== hash) throw new ConfigError('the dictionary changed while this ran; run the command again');
-    // The new name is known before any note has it.
-    writeDictionary(target.file, plan.dictionary, { eol: readFileSync(target.file, 'utf8').includes('\r\n') ? '\r\n' : '\n' });
-    for (const save of saves) save();
+    const before = readFileSync(target.file);
+    // All or nothing: a dictionary that has the new name and notes that have the old one would be hard to put right.
+    all([...saves, {
+      save: () => { writeDictionary(target.file, plan.dictionary, { eol: before.includes('\r\n') ? '\r\n' : '\n' }); },
+      undo: () => { replaceFile(target.file, before); },
+    }]);
   }
   console.log(apply ? 'Done.' : 'Nothing was changed. Add --apply to do this.');
   return 0;
+}
+
+interface Write { save: () => void; undo: () => void }
+function all(writes: Write[]): void {
+  const done: Write[] = [];
+  try {
+    for (const write of writes) { write.save(); done.push(write); }
+  } catch (error) {
+    const stuck = done.reverse().filter(write => { try { write.undo(); return false; } catch { return true; } });
+    throw new ConfigError(`${messageOf(error)}. ${stuck.length ? `${stuck.length} file(s) that were changed before this could not be put back` : 'Everything is as it was'}`);
+  }
+}
+function replaceFile(file: string, content: string | Buffer): void {
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, content, { flag: 'wx' });
+    renameSync(temporary, file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }
 
 function merging(tags: RawDictionary, from: string, to: string, alias: boolean): DictionaryChange[] {
@@ -201,17 +230,21 @@ function merging(tags: RawDictionary, from: string, to: string, alias: boolean):
 }
 
 // The notes whose frontmatter has the tag: said now, written when the returned functions run.
-function notesWith(vault: Vault, cfg: Config, from: string, to: string): (() => void)[] {
-  const paths = vaultFiles(vault.root, cfg);
+function notesWith(vault: Vault, cfg: Config, from: string, to: string): Write[] {
+  // Every note folder, also the inbox: the search scope says where to look for notes, not which tags are right.
+  const paths = vaultFiles(vault.root, { ...cfg, scope: 'vault' });
   if (paths === null) throw new ConfigError("git is missing or refused the vault, so the notes that use the tag can't be found");
-  const { files, closed } = plainFiles(vault.root, paths), has = (tag: unknown) => String(tag).replace(/^#/, '').toLowerCase() === from.toLowerCase();
+  const { files, closed } = plainFiles(vault.root, paths), has = (tag: unknown) => String(tag).trim().replace(/^#/, '').toLowerCase() === from.toLowerCase();
   if (closed) console.log(`  no permission to read ${closed} note(s)`);
-  const saves: (() => void)[] = [], inText: string[] = [], left: string[] = [];
-  for (const { path, frontmatter, tags, bodyTags } of readNotes(vault.root, { paths: files }).notes) {
+  const saves: Write[] = [], inText: string[] = [], left: string[] = [];
+  const { notes, issues } = readNotes(vault.root, { paths: files });
+  const unread = issues.flatMap(item => item.path !== undefined && readFileSync(join(vault.root, item.path), 'utf8').toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
+  if (unread.length) console.log(`  ${unread.length} note(s) with frontmatter that can't be read mention ${from}, and are left as they are: ${shown(unread)}`);
+  for (const { path, frontmatter, tags, bodyTags } of notes) {
     if (bodyTags.some(has)) inText.push(path);
     if (!tags.some(has)) continue;
     if (!to) { left.push(path); continue; }
-    const items = itemsOf(frontmatter, 'tags'), present = items.some(tag => String(tag).replace(/^#/, '') === to);
+    const items = itemsOf(frontmatter, 'tags'), present = items.some(tag => String(tag).trim().replace(/^#/, '') === to);
     let placed = present;
     const next = items.flatMap((tag, index): (number | string)[] => {
       if (!has(tag)) return [index];
@@ -220,7 +253,8 @@ function notesWith(vault: Vault, cfg: Config, from: string, to: string): (() => 
       return [to];
     });
     const note: NoteFile = readNote(vault.root, path), changed = setProperty(note.text, 'tags', next);
-    saves.push(() => writeNote(note, changed));
+    accessSync(note.file, constants.W_OK);
+    saves.push({ save: () => writeNote(note, changed), undo: () => writeNote({ ...note, bytes: Buffer.from(changed) }, note.text) });
     console.log(`  ${path}: tags ${from} → ${to}`);
   }
   if (left.length) console.log(`  ${left.length} note(s) keep the tag, which is then not in the dictionary: ${shown(left)}`);
@@ -229,12 +263,12 @@ function notesWith(vault: Vault, cfg: Config, from: string, to: string): (() => 
 }
 const shown = (paths: string[]): string => `${paths.slice(0, 10).join(', ')}${paths.length > 10 ? ` and ${paths.length - 10} more` : ''}`;
 
-function documentsWith(project: Project, from: string, to: string): (() => void)[] {
+function documentsWith(project: Project, from: string, to: string): Write[] {
   return DOCUMENTS.flatMap(name => {
     const file = join(project.home, name), before = existsSync(file) ? readFileSync(file, 'utf8') : null;
     if (before === null) return [];
-    const all = readObject(file) as Record<string, { tags?: string[] }>, changed: string[] = [];
-    for (const [path, entry] of Object.entries(all)) {
+    const entries = readObject(file) as Record<string, { tags?: string[] }>, changed: string[] = [];
+    for (const [path, entry] of Object.entries(entries)) {
       if (!entry.tags?.includes(from)) continue;
       changed.push(path);
       if (to) entry.tags = [...new Set(entry.tags.map(tag => tag === from ? to : tag))];
@@ -242,10 +276,12 @@ function documentsWith(project: Project, from: string, to: string): (() => void)
     if (!changed.length) return [];
     console.log(to ? `  ${changed.length} document(s) with the tag: ${shown(changed)}` : `  ${changed.length} document(s) keep the tag, which is then not in the dictionary: ${shown(changed)}`);
     if (!to) return [];
-    return [() => {
-      if (readFileSync(file, 'utf8') !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
-      writeFileSync(`${file}.tmp`, serialize(all as unknown as RawDictionary));
-      renameSync(`${file}.tmp`, file);
+    return [{
+      save: () => {
+        if (readFileSync(file, 'utf8') !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
+        replaceFile(file, serialize(entries as unknown as RawDictionary));
+      },
+      undo: () => { replaceFile(file, before); },
     }];
   });
 }
