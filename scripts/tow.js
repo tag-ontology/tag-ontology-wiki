@@ -10563,7 +10563,7 @@ Nothing was changed. Add --apply to do this.`);
 // src/setup.ts
 import { lstatSync as lstatSync6, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync10, statSync as statSync4 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname5, join as join14 } from "node:path";
+import { dirname as dirname5, join as join14, normalize } from "node:path";
 function connect(given, cwd, apply2) {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault();
   if (given === void 0) {
@@ -10646,16 +10646,10 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     addRules(root, files, "Tag-Dictionary.md", "tow/tags.md");
     addRules(root, files, list, "tow/categories.md");
   }
-  const used = new Set([...files.values()].flatMap(({ from }) => from ?? []));
-  const left = olderFiles(root).filter((path) => !used.has(path) && path !== old && !Object.values(now).includes(path));
-  if (now.scope === "para" || dictionaries) {
-    for (const [key, name] of [["tagDictionary", "tag-dictionary.json"], ["categoryDictionary", "category-dictionary.json"]]) {
-      const path = now[key], other = left.find((item) => item.toLowerCase().endsWith(name));
-      if (files.has(path) || isFile(join14(root, path))) continue;
-      if (other !== void 0) throw new ConfigError(`${path} would be made empty, and ${other} holds a dictionary that the settings don't lead to; move that one to ${path}, or correct the settings, then run this again`);
-      add(path, { text: serialize({}) });
-    }
-  }
+  if (now.scope === "para" || dictionaries) for (const key of ["tagDictionary", "categoryDictionary"]) add(now[key], { text: serialize({}) });
+  stopIfHidden(root, files, now);
+  const used = new Set([...files.values()].flatMap(({ from }) => from ?? [])), inUse = Object.values(now).map((path) => normalize(path));
+  const left = olderFiles(root).filter((path) => !used.has(path) && path !== old && !inUse.includes(normalize(path)));
   if (layout !== "tow") files.set("tow/config.json", { text: Object.keys(rest).length ? `${JSON.stringify({ kind, ...rest }, null, 2)}
 ` : '{"kind": "vault"}\n', ...old !== null && isFile(join14(root, old)) ? { from: old } : {} });
   if (older && scope === void 0 && raw.scope === void 0 && !vaultScope(root, now).length) {
@@ -10669,7 +10663,7 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   }
   if (empty && layout === "plain") console.error("tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one");
   const missing2 = folders.filter((path) => !isFolderAt(root, path)), would = apply2 ? "" : "would ";
-  if (left.length) console.log(`TOW does not read these older files, and nothing was taken from them: ${left.join(", ")}. Look whether they hold something you need before you delete them.`);
+  if (left.length) console.log(`TOW does not read these older files: ${left.join(", ")}. Look whether they hold something you need before you delete them.`);
   if (!missing2.length && !files.size) {
     console.log("nothing to create");
     return 0;
@@ -10698,17 +10692,38 @@ function textIn(root, path) {
   if (!isInside(real(join14(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
   return readText(join14(root, path));
 }
-function olderFiles(root) {
-  const names2 = ["tow.json", "Tag-Dictionary.json", "Tag-Dictionary.md", "Category-Dictionary.md", ...["config.json", "tags.md", "categories.md", "tag-dictionary.json", "category-dictionary.json"].map((name) => `.tow/${name}`)];
-  return names2.filter((name) => {
-    const path = join14(root, name);
-    if (!lstatSync6(path, { throwIfNoEntry: false })) return false;
-    try {
-      return !/^\s*\{\s*\}\s*$/.test(readFileSync10(path, "utf8"));
-    } catch {
-      return true;
-    }
-  });
+var hasEntries = (path, text2) => path.endsWith(".md") ? Object.keys(categoriesIn(text2)).length > 0 : !/^\s*(\{\s*\})?\s*$/.test(text2);
+var olderNames = (root) => [
+  "tow.json",
+  "Tag-Dictionary.json",
+  "Tag-Dictionary.md",
+  "Category-Dictionary.md",
+  ...isProject(root) ? [] : ["config.json", "tags.md", "categories.md", "tag-dictionary.json", "category-dictionary.json"].map((name) => `.tow/${name}`)
+];
+var olderFiles = (root) => olderNames(root).filter((path) => {
+  if (!lstatSync6(join14(root, path), { throwIfNoEntry: false })) return false;
+  try {
+    return path.endsWith(".md") || hasEntries(path, readFileSync10(join14(root, path), "utf8"));
+  } catch {
+    return true;
+  }
+});
+function stopIfHidden(root, files, now) {
+  for (const [key, name] of [["tagDictionary", "tag-dictionary.json"], ["categoryDictionary", "category-dictionary.json"]]) {
+    const path = now[key], planned = files.get(path);
+    if (planned ? hasEntries(path, planned.text.toString()) : isFile(join14(root, path))) continue;
+    const known = [`tow/${name}`, ...olderNames(root).filter((item) => item.toLowerCase().endsWith(name)), ...key === "categoryDictionary" ? ["Category-Dictionary.md"] : []];
+    const full = known.find((item) => {
+      if (normalize(item) === normalize(path)) return false;
+      if (!isFile(join14(root, item))) return hasEntries(item, files.get(item)?.text.toString() ?? "");
+      try {
+        return hasEntries(item, readFileSync10(join14(root, item), "utf8"));
+      } catch {
+        return true;
+      }
+    });
+    if (full !== void 0) throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; copy that one to ${path}, or correct the settings, then run this again`);
+  }
 }
 function copyDotFolder(root, settings, files) {
   for (const [key, value] of Object.entries(settings)) if (typeof value === "string") settings[key] = value.replace(/^\.tow(?=\/|$)/, "tow");

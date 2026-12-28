@@ -22,7 +22,7 @@ TOW needs only Node.js now: Python is gone, and every `tow` command runs in one 
 ### Fixed
 
 - **Files in another encoding:** A dictionary or rule file that is not UTF-8 lost those characters when `tow dict` wrote it again. Every command now leaves such a file as it is and names it.
-- **Older files that are left over:** `tow init` stops when `tow/` has a file with other contents than the old one, or when an empty dictionary would hide an old one. It names every older file that it took nothing from; `tow migrate` added the rules of a leftover `Tag-Dictionary.md` to a vault that was already moved.
+- **Older files that are left over:** `tow init` stops when `tow/` has a file with other contents than the old one, or when TOW would go on with an empty dictionary while another one has entries. It names every older file that TOW doesn't read; `tow migrate` added the rules of a leftover `Tag-Dictionary.md` to a vault that was already moved.
 
 [Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.8.0...v0.9.0)
 

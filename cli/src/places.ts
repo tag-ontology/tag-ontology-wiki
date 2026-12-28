@@ -92,7 +92,7 @@ function configKind(path: string): unknown {
   }
 }
 
-const isProject = (folder: string): boolean => configKind(join(folder, '.tow', 'config.json')) === 'project';
+export const isProject = (folder: string): boolean => configKind(join(folder, '.tow', 'config.json')) === 'project';
 
 export function vaultLayout(folder: string): Layout {
   if (configKind(join(folder, 'tow', 'config.json')) === 'vault') return 'tow';

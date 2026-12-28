@@ -122,17 +122,34 @@ test('settings that can not be read are not passed over', context => {
   }
 });
 
-test('older files that are not taken over are named, and an empty dictionary never hides one', context => {
-  const tags = JSON.stringify(TAGS);
-  for (const files of [{ '.tow/tag-dictionary.json': tags }, { '.tow/config.json': '{broken', '.tow/tag-dictionary.json': tags }, { 'tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': tags }, { 'tow.json': { tagDictionary: 'typo.json' }, 'Tag-Dictionary.json': tags, '01_Projects/a.md': NOTE }]) {
+test('an empty dictionary never hides one with entries', context => {
+  const tags = JSON.stringify(TAGS), typo = { kind: 'vault', tagDictionary: 'typo.json' }, note = { '01_Projects/a.md': NOTE };
+  const vaults: Record<string, unknown>[] = [
+    { '.tow/tag-dictionary.json': tags }, { '.tow/config.json': '{broken', '.tow/tag-dictionary.json': tags }, { 'tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': tags },
+    { 'tow.json': { tagDictionary: 'typo.json' }, 'Tag-Dictionary.json': tags, ...note }, { 'tow/config.json': typo, 'tow/tag-dictionary.json': tags },
+    { '.tow/config.json': typo, '.tow/tag-dictionary.json': tags, ...note }, { '.tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': '{}', 'Tag-Dictionary.json': tags, ...note },
+    { 'Category-Dictionary.md': 'only words\n', '.tow/category-dictionary.json': '{"ai": {"description": "AI"}}', ...note },
+  ];
+  for (const files of vaults) for (const more of [[], ['--dictionaries']]) {
     const { no, has } = setUp(context, files);
-    no(/would be made empty, and \S*ag-dictionary\.json holds a dictionary/i, 'init', '--dictionaries', '--apply');
-    assert.equal(has('tow/tags.md'), false);
+    no(/which has no entries, and \S+ has some; copy that one/, 'init', ...more, '--apply');
+    assert.equal(has('tow/tags.md') || has('typo.json'), false);
   }
+});
+
+test('older files that are not taken over are named, but not those in use or of a project', context => {
   const { ok, file } = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault' }, 'tow/tags.md': 'new\n', 'Tag-Dictionary.md': 'old\n', 'Category-Dictionary.md': '- `ai` : AI\n', '.tow/categories.md': 'x' });
-  assert.match(ok('init', '--apply'), /does not read these older files, and nothing was taken from them: Tag-Dictionary\.md, \.tow\/categories\.md\./);
+  assert.match(ok('init', '--apply'), /does not read these older files: Tag-Dictionary\.md, \.tow\/categories\.md\./);
   assert.equal(file('tow/tags.md'), 'new\n');
   assert.deepEqual(JSON.parse(file('tow/category-dictionary.json')), { ai: { description: 'AI' } });
+  const used = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault', tagDictionary: './Tag-Dictionary.json' }, 'Tag-Dictionary.json': TAGS });
+  assert.doesNotMatch(used.ok('init', '--apply'), /older files/);
+  for (const more of [[], ['--scope', 'vault', '--dictionaries']]) {
+    const both = setUp(context, { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': TAGS });
+    assert.doesNotMatch(both.ok('init', ...more, '--apply'), /older files/);
+    assert.equal(both.file('tow/tag-dictionary.json'), '{\n}\n');
+    assert.deepEqual(JSON.parse(both.file('.tow/tag-dictionary.json')), TAGS);
+  }
 });
 
 test('files that are not UTF-8 are neither rewritten nor copied', context => {
