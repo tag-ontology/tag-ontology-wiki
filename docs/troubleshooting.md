@@ -21,7 +21,7 @@ Common setup, runtime, and search issues in **TOW (`tag-ontology-wiki`)**. For h
   1. For cross-project + vault search, open your **coding project** as the workspace rather than the vault.
   2. Use `--root <vault>` when invoking `scripts/tow.py` manually to target a specific vault.
 
-## Project Reported Under `unavailable` During `tow-query`
+## Project Reported as `not searched` During `tow-query`
 
 - **Cause:** The Git repository has not been initialized with `.tow/config.json`, or project metadata is missing.
 - **Fix:** This is intentional transparency rather than a crash—run `tow-setup` to register `.tow/` project metadata if you want concept tagging in that repository. Plain search still works without dictionaries.

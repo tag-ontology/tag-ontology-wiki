@@ -39,7 +39,7 @@ TOW는 볼트, 프로젝트, 그리고 둘을 잇는 개인 연결을 다룹니�
 
 ## 검색 정책
 
-모든 스킬은 노트를 찾을 때 먼저 범위 규칙을 적용합니다. 그다음 **`tow search`로(범위와 Git ignore 규칙을 적용해 태그, 속성, 제목, 본문을 검색하고 잘 맞는 것부터 표시) 찾고, 실행하지 못했다고 보고한 부분만 호스트의 파일 검색으로(내용보다 파일 이름 먼저) 보충하고, 보고할 내용은 직접 읽어 확인**합니다. 자세한 내용은 [tow-query](../../skills/tow-query/SKILL.md)에 있습니다. 노트를 몇 개 열지는 스킬마다 정합니다. 사용자는 자연어로 요청하고 검색 조건은 내부에서만 씁니다. 기존 속성, 본문 태그, 이름, 링크, 본문 내용이 모두 근거가 됩니다. 없는 속성은 알 수 없는 것으로 두고, 정확한 일치와 추론한 후보를 구분합니다. 사전이나 CLI의 실패, 일부만 실행된 검색은 자료가 없다는 증거가 아닙니다. 어떤 방법이든 내용을 읽기 전에 아래 범위 규칙을 지킵니다.
+모든 스킬은 노트를 찾을 때 먼저 범위 규칙을 적용합니다. 이미 아는 단어, 이름, 링크는 그 규칙 안에서 호스트의 파일 검색으로 찾아도 됩니다. 그 밖에는 **`tow search`로(범위와 Git ignore 규칙을 적용해 태그, 속성, 제목, 본문을 검색하고 잘 맞는 것부터 표시) 찾고, 실행하지 못했다고 보고한 부분만 호스트의 파일 검색으로(내용보다 파일 이름 먼저) 보충하고, 보고할 내용은 직접 읽어 확인**합니다. 자세한 내용은 [tow-query](../../skills/tow-query/SKILL.md)에 있습니다. 노트를 몇 개 열지는 스킬마다 정합니다. 사용자는 자연어로 요청하고 검색 조건은 내부에서만 씁니다. 기존 속성, 본문 태그, 이름, 링크, 본문 내용이 모두 근거가 됩니다. 없는 속성은 알 수 없는 것으로 두고, 정확한 일치와 추론한 후보를 구분합니다. 사전이나 CLI의 실패, 일부만 실행된 검색은 자료가 없다는 증거가 아닙니다. 어떤 방법이든 내용을 읽기 전에 아래 범위 규칙을 지킵니다.
 
 ## `tow` 명령
 
@@ -63,8 +63,8 @@ TOW="<plugin-root>/scripts/tow.py"
 | `tow project tag <changes> [--apply]` | 승인된 문서 태그를 미리 보고 적용하며, 프로젝트 사전에 없는 개념을 추가합니다. 프로젝트의 `.tow/` 파일에만 씁니다 |
 | `tow project status` / `tow project files` | 오래된 프로젝트 메타데이터를 보고하거나, 범위 안의 Markdown 경로를 Git 상태별로 나열합니다(이름만) |
 | `tow project concepts <project_path>` | 볼트 안에서, 검토할 수 있도록 프로젝트에만 있는 개념을 보여 줍니다 |
-| `tow search [--tags …] [--about …] [--title …] [--where NAME=VALUE]… [--path …] [--body …] [--limit N] [--offset N] [--source {vault,project}]` | 볼트와 현재 프로젝트에서 모든 조건에 맞는 노트를 잘 맞는 순서로 찾습니다. tag-ontology의 [`search-docs`](https://github.com/tag-ontology/tag-ontology/blob/main/docs/ko/cli.md#search-docs)를 씁니다. 본문이 아니라 곳마다 노트 카드를 출력합니다. 범위 안에서 Git이 무시하지 않는 노트와, 프로젝트에서는 Git이 추적하거나 태그를 단 문서만 읽습니다. `unavailable`은 검색하지 못한 부분을 나열하며, `.tow/config.json`이 없는 현재 프로젝트도 포함합니다 |
-| `tow search-tags [<word>…] [--limit N] [--offset N] [--source {vault,project}]` | 이름, 별칭, 설명으로 태그를 찾고 노트 수와 상위·하위·관련 태그를 보여 줍니다. 단어가 없으면 많이 쓴 태그부터 나옵니다 |
+| `tow search [--tags …] [--about …] [--title …] [--where NAME=VALUE]… [--path …] [--body …] [--limit N] [--offset N] [--source {vault,project}] [--json]` | 볼트와 현재 프로젝트에서 모든 조건에 맞는 노트를 잘 맞는 순서로 찾습니다. tag-ontology의 [`search-docs`](https://github.com/tag-ontology/tag-ontology/blob/main/docs/ko/cli.md#search-docs)를 씁니다. 본문이 아니라 노트의 경로, 파일 이름과 다른 제목, 맞은 줄을 출력합니다. `--json`은 설명, 태그, 속성, 다른 검색 제안까지 보여 줍니다. 범위 안에서 Git이 무시하지 않는 노트와, 프로젝트에서는 Git이 추적하거나 태그를 단 문서만 읽습니다. `not searched:` 줄(`--json`에서는 `unavailable`)은 검색하지 못한 부분을 나열하며, `.tow/config.json`이 없는 현재 프로젝트도 포함합니다 |
+| `tow search-tags [<word>…] [--limit N] [--offset N] [--source {vault,project}] [--json]` | 이름, 별칭, 설명으로 태그를 찾고 노트 수와 상위·하위·관련 태그를 보여 줍니다. 단어가 없으면 많이 쓴 태그부터 나옵니다 |
 | `tow lookup <tag> [--exact]` | 볼트와 현재 프로젝트에서 개념과 일치하는 노트를 찾습니다. `--exact`는 하위 개념을 제외합니다. |
 | `tow send <draft> <dest> --source <source> [--transformed] [--apply]` | 설정한 볼트 노트 폴더에 새 노트를 미리 보고 만듭니다. 절대 덮어쓰지 않으며, 변환을 명시하지 않으면 본문을 출처와 비교해 확인합니다 |
 | `tow verify-body <before> <after>` | 메타데이터만 바꾼 뒤 볼트 안 스냅샷 둘의 본문을 바이트 단위로 정확히 비교합니다. 읽기 전용이며 CLI나 사전이 필요 없습니다 |

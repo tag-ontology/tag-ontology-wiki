@@ -135,6 +135,49 @@ def _run(
     return found
 
 
+def _one_line(text: object, most: int = 160) -> str:
+    """Note content on one line, without the control characters a terminal would act on."""
+    line = " ".join("".join(c if c.isprintable() else " " for c in str(text or "")).split())
+    return line if len(line) <= most else line[: most - 1] + "…"
+
+
+def _lines(sources: list[dict[str, Any]], unavailable: list[str]) -> list[str]:
+    """What was found, about as short as grep prints it: path, a title the file name doesn't give, the line that fit."""
+    lines: list[str] = []
+    for source in sources:
+        items = cast(list[dict[str, Any]], source.get("documents") or source.get("tags") or [])
+        lines.append(f"{source['source']}: {source['total']} found, {len(items)} shown")
+        for item in items:
+            if "tag" in item:
+                near = [
+                    f"{name}: {', '.join(tag['tag'] for tag in item[name])}"
+                    for name in ("broader", "narrower")
+                    if item.get(name)
+                ]
+                aliases = [f"({', '.join(item['aliases'])})"] if item.get("aliases") else []
+                lines.append(_one_line(" ".join([item["tag"], str(item["documents"]), *aliases, "; ".join(near)]), 300))
+                continue
+            title, stem = _one_line(item.get("title")), PurePosixPath(item["path"]).stem
+            lines.append(_one_line(item["path"], 1000))
+            fit = _one_line(item.get("match"))
+            if fit.lstrip("# ") in ("", title, stem):  # a heading that repeats the title says nothing new
+                fit = _one_line(item.get("description") or item.get("excerpt"))
+            shown = [part for part in (title if title != stem else "", fit) if part]
+            if shown:
+                lines.append("  " + " | ".join(shown))
+        if not source["total"]:
+            for step in cast(list[dict[str, Any]], source.get("next") or [])[:3]:
+                conditions = cast(dict[str, Any], step["conditions"])
+                lines.append(
+                    "  " + _one_line(f"try: {json.dumps(conditions, ensure_ascii=False)} finds {step['total']}")
+                )
+        issues = cast(list[dict[str, Any]], source.get("issues") or [])
+        lines += ["  " + _one_line(f"issue: {issue.get('message')}", 300) for issue in issues[:3]]
+        if len(issues) > 3:
+            lines.append(f"  and {len(issues) - 3} more issues; --json lists them")
+    return [*lines, *(f"not searched: {_one_line(reason, 400)}" for reason in unavailable)]
+
+
 def cmd_search(
     command: Literal["search-docs", "search-tags"],
     conditions: list[str],
@@ -145,11 +188,12 @@ def cmd_search(
     unregistered: Path | None = None,
     source: Literal["vault", "project"] | None = None,
     words: list[str] | None = None,
+    full: bool = False,
 ) -> int:
     """Search the vault and the current TOW project, and print what each found, best first.
 
     `words` are the last arguments, after a `--`. `vault_args` are the vault's root and exclusions. `unregistered` is
-    the current project when it has no TOW config; it is reported as not searched.
+    the current project when it has no TOW config; it is reported as not searched. `full` prints everything as JSON.
     """
     from tow_project import (
         DOCUMENTS,
@@ -225,5 +269,8 @@ def cmd_search(
 
     if refused and len(refused) == searched:
         raise ConfigError(refused[0])
-    print(json.dumps({"scope": scope, "sources": sources, "unavailable": unavailable}, ensure_ascii=False))
+    if full:
+        print(json.dumps({"scope": scope, "sources": sources, "unavailable": unavailable}, ensure_ascii=False))
+    else:
+        print("\n".join(_lines(sources, unavailable)))
     return 0 if any(item["total"] for item in sources) else 1

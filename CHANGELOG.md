@@ -6,7 +6,7 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ### Breaking Changes
 
-- **`tow search` takes conditions instead of a query string:** `--tags`, `--about`, `--title`, `--where NAME=VALUE`, `--path` and `--body` replace `tag:`, `title:`, `text:`, `category:` and the other prefixes. The JSON holds note cards for each source. The skills use it for you; only scripts that call `tow search` need a change.
+- **`tow search` takes conditions instead of a query string:** `--tags`, `--about`, `--title`, `--where NAME=VALUE`, `--path` and `--body` replace `tag:`, `title:`, `text:`, `category:` and the other prefixes. It prints short text; `--json` gives the note cards of each source. The skills use it for you; only scripts that call `tow search` need a change.
 
 ### Added
 
@@ -17,6 +17,8 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 ### Changed & Performance
 
 - **One search for the ecosystem:** `tow search` uses tag-ontology's `search-docs` instead of its own rules, and `tow-query` searches again when the first results don't fit.
+- **Shorter results:** `tow search` prints the path, title and matching line of each note, about a fifth of the text of the JSON. `--json` adds properties, tags and other searches to try.
+- **grep and TOW side by side:** `tow-query` leaves exact words to the host's own search, and uses `tow search` for topics, properties, too many hits or none.
 - **Shorter `tow-query`:** The skill is almost half as long, so the agent reads less before it searches.
 - **Clearer path to the helper:** Every skill says how to get the path of `tow.py` from its own. Smaller models looked in the wrong folder.
 - **Search without the helper:** When `tow.py` can't run, `tow-query` says why and searches with the host's own search instead of stopping.

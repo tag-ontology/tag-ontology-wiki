@@ -1,8 +1,9 @@
 ---
 name: tow-query
 description: >-
-  Use first, instead of Grep, Glob or rg, whenever the user wants to find, list or count their
-  own notes or documents: by topic, a half-remembered idea, tags, properties, folders or dates.
+  Use when the user wants to find, list or count their own notes or documents by topic, a
+  half-remembered idea, tags, properties, folders or dates, or when a text search returns too much
+  or misses. For one exact word, name or phrase, the host's own search is enough.
   Read-only. Triggers: "what do I have on X?", "find my notes about X", "what's in the
   security domain?", "where is X?", "projects tagged rag", "find notes matching these conditions",
   "I wrote this down somewhere", "where did I save this?", "find this in my vault and project".
@@ -14,6 +15,11 @@ description: >-
 
 `tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. Don't search for it. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
 
+## grep or tow
+
+- **The host's own search (Grep, `rg`):** an exact word, name, error text or link you already know, under the host file search rules below. If the answer is there, stop.
+- **`tow search`:** a topic, a property, a word only this user uses, too many hits or none. It ranks the notes and knows the user's tags with their aliases and narrower tags.
+
 ## Workflow
 
 1. **Search once, then read.** Run one `tow search` with the conditions that fit and read its cards before you choose the next search. A note must meet every condition:
@@ -23,16 +29,16 @@ description: >-
    - `--title "<words>"`, `--about "<words>"` (title and description), `--path "<note, folder or glob>"`, `--source vault|project`, `--limit`, `--offset`.
 
    It finds the vault, applies its scope and the Git ignore rules, and resolves tags itself, so do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it, and do not open or grep the tag dictionary. Read `tow/categories.md` only when the request names a category you can't match. From a project it searches the vault and that project, unless the user names only one of them (`--source`); inside the vault, the vault only.
-2. **Judge the cards.** Each source has its `total`, cards (`title`, `description`, `tags`, `properties`, and `match`, the line that fit) and `next`, searches that would find something else.
-3. **Search again when they don't fit:** the concept's other names, the other language, a tag from a promising card, a search from `next`, or fewer conditions. For a topic, or when words miss, `tow search-tags <words>` shows the tags that exist with their broader and narrower tags; search the one that covers the topic. Stop when the note is confirmed or after five searches, and say what you tried.
-4. **When every match is needed** (a list, a count), repeat with a `--limit` above `total`.
+2. **Judge the cards.** The first line of a source gives the number found and shown. A card is the note's path, then its title when the file name differs and the line that fit, or the description. Add `--json` only when you need properties, tags or `next`, searches that would find something else.
+3. **Search again when they don't fit:** the concept's other names, the other language, a tag, a search from `next`, or fewer conditions. For a topic, or when words miss, `tow search-tags <words>` shows the tags that exist with their broader and narrower tags; search the one that covers the topic. Stop when the note is confirmed or after five searches, and say what you tried.
+4. **When every match is needed** (a list, a count), repeat with a `--limit` above the number found.
 5. **Open what you describe.** For "where did I save X?", open the best candidates in order until one is confirmed, then ask whether it is the one. For a topic, open at most five notes, describe each in one line, list the rest by title and path, and offer to open more. Never summarize a note you didn't open. Check requested dates, properties and counts on the cards or content of every note you report as meeting them.
 
 ## When something is missing
 
 - **`tow.py` can't run:** don't give up. Say why in one line, then use host file search under the rules below.
-- **`unavailable`:** use host file search only for what is listed there.
-- **Host file search:** follow the conventions' private/ignored rules before any content read. Stay inside the folders `scope` or `tow config` names, or ask which folder when neither is known. List file names first with a tool that skips Git-ignored files (`rg -l`, not `grep -r`). Never search `tow/` or `.tow/`, or ignored and private files. With `"scope": "para"`, also skip the inbox and project archives; with `"scope": "vault"`, search the whole vault. In an unregistered project, read untracked or ignored files only when the user selects them.
+- **`not searched:` lines (`unavailable` in `--json`):** use host file search only for what is listed there.
+- **Host file search:** follow the conventions' private/ignored rules before any content read. Stay inside the folders `tow config` names, or ask which folder when neither is known. List file names first with a tool that skips Git-ignored files (`rg -l`, not `grep -r`). Never search `tow/` or `.tow/`, or ignored and private files. With `"scope": "para"`, also skip the inbox and project archives; with `"scope": "vault"`, search the whole vault. In an unregistered project, read untracked or ignored files only when the user selects them.
 - **Exit 1** means no match in what was searched; **exit 2** names an unknown tag, with similar ones, or a condition it can't read.
 - **No vault connected:** ask for a folder; don't guess one.
 - **The host denies access:** say which permission is missing and stop; don't try another tool. Claude Code: `Read(//<vault>/**)` or `permissions.additionalDirectories`; Antigravity: `read_file(<vault>)`.
@@ -40,4 +46,4 @@ description: >-
 
 ## Answer
 
-Give each note's title, path, source and why it fits, and mark which ones you opened. State the search you ran and the number found, and keep exact matches apart from guesses. A missing property is unknown, not a value. Say "no matches within the checked scope" only after both words and tags were tried and nothing is left under `unavailable`.
+Give each note's title, path, source and why it fits, and mark which ones you opened. State the search you ran and the number found, and keep exact matches apart from guesses. A missing property is unknown, not a value. Say "no matches within the checked scope" only after both words and tags were tried and nothing is listed as not searched.

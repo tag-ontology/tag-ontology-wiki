@@ -1294,6 +1294,7 @@ def main(argv: list[str] | None = None) -> int:
         both.add_argument("--limit", help="results from each source (default: 10)")
         both.add_argument("--offset", help="results to skip")
         both.add_argument("--source", choices=("vault", "project"), help="search only this place")
+        both.add_argument("--json", action="store_true", help="every detail: properties, tags, scope, next searches")
     p = sub.add_parser("find", help="find notes by category prefix, frontmatter fields and tag")
     p.add_argument("prefix", nargs="?", help="category prefix: matches the category and everything below it")
     for key in FIND_FILTERS:
@@ -1367,7 +1368,9 @@ def main(argv: list[str] | None = None) -> int:
             command = "search-docs" if args.command == "search" else "search-tags"
             words = [] if args.command == "search" else ["--", *args.words]
             vault_args = ["--root", str(root), *scope_excludes(root, cfg, [])]
-            return cmd_search(command, conditions, root, cfg, vault_args, project, unregistered, args.source, words)
+            return cmd_search(
+                command, conditions, root, cfg, vault_args, project, unregistered, args.source, words, args.json
+            )
         if args.command == "verify-body":
             return cmd_verify_body(root, args.before, args.after)
         cfg = read_config(root)

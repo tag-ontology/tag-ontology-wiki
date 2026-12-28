@@ -96,7 +96,20 @@ def test_search_passes_the_conditions_and_only_the_eligible_files(
     monkeypatch.chdir(root)
 
     assert (
-        tow.main(["search", "--tags", "=rag NOT old", "--where", "status!=done", "--where", "type=x", "--limit", "3"])
+        tow.main(
+            [
+                "search",
+                "--json",
+                "--tags",
+                "=rag NOT old",
+                "--where",
+                "status!=done",
+                "--where",
+                "type=x",
+                "--limit",
+                "3",
+            ]
+        )
         == 0
     )
 
@@ -130,7 +143,7 @@ def test_search_reads_tracked_and_tagged_project_documents_with_both_dictionarie
     log = recorder(tmp_path, monkeypatch)
     monkeypatch.chdir(project)
 
-    assert tow.main(["--root", str(root), "search", "--body", "text"]) == 0
+    assert tow.main(["--root", str(root), "search", "--json", "--body", "text"]) == 0
 
     vault_call, project_call = calls(log)
     assert vault_call["files"] == []
@@ -149,7 +162,7 @@ def test_source_limits_the_search_to_one_place(tmp_path: Path, monkeypatch: pyte
     log = recorder(tmp_path, monkeypatch)
     monkeypatch.chdir(project)
     for source in ("vault", "project"):
-        tow.main(["--root", str(root), "search", "--body", "x", "--source", source])
+        tow.main(["--root", str(root), "search", "--json", "--body", "x", "--source", source])
     assert [call["args"][call["args"].index("--root") + 1] for call in calls(log)] == [str(root), str(project)]
 
 
@@ -157,7 +170,7 @@ def test_search_tags_passes_words_last(tmp_path: Path, monkeypatch: pytest.Monke
     root = make_vault(tmp_path)
     log = recorder(tmp_path, monkeypatch)
     monkeypatch.chdir(root)
-    tow.main(["search-tags", "vector", "db", "--limit", "5"])
+    tow.main(["search-tags", "--json", "vector", "db", "--limit", "5"])
     [call] = calls(log)
     assert call["args"][0] == "search-tags" and call["args"][-3:] == ["--", "vector", "db"]
 
@@ -168,7 +181,7 @@ def test_a_refused_condition_is_an_error_and_not_an_empty_result(
     root = make_vault(tmp_path)
     recorder(tmp_path, monkeypatch, 2, "tag-ontology: Unknown tag rga. Try: rag.\n")
     monkeypatch.chdir(root)
-    assert tow.main(["search", "--tags", "rga"]) == 2
+    assert tow.main(["search", "--json", "--tags", "rga"]) == 2
     captured = capsys.readouterr()
     assert captured.out == "" and captured.err == "tow: Unknown tag rga. Try: rag.\n"
 
@@ -179,7 +192,7 @@ def test_a_cli_that_does_not_run_is_reported_as_unavailable(
     root = make_vault(tmp_path)
     recorder(tmp_path, monkeypatch, 1, "npm error code ENOTFOUND")
     monkeypatch.chdir(root)
-    assert tow.main(["search", "--body", "x"]) == 1
+    assert tow.main(["search", "--json", "--body", "x"]) == 1
     output = json.loads(capsys.readouterr().out)
     assert output["sources"] == [] and output["unavailable"][0].startswith("vault: the tag-ontology CLI could not be")
 
@@ -190,7 +203,7 @@ def test_a_broken_dictionary_is_reported_with_its_message(
     root = make_vault(tmp_path)
     fake_cli(tmp_path, monkeypatch, {"ok": False, "issues": [{"message": "cycle"}]})
     monkeypatch.chdir(root)
-    assert tow.main(["search", "--body", "x"]) == 1
+    assert tow.main(["search", "--json", "--body", "x"]) == 1
     assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: cycle"]
 
 
@@ -202,7 +215,7 @@ def test_search_reports_what_was_not_searched(
     project = tmp_path / "repo"
     project.mkdir()
     monkeypatch.chdir(project)
-    assert tow.main(["--root", str(root), "search", "--body", "x"]) == 1
+    assert tow.main(["--root", str(root), "search", "--json", "--body", "x"]) == 1
     assert json.loads(capsys.readouterr().out)["unavailable"] == [
         f"project: {project.resolve()} has no .tow/config.json, so only the vault was searched; "
         "if the request covers this project, list its files with host file search"
@@ -210,9 +223,9 @@ def test_search_reports_what_was_not_searched(
     for folder in ("projects", "areas", "resources"):
         (root / folder).rmdir()
     monkeypatch.chdir(root)
-    assert tow.main(["search", "--body", "x"]) == 1
+    assert tow.main(["search", "--json", "--body", "x"]) == 1
     assert "search scope is empty" in json.loads(capsys.readouterr().out)["unavailable"][0]
-    assert tow.main(["search", "--body", "x", "--source", "project"]) == 1
+    assert tow.main(["search", "--json", "--body", "x", "--source", "project"]) == 1
     assert "no project to search" in json.loads(capsys.readouterr().out)["unavailable"][0]
 
 
@@ -233,11 +246,11 @@ def test_a_vault_that_git_refuses_is_not_searched(
     monkeypatch.chdir(root)
     config = (root / ".git/config").read_bytes()
     (root / ".git/config").write_bytes(b"[broken")
-    assert tow.main(["search", "--body", "secret"]) == 1
+    assert tow.main(["search", "--json", "--body", "secret"]) == 1
     assert "vault was not searched" in capsys.readouterr().out
     (root / ".git/config").write_bytes(config)
     (root / ".git/index").write_bytes(b"broken")
-    assert tow.main(["search", "--body", "secret"]) == 1
+    assert tow.main(["search", "--json", "--body", "secret"]) == 1
     assert "vault was not searched" in capsys.readouterr().out
     assert not log.exists()
 
@@ -267,7 +280,7 @@ def test_a_note_without_read_permission_does_not_stop_the_search(
 
     monkeypatch.setattr(os, "access", access)
     monkeypatch.setattr(os, "stat", closed_folder)
-    assert tow.main(["search", "--body", "text"]) == 0
+    assert tow.main(["search", "--json", "--body", "text"]) == 0
     assert calls(log)[0]["files"] == ["projects/open.md"]
     assert json.loads(capsys.readouterr().out)["unavailable"] == ["vault: no permission to read 2 document(s)"]
 
@@ -282,5 +295,76 @@ def test_a_vault_search_needs_no_temporary_folder(tmp_path: Path, monkeypatch: p
     log = recorder(tmp_path, monkeypatch)
     monkeypatch.setattr("tempfile.TemporaryDirectory", refuse)
     monkeypatch.chdir(root)
-    assert tow.main(["search", "--body", "x"]) == 0
+    assert tow.main(["search", "--json", "--body", "x"]) == 0
     assert calls(log)[0]["files"] == ["projects/open.md"]
+
+
+def test_the_plain_output_is_as_short_as_a_grep_and_json_has_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    git(root, "init")
+    documents: list[dict[str, Any]] = [
+        {
+            "path": "projects/a.md",
+            "title": "a",
+            "description": "d",
+            "tags": ["rag"],
+            "properties": {"x": 1},
+            "match": "# a",
+        },
+        {
+            "path": "projects/b.md",
+            "title": "Other\u001b[31m\nname",
+            "description": "about b",
+            "tags": [],
+            "properties": {},
+        },
+    ]
+    reply: dict[str, Any] = {"ok": True, "total": 12, "documents": documents, "next": [], "issues": []}
+    fake_cli(tmp_path, monkeypatch, {}, {"search-docs": json.dumps(reply)})
+    monkeypatch.chdir(root)
+
+    assert tow.main(["search", "--body", "x"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "vault: 12 found, 2 shown",
+        "projects/a.md",
+        "  d",
+        "projects/b.md",
+        "  Other [31m name | about b",
+    ]
+    assert tow.main(["search", "--body", "x", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["sources"][0]["documents"] == documents
+
+
+def test_the_plain_output_offers_other_searches_only_when_nothing_was_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    git(root, "init")
+    step = {"conditions": {"tags": "rag"}, "total": 3, "because": "b"}
+    reply: dict[str, Any] = {"ok": True, "total": 0, "documents": [], "next": [step], "issues": []}
+    fake_cli(tmp_path, monkeypatch, {}, {"search-docs": json.dumps(reply)})
+    monkeypatch.chdir(root)
+
+    assert tow.main(["search", "--body", "x"]) == 1
+    assert capsys.readouterr().out.splitlines() == ["vault: 0 found, 0 shown", '  try: {"tags": "rag"} finds 3']
+
+
+def test_the_plain_output_of_tags_names_their_neighbours(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_vault(tmp_path)
+    git(root, "init")
+    tag = {
+        "tag": "ann",
+        "documents": 4,
+        "aliases": ["근사 검색"],
+        "broader": [{"tag": "search"}],
+        "narrower": [{"tag": "hnsw"}],
+    }
+    fake_cli(tmp_path, monkeypatch, {}, {"search-tags": json.dumps({"ok": True, "total": 1, "tags": [tag]})})
+    monkeypatch.chdir(root)
+
+    assert tow.main(["search-tags", "ann"]) == 0
+    assert capsys.readouterr().out.splitlines()[1] == "ann 4 (근사 검색) broader: search; narrower: hnsw"
