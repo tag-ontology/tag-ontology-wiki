@@ -138,7 +138,8 @@ in the vault. In a vault that has files of an older TOW or plugin, at the root o
 them and leaves the old ones as they are.
 
   --scope vault    Keep the vault's own folders, and search all of them
-  --scope para     Use the PARA folders 01_Projects, 02_Areas, 03_Resources and 04_Archives, and create them (default)
+  --scope para     Use the PARA folders 01_Projects, 02_Areas, 03_Resources and 04_Archives, and create them (default;
+                   a vault that has some of them gets the others only with this option)
   --dictionaries   With --scope vault: also create empty dictionaries that are missing
 `,
   install: `Usage: tow install [--agents <names>] [--apply]

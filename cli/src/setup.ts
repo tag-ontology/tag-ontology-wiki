@@ -1,7 +1,7 @@
 // `tow connect`, `tow config` and `tow init`: the vault's connection, settings and files.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, normalize } from 'node:path';
+import { dirname, join, normalize, relative, sep } from 'node:path';
 import { serialize, type RawDictionary } from 'tag-ontology';
 import { categoriesIn } from './dictionaries.ts';
 import { createFile, replaceFile, vaultScope } from './files.ts';
@@ -52,8 +52,9 @@ function pluginWarning(root: string, cfg: Config): string | null {
 
 // ---- init
 
-// What `from` names was copied or added to; it stays where it is.
-interface File { text: string | Buffer; from?: string; replaces?: boolean }
+// A new file, made from the older one that `from` names, which stays where it is. One that is there gets the text of a
+// rule file added at its end, or is filled when it is a dictionary without entries.
+interface File { text: string | Buffer; from?: string; there?: 'add' | 'fill' }
 
 export function init(vault: Vault, cwd: string, plugin: string, { scope, dictionaries, apply }: { scope?: string; dictionaries: boolean; apply: boolean }): number {
   const { root, layout } = vault;
@@ -76,28 +77,30 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   const starter = (name: string) => readFileSync(join(plugin, 'scripts', 'starters', name), 'utf8');
   const add = (path: string, file: File) => { if (!files.has(path)) files.set(path, file); };
 
-  // TOW 0.4 kept the categories in a Markdown list.
+  // TOW 0.4 kept the categories in a Markdown list, and the plugin made its dictionary at the root before its version 0.10.
   const list = cfg.categoryDictionary!.endsWith('.md') ? cfg.categoryDictionary! : 'Category-Dictionary.md';
-  if (isFile(join(root, list)) && now.categoryDictionary === TOW_DEFAULTS.categoryDictionary && (layout === 'legacy' || !isFile(join(root, now.categoryDictionary!)))) {
-    add(now.categoryDictionary!, { text: serialize(categoriesIn(textIn(root, list)) as RawDictionary), from: list });
-  }
-  // The plugin made its dictionary at the root before its version 0.10, and an empty one before that was filled.
-  const first = isFile(join(root, 'Tag-Dictionary.json')) ? textIn(root, 'Tag-Dictionary.json') : '', empty = /^\s*\{\s*\}\s*$/.test(first);
-  if (first && !empty && now.tagDictionary === TOW_DEFAULTS.tagDictionary && (layout === 'legacy' || !isFile(join(root, now.tagDictionary!)))) {
-    add(now.tagDictionary!, { text: readFileSync(join(root, 'Tag-Dictionary.json')), from: 'Tag-Dictionary.json' });
+  for (const [key, first] of [['tagDictionary', 'Tag-Dictionary.json'], ['categoryDictionary', list]] as const) {
+    const path = now[key]!;
+    if (layout === 'dot' || path !== TOW_DEFAULTS[key] || !isFile(join(root, first))) continue;
+    // Once the vault has the new one with entries, the old one is not read any more.
+    if (layout !== 'legacy' && hasEntries(path, textAt(root, path))) continue;
+    const text = textIn(root, first);
+    if (hasEntries(first, text)) files.set(path, { text: first.endsWith('.md') ? serialize(categoriesIn(text) as RawDictionary) : text, from: first });
   }
   add('tow/tags.md', { text: starter('tags.md') });
   add('tow/categories.md', { text: starter('categories.md') });
   // What is there stays. A copy that would differ means two versions of one file, and only the user knows which is right.
-  for (const [path, { text, from }] of files) {
-    if (from !== undefined && isFile(join(root, path)) && !readFileSync(join(root, path)).equals(Buffer.from(text))) throw new ConfigError(`${path} is already there and differs from ${from}; keep one of them, then run this again`);
+  for (const [path, file] of files) {
+    if (file.from === undefined || !isFile(join(root, path)) || readFileSync(join(root, path)).equals(Buffer.from(file.text))) continue;
+    if (path.endsWith('.json') && !hasEntries(path, textIn(root, path))) file.there = 'fill';
+    else throw new ConfigError(`${path} is already there and differs from ${file.from}; keep one of them, then run this again`);
   }
   if (older) {
     addRules(root, files, 'Tag-Dictionary.md', 'tow/tags.md');
     addRules(root, files, list, 'tow/categories.md');
   }
-  if (now.scope === 'para' || dictionaries) for (const key of ['tagDictionary', 'categoryDictionary']) add(now[key]!, { text: serialize({}) });
   stopIfHidden(root, files, now);
+  if (now.scope === 'para' || dictionaries) for (const key of ['tagDictionary', 'categoryDictionary']) add(now[key]!, { text: serialize({}) });
   const used = new Set([...files.values()].flatMap(({ from }) => from ?? [])), inUse = Object.values(now).map(path => normalize(path));
   const left = olderFiles(root).filter(path => !used.has(path) && path !== old && !inUse.includes(normalize(path)));
   // Last, because the folder counts as set up from then on.
@@ -105,15 +108,15 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   if (older && scope === undefined && raw.scope === undefined && !vaultScope(root, now).length) {
     throw new ConfigError('this vault has none of the PARA folders, so searches would read no note; add --scope vault to search every folder, or --scope para to create the PARA folders');
   }
-  // An older vault has the folders it needs.
-  const folders = now.scope === 'para' && (!older || scope === 'para') ? [...PARA, 'inbox'].map(key => now[key]!) : [];
+  // A vault that has some of the folders is in use as it is; --scope para adds the others.
+  const folders = now.scope === 'para' && (scope === 'para' || layout === 'plain' || !vaultScope(root, now).length) ? [...PARA, 'inbox'].map(key => now[key]!) : [];
   checkTargets(root, folders, [...files.keys()]);
 
-  for (const [path, { replaces }] of files) if (!replaces && isFile(join(root, path))) files.delete(path);
+  for (const [path, { there }] of files) if (!there && isFile(join(root, path))) files.delete(path);
   if (layout === 'plain' && !vaultScope(root, now).length && hasOtherNotes(root, now)) {
     console.error('tow: this vault has notes outside the PARA folders; to keep its folders and search all of them, preview "tow init --scope vault" instead');
   }
-  if (empty && layout === 'plain') console.error('tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one');
+  if (layout === 'plain' && isFile(join(root, 'Tag-Dictionary.json')) && !olderFiles(root).includes('Tag-Dictionary.json')) console.error('tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one');
 
   const missing = folders.filter(path => !isFolderAt(root, path)), would = apply ? '' : 'would ';
   if (left.length) console.log(`TOW does not read these older files: ${left.join(', ')}. Look whether they hold something you need before you delete them.`);
@@ -122,12 +125,12 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
     if (apply) mkdirSync(join(root, path), { recursive: true });
     console.log(`${would}create${apply ? 'd' : ''} ${path}/`);
   }
-  for (const [path, { text, from, replaces }] of files) {
+  for (const [path, { text, from, there }] of files) {
     if (apply) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
-      if (replaces) replaceFile(join(root, path), text); else createFile(join(root, path), text);
+      if (there) replaceFile(join(root, path), text); else createFile(join(root, path), text);
     }
-    console.log(replaces ? `${would}add${apply ? 'ed' : ''} the text of ${from} to ${path}` : `${would}create${apply ? 'd' : ''} ${path}${from === undefined ? '' : ` from ${from}`}`);
+    console.log(there === 'add' ? `${would}add${apply ? 'ed' : ''} the text of ${from} to ${path}` : there ? `${would}fill${apply ? 'ed' : ''} ${path}, which had no entries, from ${from}` : `${would}create${apply ? 'd' : ''} ${path}${from === undefined ? '' : ` from ${from}`}`);
   }
   const sources = [...new Set([...files.values()].flatMap(({ from }) => from ?? []))];
   if (sources.length) {
@@ -139,6 +142,8 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
 
 const isFolderAt = (root: string, path: string): boolean => statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
 
+const textAt = (root: string, path: string): string => isFile(join(root, path)) ? textIn(root, path) : '';
+
 function textIn(root: string, path: string): string {
   if (!isInside(real(join(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
   return readText(join(root, path));
@@ -149,7 +154,8 @@ const hasEntries = (path: string, text: string): boolean =>
 
 // The files of an older TOW or plugin. A project's .tow/ is its own, also in a folder that becomes a vault.
 const olderNames = (root: string): string[] => ['tow.json', 'Tag-Dictionary.json', 'Tag-Dictionary.md', 'Category-Dictionary.md',
-  ...isProject(root) ? [] : ['config.json', 'tags.md', 'categories.md', 'tag-dictionary.json', 'category-dictionary.json'].map(name => `.tow/${name}`)];
+  ...isProject(root) || !isFolderAt(root, '.tow') ? [] : (readdirSync(join(root, '.tow'), { recursive: true, withFileTypes: true }))
+    .filter(entry => !entry.isDirectory()).map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')).sort()];
 
 // Those that are there, also when they can't be read. An empty dictionary is the plugin's first one.
 const olderFiles = (root: string): string[] => olderNames(root).filter(path => {
@@ -159,15 +165,12 @@ const olderFiles = (root: string): string[] => olderNames(root).filter(path => {
 
 // TOW must not go on with an empty or missing dictionary while the user has one with entries somewhere else.
 function stopIfHidden(root: string, files: Map<string, File>, now: Config): void {
+  const text = (path: string): string => files.get(path)?.text.toString() ?? textAt(root, path);
   for (const [key, name] of [['tagDictionary', 'tag-dictionary.json'], ['categoryDictionary', 'category-dictionary.json']] as const) {
-    const path = now[key]!, planned = files.get(path);
-    if (planned ? hasEntries(path, planned.text.toString()) : isFile(join(root, path))) continue;
+    const path = now[key]!;
+    if (hasEntries(path, text(path))) continue;
     const known = [`tow/${name}`, ...olderNames(root).filter(item => item.toLowerCase().endsWith(name)), ...key === 'categoryDictionary' ? ['Category-Dictionary.md'] : []];
-    const full = known.find(item => {
-      if (normalize(item) === normalize(path)) return false;
-      if (!isFile(join(root, item))) return hasEntries(item, files.get(item)?.text.toString() ?? '');
-      try { return hasEntries(item, readFileSync(join(root, item), 'utf8')); } catch { return true; }
-    });
+    const full = known.find(item => normalize(item) !== normalize(path) && hasEntries(item, text(item)));
     if (full !== undefined) throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; copy that one to ${path}, or correct the settings, then run this again`);
   }
 }
@@ -194,9 +197,9 @@ function addRules(root: string, files: Map<string, File>, from: string, to: stri
   if (!isFile(join(root, from))) return;
   textIn(root, from);
   const body = bodyOf(readFileSync(join(root, from))).toString('utf8').replace(/\r\n?/g, '\n').replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, '');
-  const replaces = isFile(join(root, to)), copied = files.get(to)!, base = replaces ? textIn(root, to) : copied.from === undefined ? copied.text.toString() : textIn(root, copied.from);
+  const exists = isFile(join(root, to)), copied = files.get(to)!, base = exists ? textIn(root, to) : copied.from === undefined ? copied.text.toString() : textIn(root, copied.from);
   if (!body || base.includes(body)) return;
-  files.set(to, { text: `${base.replace(/\n+$/, '')}\n\n## Moved from ${from}\n\n${body}\n`, from, replaces });
+  files.set(to, { text: `${base.replace(/\n+$/, '')}\n\n## Moved from ${from}\n\n${body}\n`, from, ...exists ? { there: 'add' } : {} });
 }
 
 function checkTargets(root: string, folders: string[], files: string[]): void {

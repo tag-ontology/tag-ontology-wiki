@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { place, WINDOWS, write } from './helpers.ts';
@@ -150,6 +150,24 @@ test('older files that are not taken over are named, but not those in use or of 
     assert.equal(both.file('tow/tag-dictionary.json'), '{\n}\n');
     assert.deepEqual(JSON.parse(both.file('.tow/tag-dictionary.json')), TAGS);
   }
+});
+
+test('init can run again in a vault that was moved, and adds no PARA folders that it does without', context => {
+  const { ok, has } = setUp(context, { 'Tag-Dictionary.json': TAGS, 'Category-Dictionary.md': 'only words\n', '01_Projects/a.md': NOTE });
+  ok('init', '--apply');
+  assert.match(ok('init', '--apply'), /older files: Tag-Dictionary\.json, Category-Dictionary\.md\.[^]*\nnothing to create\n$/);
+  assert.equal(has('02_Areas'), false);
+  ok('init', '--scope', 'para', '--apply');
+  assert.equal(has('02_Areas'), true);
+});
+
+test('a dictionary without entries is filled from the older one, and a linked rule file stays a link', { skip: WINDOWS }, context => {
+  const { vault, ok, file } = setUp(context, { 'Tag-Dictionary.json': TAGS, 'tow/tag-dictionary.json': '{\n}\n', 'Tag-Dictionary.md': 'old rule\n', 'rules.md': 'mine\n', '01_Projects/a.md': NOTE });
+  symlinkSync('../rules.md', join(vault, 'tow/tags.md'));
+  assert.match(ok('init', '--apply'), /filled tow\/tag-dictionary\.json, which had no entries, from Tag-Dictionary\.json/);
+  assert.deepEqual(JSON.parse(file('tow/tag-dictionary.json')), TAGS);
+  assert.ok(lstatSync(join(vault, 'tow/tags.md')).isSymbolicLink());
+  assert.match(file('rules.md'), /^mine\n\n## Moved from Tag-Dictionary\.md\n\nold rule\n$/);
 });
 
 test('files that are not UTF-8 are neither rewritten nor copied', context => {

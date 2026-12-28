@@ -4010,10 +4010,10 @@ var require_resolve_block_map = __commonJS({
       let offset = bm.offset;
       let commentEnd = null;
       for (const collItem of bm.items) {
-        const { start, key, sep: sep6, value } = collItem;
+        const { start, key, sep: sep7, value } = collItem;
         const keyProps = resolveProps.resolveProps(start, {
           indicator: "explicit-key-ind",
-          next: key ?? sep6?.[0],
+          next: key ?? sep7?.[0],
           offset,
           onError,
           parentIndent: bm.indent,
@@ -4027,7 +4027,7 @@ var require_resolve_block_map = __commonJS({
             else if ("indent" in key && key.indent !== bm.indent)
               onError(offset, "BAD_INDENT", startColMsg);
           }
-          if (!keyProps.anchor && !keyProps.tag && !sep6) {
+          if (!keyProps.anchor && !keyProps.tag && !sep7) {
             commentEnd = keyProps.end;
             if (keyProps.comment) {
               if (map.comment)
@@ -4051,7 +4051,7 @@ var require_resolve_block_map = __commonJS({
         ctx.atKey = false;
         if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
           onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
-        const valueProps = resolveProps.resolveProps(sep6 ?? [], {
+        const valueProps = resolveProps.resolveProps(sep7 ?? [], {
           indicator: "map-value-ind",
           next: value,
           offset: keyNode.range[2],
@@ -4067,7 +4067,7 @@ var require_resolve_block_map = __commonJS({
             if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
               onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep6, null, valueProps, onError);
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep7, null, valueProps, onError);
           if (ctx.schema.compat)
             utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
           offset = valueNode.range[2];
@@ -4158,7 +4158,7 @@ var require_resolve_end = __commonJS({
       let comment = "";
       if (end) {
         let hasSpace = false;
-        let sep6 = "";
+        let sep7 = "";
         for (const token of end) {
           const { source, type } = token;
           switch (type) {
@@ -4172,13 +4172,13 @@ var require_resolve_end = __commonJS({
               if (!comment)
                 comment = cb;
               else
-                comment += sep6 + cb;
-              sep6 = "";
+                comment += sep7 + cb;
+              sep7 = "";
               break;
             }
             case "newline":
               if (comment)
-                sep6 += source;
+                sep7 += source;
               hasSpace = true;
               break;
             default:
@@ -4221,18 +4221,18 @@ var require_resolve_flow_collection = __commonJS({
       let offset = fc.offset + fc.start.source.length;
       for (let i = 0; i < fc.items.length; ++i) {
         const collItem = fc.items[i];
-        const { start, key, sep: sep6, value } = collItem;
+        const { start, key, sep: sep7, value } = collItem;
         const props = resolveProps.resolveProps(start, {
           flow: fcName,
           indicator: "explicit-key-ind",
-          next: key ?? sep6?.[0],
+          next: key ?? sep7?.[0],
           offset,
           onError,
           parentIndent: fc.indent,
           startOnNewline: false
         });
         if (!props.found) {
-          if (!props.anchor && !props.tag && !sep6 && !value) {
+          if (!props.anchor && !props.tag && !sep7 && !value) {
             if (i === 0 && props.comma)
               onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
             else if (i < fc.items.length - 1)
@@ -4286,8 +4286,8 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap2 && !sep6 && !props.found) {
-          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep6, null, props, onError);
+        if (!isMap2 && !sep7 && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep7, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
           if (isBlock(value))
@@ -4299,7 +4299,7 @@ var require_resolve_flow_collection = __commonJS({
           if (isBlock(key))
             onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
           ctx.atKey = false;
-          const valueProps = resolveProps.resolveProps(sep6 ?? [], {
+          const valueProps = resolveProps.resolveProps(sep7 ?? [], {
             flow: fcName,
             indicator: "map-value-ind",
             next: value,
@@ -4310,8 +4310,8 @@ var require_resolve_flow_collection = __commonJS({
           });
           if (valueProps.found) {
             if (!isMap2 && !props.found && ctx.options.strict) {
-              if (sep6)
-                for (const st of sep6) {
+              if (sep7)
+                for (const st of sep7) {
                   if (st === valueProps.found)
                     break;
                   if (st.type === "newline") {
@@ -4328,7 +4328,7 @@ var require_resolve_flow_collection = __commonJS({
             else
               onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep6, null, valueProps, onError) : null;
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep7, null, valueProps, onError) : null;
           if (valueNode) {
             if (isBlock(value))
               onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
@@ -4508,7 +4508,7 @@ var require_resolve_block_scalar = __commonJS({
           chompStart = i + 1;
       }
       let value = "";
-      let sep6 = "";
+      let sep7 = "";
       let prevMoreIndented = false;
       for (let i = 0; i < contentStart; ++i)
         value += lines2[i][0].slice(trimIndent) + "\n";
@@ -4525,24 +4525,24 @@ var require_resolve_block_scalar = __commonJS({
           indent = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep6 + indent.slice(trimIndent) + content;
-          sep6 = "\n";
+          value += sep7 + indent.slice(trimIndent) + content;
+          sep7 = "\n";
         } else if (indent.length > trimIndent || content[0] === "	") {
-          if (sep6 === " ")
-            sep6 = "\n";
-          else if (!prevMoreIndented && sep6 === "\n")
-            sep6 = "\n\n";
-          value += sep6 + indent.slice(trimIndent) + content;
-          sep6 = "\n";
+          if (sep7 === " ")
+            sep7 = "\n";
+          else if (!prevMoreIndented && sep7 === "\n")
+            sep7 = "\n\n";
+          value += sep7 + indent.slice(trimIndent) + content;
+          sep7 = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
-          if (sep6 === "\n")
+          if (sep7 === "\n")
             value += "\n";
           else
-            sep6 = "\n";
+            sep7 = "\n";
         } else {
-          value += sep6 + content;
-          sep6 = " ";
+          value += sep7 + content;
+          sep7 = " ";
           prevMoreIndented = false;
         }
       }
@@ -4725,25 +4725,25 @@ var require_resolve_flow_scalar = __commonJS({
         trimBoth = /^[ \t]+|[ \t]+$/g;
       }
       let res = match[1].replace(trimEnd, "");
-      let sep6 = " ";
+      let sep7 = " ";
       let pos = line.lastIndex;
       while (match = line.exec(source)) {
         const lm = match[1].replace(trimBoth, "");
         if (lm === "") {
-          if (sep6 === "\n")
-            res += sep6;
+          if (sep7 === "\n")
+            res += sep7;
           else
-            sep6 = "\n";
+            sep7 = "\n";
         } else {
-          res += sep6 + lm;
-          sep6 = " ";
+          res += sep7 + lm;
+          sep7 = " ";
         }
         pos = line.lastIndex;
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
       match = last.exec(source);
-      return res + sep6 + (match?.[1] ?? "");
+      return res + sep7 + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -5553,14 +5553,14 @@ var require_cst_stringify = __commonJS({
         }
       }
     }
-    function stringifyItem({ start, key, sep: sep6, value }) {
+    function stringifyItem({ start, key, sep: sep7, value }) {
       let res = "";
       for (const st of start)
         res += st.source;
       if (key)
         res += stringifyToken(key);
-      if (sep6)
-        for (const st of sep6)
+      if (sep7)
+        for (const st of sep7)
           res += st.source;
       if (value)
         res += stringifyToken(value);
@@ -6727,18 +6727,18 @@ var require_parser = __commonJS({
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
-          let sep6;
+          let sep7;
           if (scalar.end) {
-            sep6 = scalar.end;
-            sep6.push(this.sourceToken);
+            sep7 = scalar.end;
+            sep7.push(this.sourceToken);
             delete scalar.end;
           } else
-            sep6 = [this.sourceToken];
+            sep7 = [this.sourceToken];
           const map = {
             type: "block-map",
             offset: scalar.offset,
             indent: scalar.indent,
-            items: [{ start, key: scalar, sep: sep6 }]
+            items: [{ start, key: scalar, sep: sep7 }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map;
@@ -6891,15 +6891,15 @@ var require_parser = __commonJS({
                 } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
                   const start2 = getFirstKeyStartProps(it.start);
                   const key = it.key;
-                  const sep6 = it.sep;
-                  sep6.push(this.sourceToken);
+                  const sep7 = it.sep;
+                  sep7.push(this.sourceToken);
                   delete it.key;
                   delete it.sep;
                   this.stack.push({
                     type: "block-map",
                     offset: this.offset,
                     indent: this.indent,
-                    items: [{ start: start2, key, sep: sep6 }]
+                    items: [{ start: start2, key, sep: sep7 }]
                   });
                 } else if (start.length > 0) {
                   it.sep = it.sep.concat(start, this.sourceToken);
@@ -7093,13 +7093,13 @@ var require_parser = __commonJS({
             const prev = getPrevProps(parent);
             const start = getFirstKeyStartProps(prev);
             fixFlowSeqItems(fc);
-            const sep6 = fc.end.splice(1, fc.end.length);
-            sep6.push(this.sourceToken);
+            const sep7 = fc.end.splice(1, fc.end.length);
+            sep7.push(this.sourceToken);
             const map = {
               type: "block-map",
               offset: fc.offset,
               indent: fc.indent,
-              items: [{ start, key: fc, sep: sep6 }]
+              items: [{ start, key: fc, sep: sep7 }]
             };
             this.onKeyLine = true;
             this.stack[this.stack.length - 1] = map;
@@ -8884,7 +8884,8 @@ in the vault. In a vault that has files of an older TOW or plugin, at the root o
 them and leaves the old ones as they are.
 
   --scope vault    Keep the vault's own folders, and search all of them
-  --scope para     Use the PARA folders 01_Projects, 02_Areas, 03_Resources and 04_Archives, and create them (default)
+  --scope para     Use the PARA folders 01_Projects, 02_Areas, 03_Resources and 04_Archives, and create them (default;
+                   a vault that has some of them gets the others only with this option)
   --dictionaries   With --scope vault: also create empty dictionaries that are missing
 `,
   install: `Usage: tow install [--agents <names>] [--apply]
@@ -9009,20 +9010,20 @@ function readBlocks(lines2) {
       table = false;
       continue;
     }
-    let text2 = content, relative6 = columns(line) - (quoted2 ? 0 : items.at(-1) ?? 0);
-    const marker = quoted2 || relative6 > 3 || RULE.test(text2) ? null : LIST_ITEM.exec(text2);
+    let text2 = content, relative7 = columns(line) - (quoted2 ? 0 : items.at(-1) ?? 0);
+    const marker = quoted2 || relative7 > 3 || RULE.test(text2) ? null : LIST_ITEM.exec(text2);
     if (marker) {
       const spaces = marker[2]?.length ?? 0;
       items.push(columns(line) + (marker[1]?.length ?? 1) + (spaces >= 1 && spaces <= 4 ? spaces : 1));
       endParagraph();
       text2 = text2.slice(marker[0].length);
       textStart += marker[0].length;
-      relative6 = 0;
+      relative7 = 0;
       if (!text2.trim())
         continue;
     }
     const root = !quote2 && items.length === 0;
-    if (relative6 > 3) {
+    if (relative7 > 3) {
       if (!paragraph)
         continue;
     } else {
@@ -9576,7 +9577,8 @@ function listProject(project) {
   for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);
   return 0;
 }
-function replaceFile(file, content) {
+function replaceFile(path, content) {
+  const file = real(path);
   const temporary = `${file}.${process.pid}.tmp`;
   try {
     const mode = statSync3(file, { throwIfNoEntry: false })?.mode;
@@ -10563,7 +10565,7 @@ Nothing was changed. Add --apply to do this.`);
 // src/setup.ts
 import { lstatSync as lstatSync6, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync10, statSync as statSync4 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname5, join as join14, normalize } from "node:path";
+import { dirname as dirname5, join as join14, normalize, relative as relative6, sep as sep6 } from "node:path";
 function connect(given, cwd, apply2) {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault();
   if (given === void 0) {
@@ -10630,24 +10632,26 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     if (!files.has(path)) files.set(path, file);
   };
   const list = cfg.categoryDictionary.endsWith(".md") ? cfg.categoryDictionary : "Category-Dictionary.md";
-  if (isFile(join14(root, list)) && now.categoryDictionary === TOW_DEFAULTS.categoryDictionary && (layout === "legacy" || !isFile(join14(root, now.categoryDictionary)))) {
-    add(now.categoryDictionary, { text: serialize(categoriesIn(textIn(root, list))), from: list });
-  }
-  const first = isFile(join14(root, "Tag-Dictionary.json")) ? textIn(root, "Tag-Dictionary.json") : "", empty = /^\s*\{\s*\}\s*$/.test(first);
-  if (first && !empty && now.tagDictionary === TOW_DEFAULTS.tagDictionary && (layout === "legacy" || !isFile(join14(root, now.tagDictionary)))) {
-    add(now.tagDictionary, { text: readFileSync10(join14(root, "Tag-Dictionary.json")), from: "Tag-Dictionary.json" });
+  for (const [key, first] of [["tagDictionary", "Tag-Dictionary.json"], ["categoryDictionary", list]]) {
+    const path = now[key];
+    if (layout === "dot" || path !== TOW_DEFAULTS[key] || !isFile(join14(root, first))) continue;
+    if (layout !== "legacy" && hasEntries(path, textAt(root, path))) continue;
+    const text2 = textIn(root, first);
+    if (hasEntries(first, text2)) files.set(path, { text: first.endsWith(".md") ? serialize(categoriesIn(text2)) : text2, from: first });
   }
   add("tow/tags.md", { text: starter("tags.md") });
   add("tow/categories.md", { text: starter("categories.md") });
-  for (const [path, { text: text2, from }] of files) {
-    if (from !== void 0 && isFile(join14(root, path)) && !readFileSync10(join14(root, path)).equals(Buffer.from(text2))) throw new ConfigError(`${path} is already there and differs from ${from}; keep one of them, then run this again`);
+  for (const [path, file] of files) {
+    if (file.from === void 0 || !isFile(join14(root, path)) || readFileSync10(join14(root, path)).equals(Buffer.from(file.text))) continue;
+    if (path.endsWith(".json") && !hasEntries(path, textIn(root, path))) file.there = "fill";
+    else throw new ConfigError(`${path} is already there and differs from ${file.from}; keep one of them, then run this again`);
   }
   if (older) {
     addRules(root, files, "Tag-Dictionary.md", "tow/tags.md");
     addRules(root, files, list, "tow/categories.md");
   }
-  if (now.scope === "para" || dictionaries) for (const key of ["tagDictionary", "categoryDictionary"]) add(now[key], { text: serialize({}) });
   stopIfHidden(root, files, now);
+  if (now.scope === "para" || dictionaries) for (const key of ["tagDictionary", "categoryDictionary"]) add(now[key], { text: serialize({}) });
   const used = new Set([...files.values()].flatMap(({ from }) => from ?? [])), inUse = Object.values(now).map((path) => normalize(path));
   const left = olderFiles(root).filter((path) => !used.has(path) && path !== old && !inUse.includes(normalize(path)));
   if (layout !== "tow") files.set("tow/config.json", { text: Object.keys(rest).length ? `${JSON.stringify({ kind, ...rest }, null, 2)}
@@ -10655,13 +10659,13 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   if (older && scope === void 0 && raw.scope === void 0 && !vaultScope(root, now).length) {
     throw new ConfigError("this vault has none of the PARA folders, so searches would read no note; add --scope vault to search every folder, or --scope para to create the PARA folders");
   }
-  const folders = now.scope === "para" && (!older || scope === "para") ? [...PARA, "inbox"].map((key) => now[key]) : [];
+  const folders = now.scope === "para" && (scope === "para" || layout === "plain" || !vaultScope(root, now).length) ? [...PARA, "inbox"].map((key) => now[key]) : [];
   checkTargets(root, folders, [...files.keys()]);
-  for (const [path, { replaces }] of files) if (!replaces && isFile(join14(root, path))) files.delete(path);
+  for (const [path, { there }] of files) if (!there && isFile(join14(root, path))) files.delete(path);
   if (layout === "plain" && !vaultScope(root, now).length && hasOtherNotes(root, now)) {
     console.error('tow: this vault has notes outside the PARA folders; to keep its folders and search all of them, preview "tow init --scope vault" instead');
   }
-  if (empty && layout === "plain") console.error("tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one");
+  if (layout === "plain" && isFile(join14(root, "Tag-Dictionary.json")) && !olderFiles(root).includes("Tag-Dictionary.json")) console.error("tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one");
   const missing2 = folders.filter((path) => !isFolderAt(root, path)), would = apply2 ? "" : "would ";
   if (left.length) console.log(`TOW does not read these older files: ${left.join(", ")}. Look whether they hold something you need before you delete them.`);
   if (!missing2.length && !files.size) {
@@ -10672,13 +10676,13 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     if (apply2) mkdirSync4(join14(root, path), { recursive: true });
     console.log(`${would}create${apply2 ? "d" : ""} ${path}/`);
   }
-  for (const [path, { text: text2, from, replaces }] of files) {
+  for (const [path, { text: text2, from, there }] of files) {
     if (apply2) {
       mkdirSync4(dirname5(join14(root, path)), { recursive: true });
-      if (replaces) replaceFile(join14(root, path), text2);
+      if (there) replaceFile(join14(root, path), text2);
       else createFile(join14(root, path), text2);
     }
-    console.log(replaces ? `${would}add${apply2 ? "ed" : ""} the text of ${from} to ${path}` : `${would}create${apply2 ? "d" : ""} ${path}${from === void 0 ? "" : ` from ${from}`}`);
+    console.log(there === "add" ? `${would}add${apply2 ? "ed" : ""} the text of ${from} to ${path}` : there ? `${would}fill${apply2 ? "ed" : ""} ${path}, which had no entries, from ${from}` : `${would}create${apply2 ? "d" : ""} ${path}${from === void 0 ? "" : ` from ${from}`}`);
   }
   const sources = [...new Set([...files.values()].flatMap(({ from }) => from ?? []))];
   if (sources.length) {
@@ -10688,6 +10692,7 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   return 0;
 }
 var isFolderAt = (root, path) => statSync4(join14(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
+var textAt = (root, path) => isFile(join14(root, path)) ? textIn(root, path) : "";
 function textIn(root, path) {
   if (!isInside(real(join14(root, path)), root)) throw new ConfigError(`${path} leads out of the vault`);
   return readText(join14(root, path));
@@ -10698,7 +10703,7 @@ var olderNames = (root) => [
   "Tag-Dictionary.json",
   "Tag-Dictionary.md",
   "Category-Dictionary.md",
-  ...isProject(root) ? [] : ["config.json", "tags.md", "categories.md", "tag-dictionary.json", "category-dictionary.json"].map((name) => `.tow/${name}`)
+  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join14(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory()).map((entry) => relative6(root, join14(entry.parentPath, entry.name)).split(sep6).join("/")).sort()
 ];
 var olderFiles = (root) => olderNames(root).filter((path) => {
   if (!lstatSync6(join14(root, path), { throwIfNoEntry: false })) return false;
@@ -10709,19 +10714,12 @@ var olderFiles = (root) => olderNames(root).filter((path) => {
   }
 });
 function stopIfHidden(root, files, now) {
+  const text2 = (path) => files.get(path)?.text.toString() ?? textAt(root, path);
   for (const [key, name] of [["tagDictionary", "tag-dictionary.json"], ["categoryDictionary", "category-dictionary.json"]]) {
-    const path = now[key], planned = files.get(path);
-    if (planned ? hasEntries(path, planned.text.toString()) : isFile(join14(root, path))) continue;
+    const path = now[key];
+    if (hasEntries(path, text2(path))) continue;
     const known = [`tow/${name}`, ...olderNames(root).filter((item) => item.toLowerCase().endsWith(name)), ...key === "categoryDictionary" ? ["Category-Dictionary.md"] : []];
-    const full = known.find((item) => {
-      if (normalize(item) === normalize(path)) return false;
-      if (!isFile(join14(root, item))) return hasEntries(item, files.get(item)?.text.toString() ?? "");
-      try {
-        return hasEntries(item, readFileSync10(join14(root, item), "utf8"));
-      } catch {
-        return true;
-      }
-    });
+    const full = known.find((item) => normalize(item) !== normalize(path) && hasEntries(item, text2(item)));
     if (full !== void 0) throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; copy that one to ${path}, or correct the settings, then run this again`);
   }
 }
@@ -10744,14 +10742,14 @@ function addRules(root, files, from, to) {
   if (!isFile(join14(root, from))) return;
   textIn(root, from);
   const body = bodyOf(readFileSync10(join14(root, from))).toString("utf8").replace(/\r\n?/g, "\n").replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, "");
-  const replaces = isFile(join14(root, to)), copied = files.get(to), base = replaces ? textIn(root, to) : copied.from === void 0 ? copied.text.toString() : textIn(root, copied.from);
+  const exists = isFile(join14(root, to)), copied = files.get(to), base = exists ? textIn(root, to) : copied.from === void 0 ? copied.text.toString() : textIn(root, copied.from);
   if (!body || base.includes(body)) return;
   files.set(to, { text: `${base.replace(/\n+$/, "")}
 
 ## Moved from ${from}
 
 ${body}
-`, from, replaces });
+`, from, ...exists ? { there: "add" } : {} });
 }
 function checkTargets(root, folders, files) {
   const all2 = [...folders, ...files].map((path) => path.replace(/^\.\//, ""));
