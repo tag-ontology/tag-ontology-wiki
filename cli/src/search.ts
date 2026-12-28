@@ -2,10 +2,11 @@
 // It writes nothing, not even a temporary file, and uses no network, so it runs in a read-only sandbox.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DocumentSearch, isWellFormed, Ontology, SearchError, validate, type Conditions, type DocumentCard, type Issue, type NextSearch, type TagCard } from 'tag-ontology';
+import { DocumentSearch, isWellFormed, Ontology, SearchError, validate, type Conditions, type DocumentCard, type Issue, type NextSearch, type RawDictionary, type TagCard } from 'tag-ontology';
 import { findDictionary, OverlayError, overlayIssues, PathError, readDictionary, readNotes, readOverlay } from 'tag-ontology/vault';
+import { DOCUMENTS, joinTags, PROJECT_DICTIONARY } from './dictionaries.ts';
 import { GIT_UNAVAILABLE, plainFiles, projectFiles, vaultFiles, vaultScope } from './files.ts';
-import { ConfigError, isFile, messageOf, readConfig, readObject, type Config, type Json, type Project, type Vault } from './places.ts';
+import { ConfigError, isFile, messageOf, readConfig, readObject, type Config, type Project, type Vault } from './places.ts';
 
 export interface Request {
   // Absent for a search of tags by `words`.
@@ -19,8 +20,6 @@ interface Found { total: number; documents?: DocumentCard[]; tags?: TagCard[]; n
 export interface Source extends Found { source: 'vault' | 'project'; root: string; issues?: Issue[] }
 export interface Result { scope: string[]; sources: Source[]; unavailable: string[] }
 
-const DOCUMENTS = ['.tow/documents.json', '.tow/documents.local.json'];
-const DICTIONARY = '.tow/tag-dictionary.json';
 
 interface Place { root: string; files: string[]; exclude?: string[]; overlays?: string[]; dictionary: { raw: unknown; issues: Issue[] } }
 
@@ -87,7 +86,7 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
   }
 
   function searchProject(place: Project): void {
-    let paths: string[], left: number, overlays: string[], entries: Json;
+    let paths: string[], left: number, overlays: string[], entries: RawDictionary;
     try {
       const { tracked, other } = projectFiles(place);
       overlays = DOCUMENTS.map(name => join(place.home, name)).filter(isFile);
@@ -96,16 +95,15 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
       const chosen = other.filter(path => tagged.has(path));
       paths = [...tracked, ...chosen];
       left = other.length - chosen.length;
-      entries = {
-        ...vault && cfg ? readObject(join(vault.root, cfg.tagDictionary!), true) : {},
-        ...readObject(join(place.home, DICTIONARY), true),
-      };
+      entries = joinTags(
+        (vault && cfg ? readObject(join(vault.root, cfg.tagDictionary!), true) : {}) as RawDictionary,
+        readObject(join(place.home, PROJECT_DICTIONARY), true) as RawDictionary,
+      );
     } catch (error) {
       unavailable.push(`project: ${messageOf(error)}`);
       return;
     }
-    const sorted = Object.fromEntries(Object.keys(entries).sort().map(key => [key, entries[key]]));
-    search('project', place.root, paths, () => ({ overlays, dictionary: { raw: sorted, issues: [] } }));
+    search('project', place.root, paths, () => ({ overlays, dictionary: { raw: entries, issues: [] } }));
     if (left) unavailable.push(`project: ${left} untracked or ignored document(s) not searched; tow project files lists them`);
   }
 

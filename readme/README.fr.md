@@ -14,7 +14,7 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-Un plugin de compétences pour agents qui relie un coffre Obsidian à un projet de développement : recherche dans les deux en affichant d'abord les meilleurs résultats, sans index à créer, étiquette les documents du projet au moyen des métadonnées `.tow/` et envoie le contenu sélectionné dans le coffre sous forme de nouvelle note. Il ne modifie pas les documents du projet et préserve le contenu lors de la maintenance du coffre. Il fonctionne dans Claude Code, Codex et Google Antigravity.
+Un plugin pour que votre agent utilise **vos** tags et vos catégories. Il tient un seul dictionnaire de tags, avec leurs autres noms et leur hiérarchie, propose des tags à partir de lui, retrouve les notes grâce à lui et modifie le frontmatter sans toucher un mot de la note. Il fonctionne dans votre coffre Obsidian et depuis n'importe quel projet de développement, dans Claude Code, Codex et Google Antigravity.
 
 > **Version :** 0.8.0.
 
@@ -37,15 +37,13 @@ TOW est le **client d'agent IA** de l'écosystème Tag Ontology — offrant à C
 
 ## Présentation
 
-La maintenance courante préserve le texte, le contenu des formules et du code, ainsi que les valeurs des tableaux ; seuls les éléments de frontmatter et de mise en forme sélectionnés changent. La curation ultérieure facultative suit vos propres modèles et les opérations que vous choisissez explicitement. TOW fonctionne avec les structures de coffre existantes, y compris les notes sans frontmatter. Sa méthode facultative de LLM Wiki centrée sur les tags comporte trois couches sélectionnables indépendamment :
+Les notes sur un même sujet finissent en `ML`, `machine-learning` et `apprentissage-automatique`, et chaque agent invente un tag de plus. TOW vous donne, à vous et à vos agents, une seule référence commune :
 
-- **Dossiers PARA** : Projects, Areas, Resources, Archives.
-- **Champs de classification** dans le frontmatter : `category`, `type`, `status`, `kind`.
-- **Une ontologie de tags conceptuels** : un dictionnaire de tags avec des alias et des relations entre concepts plus généraux et plus spécifiques.
+- **Un dictionnaire de tags** : chaque tag avec une description, ses autres noms, et ce qui est plus large ou plus précis. L'agent consulte le dictionnaire avant de proposer un nouveau tag et ne l'enregistre qu'avec votre accord.
+- **Un dictionnaire de catégories**, si vous le souhaitez : où une note a sa place, par exemple `ai/rag`.
+- **Le reste du frontmatter vous appartient.** TOW retrouve les notes par n'importe quelle propriété et ne modifie que ce que vous demandez. Il s'adapte à vos dossiers et propriétés actuels.
 
-Choisissez PARA lors de la configuration ou conservez vos propres dossiers. La recherche courante et le travail sur le corps des notes ne nécessitent ni dictionnaires ni nettoyage des métadonnées. Les requêtes utilisent `tow search`, qui classe les notes selon les mots de leur titre et de leur texte et les filtre par tags du dictionnaire et par propriétés ; elles relancent la recherche si les résultats ne conviennent pas, puis n'ouvrent que les notes qu'elles décrivent dans la réponse ; les propriétés disponibles permettent de restreindre les résultats. `tow-link`, `tow-merge`, `tow-ingest` et `tow-review` trouvent les notes avec le même `tow search`. Les conventions complètes figurent dans [docs/methodology.md](../docs/methodology.md).
-
-TOW installe douze workflows dans l'environnement local de votre agent. Les workflows réservés au coffre gèrent les notes Obsidian ; depuis un projet, `tow-query` recherche à la fois dans le coffre connecté et dans le projet actuel, et `tow-send-vault` crée une nouvelle note dans le coffre avec le contenu sélectionné après votre approbation. Les tags et empreintes du projet sont stockés dans les métadonnées `.tow/` du projet ; les documents du projet ne sont pas modifiés.
+TOW laisse à d'autres outils ce qu'ils font bien : déplacer les notes et vérifier les liens (Obsidian CLI), chercher un mot exact (`grep`), écrire et mettre en forme (votre agent). Les règles et un format possible se trouvent dans [Garder ses notes en ordre](../docs/methodology.md) (en anglais).
 
 Le paquet contient des compétences, des conventions partagées et `tow`, une commande destinée aux agents ([`scripts/tow.js`](../scripts/tow.js)). `tow` recherche dans vos notes et les documents du projet, vérifie les règles de classification, et lit et modifie le dictionnaire de tags avec [`tag-ontology`](https://github.com/tag-ontology/tag-ontology), inclus dans le paquet. L'environnement de votre agent fournit le modèle et les outils de gestion de fichiers.
 
@@ -61,28 +59,21 @@ votre coffre Obsidian et vos projets de développement
 
 ## Compétences
 
-| Compétence | Quand l'utiliser | Changements |
+| Compétence | Pour | Ce qui change |
 | --- | --- | --- |
-| `tow-setup` | Configurer un coffre, le connecter pour un projet ou enregistrer les métadonnées du projet | Inspecte d'abord les noms ; écrit uniquement les fichiers `tow/` ou `.tow/` approuvés ou la connexion personnelle |
-| `tow-send-vault` | Envoyer le contenu sélectionné du projet vers le coffre connecté | Crée une nouvelle note après approbation ; préserve le corps sélectionné sauf transformation demandée |
-| `tow-query` | Trouver des documents à partir de conditions en langage naturel, de propriétés personnalisées, de tags ou de texte | Lecture seule ; `tow search` sur les tags, propriétés, titres et texte, meilleures correspondances d'abord ; liste les correspondances et n'ouvre que les notes qu'elle décrit dans la réponse |
-| `tow-check` | Vérifier le frontmatter, Markdown, les formules, le code, les tableaux et les références | Produit d'abord un rapport ; les corrections de syntaxe sélectionnées préservent le texte, le contenu et les valeurs |
-| `tow-tag-suggest` | Recommander des tags conceptuels pour les notes sélectionnées | Applique uniquement les ajouts ou suppressions que vous sélectionnez |
-| `tow-tag-sync` | Enregistrer de nouveaux tags, résoudre les alias ou réconcilier le dictionnaire | Propose d'abord ; applique les modifications approuvées du dictionnaire et des tags |
-| `tow-classify` | Enregistrer des catégories, reclasser des notes, convertir d'anciens champs | Soumet les entrées et conversions à approbation ; les modifications rétroactives font l'objet d'un choix distinct |
-| `tow-link` | Lier les mentions existantes de titres ou d'alias | Uniquement les premières mentions approuvées ; préserve les mots affichés |
-| `tow-edit` | Effectuer explicitement des retouches du corps selon votre modèle ou vos règles | Uniquement le contenu nouveau ou vide sélectionné, ou les transformations sélectionnées ; pose une question si les règles manquent |
-| `tow-merge` | Consolider explicitement selon les destinations et règles choisies | Transfert à l'identique par défaut ; choix au cas par cas et confirmation distincte avant tout abandon de contenu |
-| `tow-review` | Examiner les notes selon vos règles et proposer des retouches | Lecture seule tant qu'une opération de suivi concrète n'est pas sélectionnée |
-| `tow-ingest` | Classer ou retravailler explicitement les sources selon les règles choisies | Classement à l'identique par défaut ; aucune métadonnée, dérivation ni réécriture implicite |
+| `tow-setup` | Configurer un coffre, le relier à vos projets, installer TOW dans vos autres agents | Les réglages que vous acceptez |
+| `tow-frontmatter` | Proposer, ajouter, modifier ou vérifier des tags, catégories et autres propriétés ; étiqueter les documents du projet | Les valeurs choisies. Jamais le texte d'une note ni un document du projet |
+| `tow-dictionary` | Enregistrer, renommer, fusionner ou consulter des tags ; enregistrer une catégorie | Le dictionnaire et le frontmatter des notes qui utilisent un tag renommé |
+| `tow-query` | Trouver des notes par sujet, tag, propriété ou mots, dans le coffre et le projet actuel | Rien |
+| `tow-send-vault` | Envoyer un document du projet dans le coffre comme nouvelle note | Crée une note avec le texte exact que vous avez choisi |
 
-Les trois environnements partagent ces compétences, les conventions et la CLI. Dans Claude Code, invoquez `/tow:tow-query` ; dans Codex, sélectionnez `tow-query` avec `$` ou `/skills` ; dans Antigravity, invoquez `/tow-query`.
+Dans Claude Code, invoquez `/tow:tow-query` ; dans Codex, sélectionnez `tow-query` avec `$` ou `/skills` ; dans Antigravity, invoquez `/tow-query`.
 
-## Préservation et retouches facultatives
+## Votre texte reste tel quel
 
-Les changements limités aux métadonnées utilisent des instantanés indépendants et `tow verify-body` pour vérifier les octets exacts du corps. La mise en forme comprend la syntaxe Markdown, les délimiteurs mathématiques, les délimiteurs de blocs de code, la mise en forme adaptée au langage et les tableaux, mais ne modifie jamais leur contenu. Les corrections ambiguës ou invérifiables restent de simples rapports. Il s'agit d'instructions pour les compétences, complétées par une comparaison limitée des octets, et non d'un vérificateur sémantique universel ou d'un mécanisme de sécurité imposé par l'environnement.
+`tow set` ne modifie que les valeurs indiquées puis, avant d'enregistrer, compare le reste de la note octet par octet. C'est aussi vrai pour une note dont les modifications ne sont pas encore validées dans Git. Dans Claude Code, les compétences de tags et de dictionnaire bloquent les outils d'édition jusqu'à la fin de votre demande ; demandez une modification du texte à part et tout fonctionne comme d'habitude.
 
-`tow-edit`, `tow-merge`, `tow-ingest` et `tow-review` conservent leurs noms et constituent des workflows facultatifs de curation ultérieure. Ils réutilisent les modèles et règles que vous avez fournis ou établis ; une demande générale de nettoyage ou un modèle seul n'autorise pas la réécriture de texte déjà rédigé, la génération d'une note centrale ni la division de notes. Voir [préservation](../docs/preservation.md) et [curation ultérieure](../docs/post-curation.md).
+Ce n'est pas un verrou absolu : un agent qui ignore ses instructions peut encore modifier un fichier avec une commande shell. Git ou une sauvegarde reste utile.
 
 ## Prérequis
 
@@ -178,13 +169,12 @@ node --version
 tow --version
 ```
 
-Exécutez `lint` de TOW uniquement pour les métadonnées TOW adoptées ; les vérifications du dictionnaire s'appliquent uniquement aux fonctions d'ontologie initialisées. L'absence de métadonnées ou de dictionnaires facultatifs n'est pas un échec d'installation. Suivez ensuite les [vérifications de configuration](../docs/installation.md#check-the-setup) pour vérifier le plugin installé, la configuration, les dictionnaires et les tags des notes. `lint` couvre les champs de classification et le nombre de tags ; la compétence de vérification ajoute l'examen de la mise en forme et des références, note par note. Un résultat lint sans erreur ne couvre pas à lui seul toutes les vérifications des compétences.
+Suivez ensuite les [vérifications de configuration](../docs/installation.md#check-the-setup). `tow check` liste les tags et catégories absents de vos dictionnaires ; un coffre sans dictionnaire n'est pas une erreur.
 
 ## Documentation
 
 - [Installation, paramètres du coffre et dépannage](../docs/installation.md)
 - [Conventions du coffre et commandes de l'utilitaire](../docs/methodology.md)
-- [Préservation du contenu](../docs/preservation.md) et [curation ultérieure facultative](../docs/post-curation.md)
 - [Évaluation et limites de vérification](../docs/evaluation.md)
 
 Les guides détaillés sont maintenus en anglais, avec une édition coréenne dans [`docs/ko/`](../docs/ko).

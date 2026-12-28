@@ -3,7 +3,9 @@
   "private": true,
   "description": "Source of scripts/tow.js, the agent CLI that the TOW plugin ships.",
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc && node build.mjs --check",
@@ -13,6 +15,7 @@
     "@types/node": "22.20.5",
     "esbuild": "0.25.5",
     "tag-ontology": "0.8.0",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "yaml": "2.9.1"
   }
 }

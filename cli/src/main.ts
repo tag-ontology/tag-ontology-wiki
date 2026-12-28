@@ -7,8 +7,12 @@ import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { SearchError, type Conditions } from 'tag-ontology';
 import { manage, unregister } from './agents.ts';
 import { COMMAND_HELP, HELP } from './help.ts';
-import { ConfigError, isFile, messageOf, NoVaultError, resolveProject, resolveVault, type Vault } from './places.ts';
+import { checkVault } from './check.ts';
+import { changedInVault, dict, targetOf, type Request as DictRequest } from './dict.ts';
+import { projectTags, vaultTags } from './dictionaries.ts';
+import { ConfigError, isFile, isInside, messageOf, NoVaultError, readConfig, real, resolveProject, resolveVault, type Vault } from './places.ts';
 import { searchEverywhere, type Request } from './search.ts';
+import { checkDraft, changeOf, setInProject, setInVault, type Change } from './set.ts';
 import { lines } from './text.ts';
 
 const plugin = ((): string => {
@@ -52,26 +56,45 @@ function search(command: 'search' | 'search-tags', args: string[], root: string 
     ...byTags ? {} : { conditions: { ...conditions } as Conditions }, words: positionals,
     limit: whole('limit', limit, 1, 10), offset: whole('offset', offset, 0, 0), ...source ? { source } : {},
   };
-  const cwd = process.cwd();
-  let vault: Vault | null = null, project;
-  try {
-    vault = resolveVault(cwd, root);
-    project = resolveProject(cwd, vault.root);
-  } catch (error) {
-    // A project has a dictionary of its own, so it can be searched without a vault.
-    if (!(error instanceof NoVaultError) || source === 'vault') throw error;
-    project = resolveProject(cwd, null);
-    if (!project?.registered) throw error;
-  }
+  const { vault, project } = places(root);
+  // A project has a dictionary of its own, so it can be searched without a vault.
+  if (!vault && (source === 'vault' || !project?.registered)) throw new NoVaultError('no vault found; run tow-setup');
   const result = searchEverywhere(request, vault, project);
   process.stdout.write(json ? `${JSON.stringify(result)}\n` : `${lines(result).join('\n')}\n`);
   return result.sources.some(item => item.total) ? 0 : 1;
 }
 
-function python(args: string[]): number {
+const CHANGES = { add: { type: 'string', multiple: true }, remove: { type: 'string', multiple: true }, set: { type: 'string', multiple: true }, apply: { type: 'boolean' } } as const;
+const DICT_ACTIONS = ['show', 'add', 'edit', 'rename', 'merge', 'remove', 'import'];
+
+// --add, --remove and --set in the order they were given.
+function changesIn(command: string, args: string[]): Change[] {
+  const { tokens } = parseArgs({ args, options: { ...CHANGES, source: { type: 'string' }, 'no-alias': { type: 'boolean' } }, allowPositionals: true, tokens: true });
+  return tokens.flatMap(token => {
+    if (token.kind !== 'option') return [];
+    const { name, value } = token as { name: string; value?: string };
+    if (name !== 'add' && name !== 'remove' && name !== 'set') return [];
+    if (value === undefined) throw new ConfigError(`--${name} needs name=value\ntow help ${command} explains it`);
+    return [changeOf(name, value)];
+  });
+}
+
+// The vault, when there is one, and the project around the current folder.
+function places(root: string | undefined): { vault: Vault | null; project: ReturnType<typeof resolveProject> } {
+  const cwd = process.cwd();
+  let vault: Vault | null = null;
+  try {
+    vault = resolveVault(cwd, root);
+  } catch (error) {
+    if (!(error instanceof NoVaultError)) throw error;
+  }
+  return { vault, project: resolveProject(cwd, vault?.root ?? null) };
+}
+
+function python(args: string[], input?: string): number {
   const names = process.platform === 'win32' ? [['py', '-3'], ['python']] : [['python3'], ['python']];
   for (const [name, ...before] of names) {
-    const result = spawnSync(name!, [...before, join(plugin, 'scripts', 'tow.py'), ...args], { stdio: 'inherit', env: { ...process.env, PYTHONUTF8: '1' } });
+    const result = spawnSync(name!, [...before, join(plugin, 'scripts', 'tow.py'), ...args], { stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'], ...input === undefined ? {} : { input }, env: { ...process.env, PYTHONUTF8: '1' } });
     if (!result.error) return result.status ?? 1;
     if (!('code' in result.error) || result.error.code !== 'ENOENT') throw result.error;
   }
@@ -106,6 +129,40 @@ function main(argv: string[]): number {
   if (command === 'install' || command === 'update') {
     const { values } = parse(command, args, { apply: { type: 'boolean' }, agents: { type: 'string' } });
     return manage(command, plugin, values.apply ?? false, values.agents);
+  }
+  if (command === 'set') {
+    const { positionals, values: { apply = false } } = parse(command, args, CHANGES, true);
+    const { vault, project } = places(root), cwd = process.cwd(), changes = changesIn(command, args);
+    if (!positionals.length || !changes.length) throw new ConfigError('set needs notes and at least one of --add, --remove, --set\ntow help set explains it');
+    if (vault && (isInside(real(cwd), vault.root) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply);
+    if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
+    return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, documents => python([...root === undefined ? [] : ['--root', root], 'project', 'tag', '-', ...apply ? ['--apply'] : []], documents));
+  }
+  if (command === 'dict') {
+    const [action, ...rest] = args;
+    if (action === 'category') return python([...argv.slice(0, at), 'category', 'add', ...rest]);
+    if (action === undefined || !DICT_ACTIONS.includes(action)) throw new ConfigError(`dict needs one of ${DICT_ACTIONS.join(', ')}, category\ntow help dict explains them`);
+    const { values, positionals } = parse(command, rest, { ...CHANGES, source: { type: 'string' }, 'no-alias': { type: 'boolean' } }, true);
+    const { vault, project } = places(root), cwd = process.cwd();
+    return dict(targetOf(values.source, cwd, vault, project?.registered ? project.project : null), cwd, {
+      command: action as DictRequest['command'], words: positionals, changes: changesIn(command, rest), alias: !values['no-alias'], apply: values.apply ?? false,
+    });
+  }
+  if (command === 'check') {
+    const { values, positionals } = parse(command, args, { json: { type: 'boolean' } }, true), { vault, project } = places(root), cwd = process.cwd();
+    if (vault && (root !== undefined || isInside(real(cwd), vault.root) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
+    if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
+    if (positionals.length || values.json) throw new ConfigError('in a project, check takes no notes and no --json: it checks every tagged document');
+    const code = python(['project', 'status']), tags = vault && vaultTags(vault, readConfig(vault));
+    const { renamed, differ } = tags ? changedInVault(tags, projectTags(project.project)) : { renamed: [], differ: [] };
+    for (const line of renamed) console.log(line);
+    if (differ.length) console.log(`The project and the vault describe these differently, which can be intended: ${differ.join(', ')}`);
+    return code || (renamed.length ? 1 : 0);
+  }
+  if (command === 'send') {
+    // Read as strictly as here, so that the draft that is checked is the one that is sent.
+    const [draft] = asked ? [] : parse(command, args, { source: { type: 'string' }, transformed: { type: 'boolean' }, apply: { type: 'boolean' } }, true).positionals;
+    if (draft !== undefined) checkDraft(resolveVault(process.cwd(), root), draft);
   }
   if (command === 'uninstall') return unregister(plugin, parse(command, args, { apply: { type: 'boolean' } }).values.apply ?? false);
   if (PYTHON_COMMANDS.includes(command)) return python(argv);

@@ -1,23 +1,33 @@
-# Reference: Skills, Helper CLI & Conventions
+# Reference: Skills & Commands
 
-Complete skill index and file/helper reference for **TOW (Tag Ontology for Wiki)**. For exact runtime rules read by skills, see [Methodology](methodology.md) and [Recipe](recipe.md).
+The skills an agent chooses from, the commands they run, and where files are. What to tag and which rules the skills follow is in [Keeping notes in order](methodology.md).
 
-## All 12 Agent Skills
+## The Skills
 
-| Skill | Category | When to Use | Write Behavior |
-| --- | --- | --- | --- |
-| `tow-setup` | Setup | Set up a vault, connect a vault for project use, or register `.tow/` project metadata | Inspects first; writes only approved `tow/` / `.tow/` or personal connection settings |
-| `tow-query` | Search | Find vault and/or project documents by concept, property, tag, folder, or text | Read-only; searches with `tow search`, again if needed, and opens only the notes described in the answer |
-| `tow-send-vault` | Cross-project | Send selected project content to the connected Obsidian vault as a new note | Creates a new note after approval; preserves selected body verbatim by default |
-| `tow-tag-suggest` | Tagging | Recommend concept tags for vault notes or project documents | Applies only user-selected additions/removals (`.tow/` overlays for projects) |
-| `tow-tag-sync` | Ontology | Reconcile tags with the dictionary, resolve aliases, or import project concepts | Proposes changes first; applies only approved dictionary/tag updates |
-| `tow-classify` | Metadata | Register categories, reclassify notes, or convert legacy classification fields | Requires approval for entries/conversions; retroactive edits are a separate choice |
-| `tow-check` | Validation | Audit frontmatter, Markdown, math, code, tables, and links | Report-only by default; selected safe syntax fixes preserve body semantics |
-| `tow-link` | Linking | Add Obsidian wikilinks at existing title/alias mentions | Approved first mentions only; preserves displayed words |
-| `tow-review` | Review | Audit a domain for ownership, duplication, missing hubs, or oversized notes | Read-only until the user selects a specific follow-up workflow |
-| `tow-ingest` | Post-curation | File inbox captures or source notes to chosen destinations | Verbatim moves by default; metadata/rewriting/derivation require explicit selection |
-| `tow-edit` | Post-curation | Fill empty sections or restructure selected content under your template/rules | Never rewrites prose without explicit rules or user approval |
-| `tow-merge` | Post-curation | Merge duplicates, pick a canonical note, or split an oversized note | Verbatim transfer by default; summarizing or discarding requires separate confirmation |
+| Skill | When to use | What it changes |
+| --- | --- | --- |
+| `tow-setup` | Set up a vault, connect it to projects, register a project, install TOW in other agents | Settings the user agreed to |
+| `tow-frontmatter` | Suggest, add, change or check tags, categories and other properties; tag project documents | Chosen values. Not the text of a note, not project documents |
+| `tow-dictionary` | Register, rename, merge or look up tags; register a category; import a project's tags | The dictionary, and the frontmatter of notes that use a renamed or merged tag |
+| `tow-query` | Find notes and project documents by topic, tag, property, folder or words | Nothing |
+| `tow-send-vault` | Send project content to the vault as a new note | One new note with the exact text chosen |
+
+## The `tow` Commands
+
+| Command | What it does |
+| --- | --- |
+| `tow search`, `tow search-tags` | Find notes and documents, or tags. `--json` gives every detail |
+| `tow set <note>… --add/--remove/--set name=value` | Change frontmatter values; in a project, the tags of its documents in `.tow/` |
+| `tow check [notes or folders]` | Report tags and categories that aren't in the dictionaries, aliases, repeated tags and unreadable frontmatter; in a project, changed or moved documents and tags that the vault renamed |
+| `tow dict show/add/edit/rename/merge/remove/import/category` | Look at and change the dictionaries |
+| `tow project init/files` | Register a project; list its documents by Git status |
+| `tow send <draft> <place> --source <text>` | Create a vault note |
+| `tow connect`, `tow config`, `tow init`, `tow migrate` | The vault's connection, settings and files |
+| `tow install`, `tow update`, `tow uninstall` | The `tow` command and TOW in every agent |
+
+Commands that write show their plan until you add `--apply`. `tow help <command>` explains one. Exit codes: 0 found or done, 1 nothing found or a problem reported, 2 wrong usage or settings.
+
+`lint`, `find`, `lookup`, `verify-body`, `category add`, `project tag` and `ontology` are the names from before 0.8.0. They still work and will go in 0.9.0: use `check`, `search`, `set` and `dict`.
 
 ## Architecture & the `tow` Command
 
@@ -44,11 +54,3 @@ your Obsidian vault & coding projects
 | `.tow/tag-dictionary.json` | Project | Project-local concept dictionary |
 | `.tow/documents.json` | Project | Overlay tags for project documents without editing source files |
 | `~/.tow/config.json` / `$TOW_VAULT` | Personal | Local pointer from coding projects to your personal Obsidian vault |
-
-## Canonical Runtime Contracts
-
-- [Vault Conventions & Helper Commands (`methodology.md`)](methodology.md)
-- [Optional Organization Recipe (`recipe.md`)](recipe.md)
-- [Content Preservation Contract (`preservation.md`)](preservation.md)
-- [Optional Post-Curation Rules (`post-curation.md`)](post-curation.md)
-- [Evaluation & Verification Limits (`evaluation.md`)](evaluation.md)

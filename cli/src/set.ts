@@ -1,0 +1,135 @@
+// `tow set`: changes chosen frontmatter values of vault notes, and the tags of project documents in .tow/.
+import { readFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+import type { RawDictionary } from 'tag-ontology';
+import { readFrontmatter } from 'tag-ontology/vault';
+import { DOCUMENTS, freeTag, joinTags, knownCategory, knownTag, projectTags, readCategories, vaultTags } from './dictionaries.ts';
+import { itemsOf, propertyOf, readNote, setProperty, writeNote, type Items, type NoteFile } from './note.ts';
+import { ConfigError, isInside, readConfig, readObject, real, requireProject, type Project, type Vault } from './places.ts';
+
+export interface Change { kind: 'add' | 'remove' | 'set'; name: string; value?: string }
+
+export function changeOf(kind: Change['kind'], text: string): Change {
+  const at = text.indexOf('='), name = (at === -1 ? text : text.slice(0, at)).trim();
+  if (!name || at === -1 && kind !== 'remove') throw new ConfigError(`--${kind} needs name=value, not ${text || 'nothing'}`);
+  if (/[\p{Cc}:#]/u.test(name)) throw new ConfigError(`${name} is not a property name`);
+  return { kind, name: /^tags$/i.test(name) ? 'tags' : name, ...at === -1 ? {} : { value: text.slice(at + 1).trim() } };
+}
+
+// The names a value may have: a tag or category of the dictionary, or anything where there is none.
+interface Rules { tag: (given: string) => string; category: (value: string) => string }
+const equal = (name: string, a: string, b: string): boolean => name === 'tags' ? a.trim().replace(/^#/, '').toLowerCase() === b.toLowerCase() : a === b;
+
+function edit(note: NoteFile, changes: Change[], rules: Rules): { text: string; done: string[] } {
+  let text = note.text;
+  const done: string[] = [], replaced = new Set<string>();
+  for (const { kind, name, value } of changes) {
+    const { frontmatter } = readFrontmatter(text), items = itemsOf(frontmatter, name), all: Items = items.map((_, index) => index);
+    if (value === undefined) {
+      if (propertyOf(frontmatter, name) === undefined) continue;
+      text = setProperty(text, name, null);
+      done.push(`${name} removed`);
+      continue;
+    }
+    if (!value && kind !== 'remove') throw new ConfigError(`${name}: the value is empty; tow set --remove ${name} removes the property`);
+    const wanted = kind === 'remove' ? value.replace(name === 'tags' ? /^#/ : /^$/, '') : name === 'tags' ? rules.tag(value) : name === 'category' ? rules.category(value) : value;
+    const has = (item: unknown) => equal(name, String(item), wanted);
+    if (kind === 'remove') {
+      if (!items.some(has)) continue;
+      text = setProperty(text, name, all.filter(index => !has(items[index as number])));
+      done.push(`${name} - ${wanted}`);
+    } else if (kind === 'add') {
+      if (items.some(has)) continue;
+      text = setProperty(text, name, [...all, wanted]);
+      done.push(`${name} + ${wanted}`);
+    } else {
+      const key = propertyOf(frontmatter, name), old = key === undefined ? undefined : frontmatter![key];
+      // One --set gives one value; more of the same name, or a property that holds a list, give the whole list in order.
+      const wants = changes.filter(change => change.kind === 'set' && change.name === name).length;
+      if (wants === 1 && !Array.isArray(old) && name !== 'tags' && name !== 'category') {
+        if (String(old) === wanted) continue;
+        text = setProperty(text, name, { scalar: wanted });
+      } else {
+        const kept = replaced.has(name) ? all : [], place = items.findIndex(has);
+        if (!replaced.has(name) && wants === 1 && items.length === 1 && place === 0) continue;
+        replaced.add(name);
+        text = setProperty(text, name, [...kept, !kept.length && place >= 0 ? place : wanted]);
+      }
+      done.push(`${name} = ${wanted}`);
+    }
+  }
+  return { text, done };
+}
+
+export function requireInside(vault: Vault, cwd: string, command: string): void {
+  if (!isInside(real(cwd), vault.root)) throw new ConfigError(`${command} changes the vault; run it inside ${vault.root}`);
+}
+
+export function rulesOf(vault: Vault): Rules & { unchecked: string[] } {
+  const cfg = readConfig(vault), tags = vaultTags(vault, cfg), categories = readCategories(vault, cfg);
+  return {
+    tag: given => tags ? knownTag(tags, given) : freeTag(given),
+    category: value => categories ? knownCategory(categories, value) : value,
+    unchecked: tags ? [] : ['tags'],
+  };
+}
+
+export function setInVault(vault: Vault, cwd: string, paths: string[], changes: Change[], apply: boolean): number {
+  requireInside(vault, cwd, 'set');
+  const rules = rulesOf(vault);
+  // Every note is worked out before the first is written, so a refused one leaves all of them as they were.
+  const wanted = new Map(paths.map(given => [relative(vault.root, resolve(real(cwd), given)).split(sep).join('/'), given]));
+  const plans = [...wanted].map(([path, given]) => {
+    if (path.startsWith('..') || !path.endsWith('.md') || path.split('/').some(part => part.startsWith('.')) || path.startsWith('tow/')) {
+      throw new ConfigError(`${given} is not a note of the vault`);
+    }
+    if (real(join(vault.root, path)) !== join(vault.root, path)) throw new ConfigError(`${path} is or goes through a link`);
+    const note = readNote(vault.root, path);
+    return { note, ...edit(note, changes, rules) };
+  });
+  for (const { note, text, done } of plans) {
+    if (!done.length || text === note.text) { console.log(`${note.path}: no change`); continue; }
+    if (apply) writeNote(note, text);
+    console.log(`${note.path}: ${apply ? '' : 'would change '}${done.join(', ')}`);
+  }
+  if (rules.unchecked.length && changes.some(change => change.name === 'tags' && change.kind !== 'remove')) console.log('The vault has no tag dictionary, so the tags were not checked.');
+  console.log(apply ? 'Only frontmatter was changed; the text of every note is as it was.' : 'Nothing was changed. Add --apply to do this.');
+  return 0;
+}
+
+// Tags of project documents. `tag` runs tow.py's `project tag`, which adds missing concepts, with the whole tag lists.
+export function setInProject(project: Project, vault: RawDictionary | null, cwd: string, paths: string[], changes: Change[], tag: (changes: string) => number): number {
+  requireProject(project);
+  if (changes.some(change => change.name !== 'tags' || change.value === undefined || change.kind === 'set')) {
+    throw new ConfigError('project documents are not edited: only their tags change, in .tow/, with --add tags=… and --remove tags=…');
+  }
+  const known = joinTags(vault ?? {}, projectTags(project));
+  const now = Object.assign({}, ...DOCUMENTS.map(name => readObject(join(project.home, name), true))) as Record<string, { tags?: string[] }>;
+  const documents: Record<string, string[]> = {};
+  for (const given of paths) {
+    const path = relative(project.root, resolve(real(cwd), given)).split(sep).join('/');
+    let tags = [...now[path]?.tags ?? []];
+    for (const { kind, value } of changes) {
+      const wanted = kind === 'remove' ? value!.replace(/^#/, '') : knownTag(known, value!);
+      if (kind === 'remove') tags = tags.filter(item => !equal('tags', item, wanted));
+      else if (!tags.some(item => equal('tags', item, wanted))) tags.push(wanted);
+    }
+    documents[path] = tags;
+  }
+  return tag(JSON.stringify({ documents, concepts: {} }));
+}
+
+// A note that is sent to the vault has only tags and categories that the vault knows, by their own names.
+export function checkDraft(vault: Vault, draft: string): void {
+  let text: string;
+  try { text = readFileSync(draft, 'utf8'); } catch { return; } // tow.py says what is wrong with the file.
+  const { frontmatter, error } = readFrontmatter(text), rules = rulesOf(vault);
+  if (error) throw new ConfigError(`the draft's frontmatter can't be read: ${error}`);
+  for (const [name, known] of [['tags', rules.tag], ['category', rules.category]] as const) {
+    for (const item of itemsOf(frontmatter, name)) {
+      const given = String(item), right = known(given);
+      if (right !== given.replace(/^#/, '')) throw new ConfigError(`write ${right} instead of ${given} in the draft: that is its name in the dictionary`);
+    }
+  }
+  if (rules.unchecked.length && itemsOf(frontmatter, 'tags').length) console.log('The vault has no tag dictionary, so the tags were not checked.');
+}

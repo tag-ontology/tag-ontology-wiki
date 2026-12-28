@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
@@ -294,7 +295,9 @@ def _document_sha256(path: Path, key: str) -> str:
         raise ConfigError(f"can't read project document {key}: {e}") from e
 
 
-def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], changes: Path, apply: bool) -> int:
+def cmd_project_tag(
+    project: Path, vault: Path | None, vault_cfg: Mapping[str, str] | None, changes: Path, apply: bool
+) -> int:
     """Preview or apply an approved change set to project document metadata and the project dictionary.
 
     Writes only project .tow/ files; project documents and the vault dictionary are never written.
@@ -302,7 +305,7 @@ def cmd_project_tag(project: Path, vault: Path, vault_cfg: Mapping[str, str], ch
     """
     project_root, home = _project_root(project), project_home(project)
     documents, concepts = _read_changes(changes)
-    vault_tags = read_object(vault / vault_cfg["tagDictionary"])
+    vault_tags = read_object(vault / vault_cfg["tagDictionary"], missing_ok=True) if vault and vault_cfg else {}
     old = {name: read_object(home / name, missing_ok=True) for name in (DOCUMENTS, LOCAL_DOCUMENTS)}
     old_dictionary = read_object(home / PROJECT_DICTIONARY, missing_ok=True)
 
@@ -794,7 +797,14 @@ def read_object(path: Path, missing_ok: bool = False) -> dict[str, Any]:
 
 
 def _read_changes(path: Path) -> tuple[dict[str, list[str]], dict[str, dict[str, Any]]]:
-    raw = read_object(path)
+    if str(path) == "-":
+        try:
+            given: object = json.loads(sys.stdin.read())
+        except ValueError as e:
+            raise ConfigError(f"can't read the changes: {e}") from e
+        raw = cast(dict[str, Any], given) if isinstance(given, dict) else {}
+    else:
+        raw = read_object(path)
     documents: object = raw.get("documents")
     concepts: object = raw.get("concepts", {})
     if (

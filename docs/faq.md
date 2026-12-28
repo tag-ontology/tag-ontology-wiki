@@ -1,12 +1,20 @@
 # Frequently Asked Questions (FAQ)
 
-## Do I have to use PARA folders or frontmatter to use TOW?
+## Do I have to use PARA folders or certain frontmatter?
 
-No. PARA folders (`Projects`, `Areas`, `Resources`, `Archives`), classification fields (`category`, `type`, `status`, `kind`), and the concept tag ontology are three independently selectable layers. `tow-query` works on existing vault layouts, including notes with no frontmatter at all.
+No. TOW works with the folders and properties you have, also with notes that have no frontmatter. The [layout](methodology.md#a-layout-you-can-use) is a suggestion, and nothing checks it.
 
-## Does TOW rewrite, summarize, or reorganize my notes automatically?
+## Does TOW change my notes?
 
-No. Ordinary maintenance workflows (`tow-check`, `tow-tag-suggest`, `tow-tag-sync`, `tow-classify`, `tow-link`) preserve your prose, math/code payloads, and table values—verified via snapshots and `tow verify-body`. Optional post-curation skills (`tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`) move content verbatim by default and only modify or discard content under explicit user choices and templates. See [Preservation](preservation.md) and [Post-Curation](post-curation.md).
+Only the frontmatter values you picked. `tow set` and `tow dict` compare the rest of the note before they save, whether or not your changes are in Git, and never write its text. See [Keeping notes in order](methodology.md#rules-the-skills-follow) for what this can't prevent.
+
+## Can I still ask the agent to edit a note?
+
+Yes, as always. TOW isn't involved in it. Only the request that starts the tag or dictionary skill blocks the editing tools, and only in Claude Code; ask for the text change in another request.
+
+## Where did `tow-edit`, `tow-ingest`, `tow-link`, `tow-merge`, `tow-review` and the format checks go?
+
+TOW 0.8.0 keeps to tags, categories and frontmatter. Agents write and merge text without a special skill, the [Obsidian CLI](https://obsidian.md/help/cli) moves notes and lists broken links, and linters format. The old skills are in [0.7.0](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0/skills) if you want to keep a copy as your own.
 
 ## Does TOW send my vault to a hosted server?
 
@@ -16,9 +24,9 @@ No. TOW has no hosted backend. Everything runs locally through your chosen agent
 
 Obsidian Sync does not sync hidden dot-folders other than `.obsidian`, so vault-side TOW files live in visible `tow/`. Code repositories use `.tow/` to stay out of the way of project files and keep project documents unedited.
 
-## What is the difference between `tow lint` and `tow-check`?
+## Does TOW find notes better than `grep`?
 
-`tow lint` is the deterministic helper check for adopted TOW classification fields and tag counts. The `tow-check` skill runs `lint` plus a note-by-note review of Markdown, math, code fences, tables, and references.
+It finds a note by the other names of its tags and by narrower tags, which words alone can miss. In our [comparisons](evaluation.md) on one well-described vault, agents with TOW did not reliably find more notes than agents with `grep`. For an exact word, `grep` is enough.
 
 ## Can I use TOW alongside the Obsidian plugin and VS Code extension?
 

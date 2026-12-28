@@ -40,11 +40,8 @@ def test_public_documentation_links_resolve_inside_the_repository() -> None:
         ROOT / "docs/ko/architecture.md",
         ROOT / "docs/ko/development.md",
         ROOT / "docs/ko/methodology.md",
-        ROOT / "docs/ko/preservation.md",
-        ROOT / "docs/ko/post-curation.md",
         ROOT / "docs/ko/evaluation.md",
         ROOT / "docs/methodology.md",
-        ROOT / "docs/recipe.md",
         *(ROOT / "skills").rglob("*.md"),
         *(ROOT / "readme").glob("*.md"),
     ]
@@ -57,11 +54,17 @@ def test_public_documentation_links_resolve_inside_the_repository() -> None:
             assert target.exists(), (document, href)
 
 
-def test_tag_skills_cite_the_broader_narrower_rule_in_the_conventions() -> None:
-    rule = "Broader and narrower tags together"
-    assert f"**{rule}**" in (ROOT / "docs/recipe.md").read_text()
-    for skill in ("tow-tag-sync", "tow-tag-suggest"):
-        assert f'"{rule}"' in (ROOT / "skills" / skill / "SKILL.md").read_text(), skill
+def test_links_to_headings_of_the_guides_exist() -> None:
+    def anchors(document: Path) -> set[str]:
+        headings = re.findall(r"(?m)^#+ (.+)$", document.read_text(encoding="utf-8"))
+        return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
+
+    documents = [ROOT / "README.md", *(ROOT / "readme").glob("*.md"), *(ROOT / "skills").rglob("*.md")]
+    documents += [*(ROOT / "docs").glob("*.md"), *(ROOT / "docs/ko").glob("*.md")]
+    for document in documents:
+        for path, anchor in re.findall(r"\]\(([^)#:]*\.md)?#([^)]+)\)", document.read_text(encoding="utf-8")):
+            target = (document.parent / path).resolve() if path else document
+            assert anchor in anchors(target), (document, path, anchor)
 
 
 def test_starter_manuals_do_not_create_obsidian_tagged_notes() -> None:
@@ -76,7 +79,7 @@ def test_tow_query_searches_again_and_opens_few_notes() -> None:
     for condition in ("--body", "--tags", "--about", "--title", "--where", "--path"):
         assert f"`{condition} " in text, condition
     assert "after five searches" in text and "a search from `next`" in text
-    assert "do not run `tow lookup`, `tow find`, `rg` or a dictionary grep before it" in text
+    assert "do not run `rg` or a dictionary grep before it" in text
     assert "unless the user names only one of them" in text
     assert "only when the request names a category" in text
     assert "do not open or grep the tag dictionary" in text
