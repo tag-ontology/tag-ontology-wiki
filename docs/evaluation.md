@@ -257,7 +257,7 @@ The three requests of [CONTRIBUTING.md](../CONTRIBUTING.md), once per host on a 
 
 | Request | Claude Haiku 5.5 | GPT-6 Luna |
 | --- | --- | --- |
-| notes about RAG, in the vault | found both notes; 6 `tow search` and 1 `search-tags`, one over the limit; 4 notes opened | found both notes; 2 searches, 2 notes opened |
+| notes about RAG, in the vault | found both notes; 6 `tow search` and 1 `search-tags`, over the limit of five; 4 notes opened | found both notes; 2 searches, 2 notes opened |
 | "the tag was `chunkng`" | host search only; found the note | took the suggested `chunking`, then searched the text; 4 searches, found the note |
 | notes about RAG, from an unregistered project, twice | found both notes both times; 3 and 4 searches, 3 notes opened each | found both notes both times; 2 searches each, 2 notes opened each |
 
