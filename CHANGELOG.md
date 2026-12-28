@@ -17,6 +17,7 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 ### Changed & Performance
 
 - **One search for the ecosystem:** `tow search` uses tag-ontology's `search-docs` instead of its own rules, and `tow-query` searches again when the first results don't fit.
+- **Shorter `tow-query`:** The skill is almost half as long, so the agent reads less before it searches.
 - **Finding similar tags:** `tow-tag-sync` looks for close concepts with `tow search-tags`, which also matches aliases and descriptions, instead of `grep` on the dictionary.
 - **Project documents outside Git:** An untracked or ignored document is searched only when it was tagged. The number left out is reported.
 
