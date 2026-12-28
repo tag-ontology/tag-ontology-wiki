@@ -14,9 +14,9 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-Obsidian vault와 코딩 프로젝트를 연결해 개념으로 검색하고, project `.tow/` 메타데이터로 문서에 태그를 붙이며, 선택한 내용을 새 vault 노트로 보내는 에이전트 스킬 플러그인입니다. 프로젝트 문서는 수정하지 않으며, vault 유지 관리 작업은 내용을 보존합니다. Claude Code·Codex·Google Antigravity에서 실행됩니다.
+Obsidian vault와 코딩 프로젝트를 연결해 색인 없이 관련도 순으로 검색하고, project `.tow/` 메타데이터로 문서에 태그를 붙이며, 선택한 내용을 새 vault 노트로 보내는 에이전트 스킬 플러그인입니다. 프로젝트 문서는 수정하지 않으며, vault 유지 관리 작업은 내용을 보존합니다. Claude Code·Codex·Google Antigravity에서 실행됩니다.
 
-> **버전:** 0.6.1.
+> **버전:** 0.7.0.
 
 ## 왜 TOW를 만들었나요?
 
@@ -43,7 +43,7 @@ TOW는 Tag Ontology 생태계의 **AI 에이전트 클라이언트**로, Obsidia
 - frontmatter의 **분류 필드**: `category`, `type`, `status`, `kind`.
 - **개념 태그 온톨로지**: 별칭과 상하위 관계를 담은 태그 사전.
 
-초기 설정에서 PARA 사용 여부를 선택하며, 원하지 않으면 기존 구조를 유지합니다. 일반 검색·본문 작업에는 사전이나 메타데이터 정리가 필요하지 않습니다. 검색에 쓰는 `tow search`는 제목과 본문의 단어로 노트의 순위를 매기고 사전의 태그와 속성으로 거릅니다. 결과가 맞지 않으면 다시 검색하고, 답변에서 설명하는 노트만 엽니다. 기존 속성이 있으면 정확도를 높이는 데 활용합니다. `tow-link`·`tow-merge`·`tow-ingest`·`tow-review`도 같은 `tow search`로 노트를 찾습니다. 전체 규약은 [docs/methodology.md](../docs/methodology.md)(영어)에 있습니다.
+초기 설정에서 PARA 사용 여부를 선택하며, 원하지 않으면 기존 구조를 유지합니다. 일반 검색·본문 작업에는 사전이나 메타데이터 정리가 필요하지 않습니다. 검색에 쓰는 `tow search`는 제목과 본문의 단어로 노트의 순위를 매기고 사전의 태그와 속성으로 거릅니다. 결과가 맞지 않으면 다시 검색하고, 답변에서 설명하는 노트만 엽니다. 기존 속성이 있으면 결과를 좁히는 데 활용합니다. `tow-link`·`tow-merge`·`tow-ingest`·`tow-review`도 같은 `tow search`로 노트를 찾습니다. 전체 규약은 [docs/methodology.md](../docs/methodology.md)(영어)에 있습니다.
 
 TOW는 로컬 에이전트 호스트에 열두 가지 작업 절차를 설치합니다. vault 전용 작업은 Obsidian 노트를 관리하며, 프로젝트에서는 `tow-query`가 연결된 vault와 현재 프로젝트를 검색하고 `tow-send-vault`가 승인 후 선택한 내용을 새 vault 노트로 만듭니다. 프로젝트 태그와 해시는 프로젝트 `.tow/` 메타데이터에 저장하며 프로젝트 문서는 수정하지 않습니다.
 
@@ -167,14 +167,14 @@ vault 유지 관리만 할 때는 vault를 호스트 작업 폴더로 엽니다.
 
 ## CLI와 설치 점검
 
-helper가 사용하는 명령은 `npx --yes tag-ontology@0.7.0`입니다. 필요할 때 npm으로 해당 버전을 내려받습니다. 직접 실행할 때는 설치된 `scripts/tow.py` 경로를 사용합니다. 규약 문서의 `tow`는 이 경로를 줄여 쓴 이름입니다.
+helper가 사용하는 명령은 `npx --yes tag-ontology@0.8.0`입니다. 필요할 때 npm으로 해당 버전을 내려받습니다. 직접 실행할 때는 설치된 `scripts/tow.py` 경로를 사용합니다. 규약 문서의 `tow`는 이 경로를 줄여 쓴 이름입니다.
 
-TOW 0.6.1과 `tag-ontology` 0.7.0 모두 `doctor` 명령은 없습니다. 먼저 다음을 확인합니다.
+TOW 0.7.0과 `tag-ontology` 0.8.0 모두 `doctor` 명령은 없습니다. 먼저 다음을 확인합니다.
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.7.0 --version
+npx --yes tag-ontology@0.8.0 --version
 ```
 
 TOW `lint`는 해당 메타데이터 규약을 채택한 노트에, 사전 검사는 온톨로지를 초기화한 경우에 적용합니다. 선택하지 않은 메타데이터·사전이 없다는 것은 설치 실패가 아닙니다. 이후 [설치 점검 절차](../docs/installation.md#check-the-setup)로 플러그인·설정·사전·노트 태그를 확인합니다. `lint`는 분류 필드와 태그 수 등을 검사하고, check 스킬은 노트별 서식·참조 검토를 더합니다. lint 통과만으로 스킬의 모든 검사 항목을 확인한 것은 아닙니다.

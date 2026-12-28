@@ -4,6 +4,10 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-28
+
+Vault search now ranks notes, best matches first, with no index to build. Runs `tag-ontology` 0.8.0.
+
 ### Breaking Changes
 
 - **`tow search` takes conditions instead of a query string:** `--tags`, `--about`, `--title`, `--where NAME=VALUE`, `--path` and `--body` replace `tag:`, `title:`, `text:`, `category:` and the other prefixes. It prints short text; `--json` gives the note cards of each source. The skills use it for you; only scripts that call `tow search` need a change.
@@ -24,6 +28,12 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 - **Search without the helper:** When `tow.py` can't run, `tow-query` says why and searches with the host's own search instead of stopping.
 - **Finding similar tags:** `tow-tag-sync` looks for close concepts with `tow search-tags`, which also matches aliases and descriptions, instead of `grep` on the dictionary.
 - **Project documents outside Git:** An untracked or ignored document is searched only when it was tagged. The number left out is reported.
+
+### Fixed
+
+- **Ignored notes stay out when Git fails:** If Git is missing or refuses the vault folder, `tow search` no longer searches and says so. Before, notes that `.gitignore` excludes could be searched.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.6.1...v0.7.0)
 
 ## 0.6.1 — 2026-12-22
 

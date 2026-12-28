@@ -14,15 +14,15 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-用於連接 Obsidian vault 與程式專案的代理技能外掛程式：依概念搜尋兩處內容，在專案 `.tow/` 中繼資料為文件加上標籤，並將選取內容傳送為新的 vault 筆記。專案文件不會被修改；vault 維護工作會保留內容。可在 Claude Code、Codex 和 Google Antigravity 中執行。
+用於連接 Obsidian vault 與程式專案的代理技能外掛程式：無需建立索引即可依相關度搜尋兩處內容，在專案 `.tow/` 中繼資料為文件加上標籤，並將選取內容傳送為新的 vault 筆記。專案文件不會被修改；vault 維護工作會保留內容。可在 Claude Code、Codex 和 Google Antigravity 中執行。
 
-> **版本：** 0.6.1。
+> **版本：** 0.7.0。
 
 ## 為什麼開發 TOW？
 
 Tag Ontology 生態系統的核心理念是「人與 AI 用同一份索引，找到該讀的書，而不是答案的碎片」：不將文件切分或改寫以配合 AI 檢索，而是僅對**地圖**（概念標籤、別名、說明及其階層關係）建立索引，讓人類與 AI 代理共享同一份導覽索引，同時保持原始筆記完整無損。閱讀完整的[生態哲學](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)。
 
-TOW 最初是為了自動整理以 PARA 為基礎的 Obsidian vault 中的 Inbox，並避免 LLM 改寫內文而改變作者的意圖與脈絡。從 Inbox 整理出發，它逐步發展為一套涵蓋概念優先搜尋、字典維護與跨專案整合的代理技能。
+TOW 最初是為了自動整理以 PARA 為基礎的 Obsidian vault 中的 Inbox，並避免 LLM 改寫內文而改變作者的意圖與脈絡。從 Inbox 整理出發，它逐步發展為一套涵蓋相關度排序搜尋、字典維護與跨專案整合的代理技能。
 
 ## 在生態系統中的角色
 
@@ -43,7 +43,7 @@ TOW 是 Tag Ontology 生態系統的**AI 代理用戶端**——讓 Claude Code�
 - frontmatter 中的**分類欄位**：`category`、`type`、`status`、`kind`。
 - **概念標籤本體**：具有別名及上位／下位關係的標籤字典。
 
-設定時可選擇 PARA，也可保留自己的資料夾。一般搜尋及內文操作不需要字典，也不需要清理中繼資料。查詢使用 `tow search`：依標題和內文中的詞為筆記排序，並以字典標籤和屬性篩選；結果不合適時會再次搜尋，接著只開啟回答中要說明的筆記；現有屬性可提高查詢精確度。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一個 `tow search` 尋找筆記。完整慣例請見 [docs/methodology.md](../docs/methodology.md)。
+設定時可選擇 PARA，也可保留自己的資料夾。一般搜尋及內文操作不需要字典，也不需要清理中繼資料。查詢使用 `tow search`：依標題和內文中的詞為筆記排序，並以字典標籤和屬性篩選；結果不合適時會再次搜尋，接著只開啟回答中要說明的筆記；現有屬性可用於縮小結果範圍。`tow-link`、`tow-merge`、`tow-ingest` 和 `tow-review` 也用同一個 `tow search` 尋找筆記。完整慣例請見 [docs/methodology.md](../docs/methodology.md)。
 
 TOW 會將十二個工作流程安裝至本機代理宿主。vault 專用流程管理 Obsidian 筆記；在專案中，`tow-query` 會同時搜尋已連接的 vault 和目前專案，`tow-send-vault` 則在核准後將選取內容建立為新的 vault 筆記。專案標籤和雜湊儲存在專案 `.tow/` 中繼資料中，不會修改專案文件。
 
@@ -167,14 +167,14 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 ## CLI 與設定檢查
 
-輔助程式使用 `npx --yes tag-ontology@0.7.0`；npm 會在需要時取得該確切版本。手動執行輔助程式指令時，請使用已安裝的 `scripts/tow.py` 路徑。慣例中的名稱 `tow` 是該路徑的簡寫。
+輔助程式使用 `npx --yes tag-ontology@0.8.0`；npm 會在需要時取得該確切版本。手動執行輔助程式指令時，請使用已安裝的 `scripts/tow.py` 路徑。慣例中的名稱 `tow` 是該路徑的簡寫。
 
-TOW 0.6.1 和 `tag-ontology` 0.7.0 都沒有 `doctor` 指令。請先執行：
+TOW 0.7.0 和 `tag-ontology` 0.8.0 都沒有 `doctor` 指令。請先執行：
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.7.0 --version
+npx --yes tag-ontology@0.8.0 --version
 ```
 
 TOW 的 `lint` 僅應針對已採用的 TOW 中繼資料執行；字典檢查僅適用於已初始化的本體功能。缺少選用的中繼資料／字典不代表安裝失敗。接著依照[設定檢查](../docs/installation.md#check-the-setup)，驗證已安裝的外掛程式、設定、字典及筆記標籤。`lint` 涵蓋分類欄位及標籤數量；check 技能則另外逐篇檢視筆記格式／參照。單憑 lint 沒有問題的結果，無法涵蓋每一項技能檢查。

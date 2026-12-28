@@ -20,7 +20,7 @@ scripts/tow.py  (Python 3.10+ stdlib only)
   │  • unified `tow search` (tags + properties + titles + text, ranked by the core)
   │  • byte-exact `verify-body` snapshot verification
   │  • classification lint & starter templates
-  ▼  npx --yes tag-ontology@0.7.0 … --json
+  ▼  npx --yes tag-ontology@0.8.0 … --json
 tag-ontology CLI
   │  deterministic note parsing, hierarchy roll-up, dictionary validation & plan/apply
   ▼

@@ -14,15 +14,15 @@
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a></p>
 
-Un plugin de compétences pour agents qui relie un coffre Obsidian à un projet de développement : recherche par concept dans les deux, étiquette les documents du projet au moyen des métadonnées `.tow/` et envoie le contenu sélectionné dans le coffre sous forme de nouvelle note. Il ne modifie pas les documents du projet et préserve le contenu lors de la maintenance du coffre. Il fonctionne dans Claude Code, Codex et Google Antigravity.
+Un plugin de compétences pour agents qui relie un coffre Obsidian à un projet de développement : recherche dans les deux en affichant d'abord les meilleurs résultats, sans index à créer, étiquette les documents du projet au moyen des métadonnées `.tow/` et envoie le contenu sélectionné dans le coffre sous forme de nouvelle note. Il ne modifie pas les documents du projet et préserve le contenu lors de la maintenance du coffre. Il fonctionne dans Claude Code, Codex et Google Antigravity.
 
-> **Version :** 0.6.1.
+> **Version :** 0.7.0.
 
 ## Pourquoi TOW ?
 
 **Un même index pour que les humains et l'IA trouvent le bon livre, pas un extrait.** Plutôt que de découper ou de réécrire les documents pour la recherche par IA, l'écosystème Tag Ontology indexe uniquement la **carte** — tags conceptuels, alias, descriptions et leur hiérarchie — afin que les humains et les agents IA partagent exactement le même index de navigation tout en laissant les notes originales intactes. Lisez la [Philosophie](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) complète.
 
-TOW est né pour automatiser le classement de l'Inbox dans un coffre Obsidian basé sur PARA sans laisser un LLM altérer l'intention de l'auteur ni réécrire la prose. À partir du classement de l'Inbox, il est devenu un ensemble de compétences pour agents dédié à la recherche par concepts, à la maintenance du dictionnaire et à l'intégration entre projets.
+TOW est né pour automatiser le classement de l'Inbox dans un coffre Obsidian basé sur PARA sans laisser un LLM altérer l'intention de l'auteur ni réécrire la prose. À partir du classement de l'Inbox, il est devenu un ensemble de compétences pour agents dédié à la recherche classée par pertinence, à la maintenance du dictionnaire et à l'intégration entre projets.
 
 ## Rôle dans l'écosystème
 
@@ -43,7 +43,7 @@ La maintenance courante préserve le texte, le contenu des formules et du code, 
 - **Champs de classification** dans le frontmatter : `category`, `type`, `status`, `kind`.
 - **Une ontologie de tags conceptuels** : un dictionnaire de tags avec des alias et des relations entre concepts plus généraux et plus spécifiques.
 
-Choisissez PARA lors de la configuration ou conservez vos propres dossiers. La recherche courante et le travail sur le corps des notes ne nécessitent ni dictionnaires ni nettoyage des métadonnées. Les requêtes utilisent `tow search`, qui classe les notes selon les mots de leur titre et de leur texte et les filtre par tags du dictionnaire et par propriétés ; elles relancent la recherche si les résultats ne conviennent pas, puis n'ouvrent que les notes qu'elles décrivent dans la réponse ; les propriétés disponibles améliorent la précision. `tow-link`, `tow-merge`, `tow-ingest` et `tow-review` trouvent les notes avec le même `tow search`. Les conventions complètes figurent dans [docs/methodology.md](../docs/methodology.md).
+Choisissez PARA lors de la configuration ou conservez vos propres dossiers. La recherche courante et le travail sur le corps des notes ne nécessitent ni dictionnaires ni nettoyage des métadonnées. Les requêtes utilisent `tow search`, qui classe les notes selon les mots de leur titre et de leur texte et les filtre par tags du dictionnaire et par propriétés ; elles relancent la recherche si les résultats ne conviennent pas, puis n'ouvrent que les notes qu'elles décrivent dans la réponse ; les propriétés disponibles permettent de restreindre les résultats. `tow-link`, `tow-merge`, `tow-ingest` et `tow-review` trouvent les notes avec le même `tow search`. Les conventions complètes figurent dans [docs/methodology.md](../docs/methodology.md).
 
 TOW installe douze workflows dans l'environnement local de votre agent. Les workflows réservés au coffre gèrent les notes Obsidian ; depuis un projet, `tow-query` recherche à la fois dans le coffre connecté et dans le projet actuel, et `tow-send-vault` crée une nouvelle note dans le coffre avec le contenu sélectionné après votre approbation. Les tags et empreintes du projet sont stockés dans les métadonnées `.tow/` du projet ; les documents du projet ne sont pas modifiés.
 
@@ -168,14 +168,14 @@ La recherche est possible sans enregistrer le projet ni disposer de dictionnaire
 
 ## CLI et vérifications de configuration
 
-L'utilitaire utilise `npx --yes tag-ontology@0.7.0` ; npm récupère cette version exacte lorsque c'est nécessaire. Les commandes manuelles de l'utilitaire utilisent le chemin du fichier `scripts/tow.py` installé. Dans les conventions, le nom `tow` est une abréviation de ce chemin.
+L'utilitaire utilise `npx --yes tag-ontology@0.8.0` ; npm récupère cette version exacte lorsque c'est nécessaire. Les commandes manuelles de l'utilitaire utilisent le chemin du fichier `scripts/tow.py` installé. Dans les conventions, le nom `tow` est une abréviation de ce chemin.
 
-Ni TOW 0.6.1 ni `tag-ontology` 0.7.0 ne possèdent de commande `doctor`. Commencez par :
+Ni TOW 0.7.0 ni `tag-ontology` 0.8.0 ne possèdent de commande `doctor`. Commencez par :
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.7.0 --version
+npx --yes tag-ontology@0.8.0 --version
 ```
 
 Exécutez `lint` de TOW uniquement pour les métadonnées TOW adoptées ; les vérifications du dictionnaire s'appliquent uniquement aux fonctions d'ontologie initialisées. L'absence de métadonnées ou de dictionnaires facultatifs n'est pas un échec d'installation. Suivez ensuite les [vérifications de configuration](../docs/installation.md#check-the-setup) pour vérifier le plugin installé, la configuration, les dictionnaires et les tags des notes. `lint` couvre les champs de classification et le nombre de tags ; la compétence de vérification ajoute l'examen de la mise en forme et des références, note par note. Un résultat lint sans erreur ne couvre pas à lui seul toutes les vérifications des compétences.
