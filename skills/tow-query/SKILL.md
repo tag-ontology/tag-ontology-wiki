@@ -12,7 +12,7 @@ description: >-
 
 **Search → read the cards → search again if they don't fit → open only the notes you describe.** Read-only: this skill writes nothing.
 
-`tow` is not a command on your PATH: run the executable `scripts/tow.py` two directories above this file by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
+`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path (with `python3` if the host can't execute it), for example `"<plugin-root>/scripts/tow.py" config`. This file is `<plugin-root>/skills/<name>/SKILL.md`, so `<plugin-root>` is the folder that holds `skills/`, even when it is a hidden one. The rules shared by all skills are in the [conventions](../../docs/methodology.md); open them only when this page doesn't settle something.
 
 ## Workflow
 
