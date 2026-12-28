@@ -33,10 +33,10 @@ These guarantees cover TOW's own commands and skill workflows, not arbitrary she
 
 ## `tow verify-body BEFORE AFTER`
 
-Read-only equality check for **metadata-only** edits. Both paths must be distinct, existing files inside the named vault; symlinks resolving outside it and hard-linked/self baselines are rejected. It needs neither Node/npm, a dictionary nor valid `tow.json`.
+Read-only equality check for **metadata-only** edits. Both paths must be distinct, existing files inside the named vault; symlinks resolving outside it and hard-linked/self baselines are rejected. It needs neither a dictionary nor valid `tow.json`.
 
 ```bash
-"$TOW" --root "$VAULT" verify-body "$BATCH/before.md" "$BATCH/candidate.md"
+tow --root "$VAULT" verify-body "$BATCH/before.md" "$BATCH/candidate.md"
 ```
 
 `BATCH` is the approved, privacy-protected vault-relative scratch path established above; a hidden name alone is insufficient. Exit 0 means exact body-byte equality, exit 1 means different body bytes, and exit 2 means the comparison could not be performed. A leading `---` frontmatter block ends at a standalone closing `---` line (UTF-8 BOM and LF/CRLF supported); an unterminated block fails closed. A note without that leading block is entirely body. The check does not validate YAML values, approval, Markdown rendering, mathematical equivalence, code semantics or format edits. Use the operation-specific checks above for those; never weaken this equality check to accept a changed body.

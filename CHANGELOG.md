@@ -4,6 +4,29 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-29
+
+One `tow` command for every agent. Contains `tag-ontology` 0.8.0; Node.js 22.18 or later is now required.
+
+### Breaking Changes
+
+- **Node.js is required for search:** `tow` runs in Node.js 22.18 or later. Python 3.10 or later is still needed for the other commands. npm and npx are not needed any more.
+
+### Added
+
+- **`tow` by name:** `tow-setup` registers the command once. It always runs the newest TOW that an agent installed, so an update of the plugin updates the command. Skills also work without registering.
+- **Install once, for every agent:** `tow install` installs TOW in the other agents, and `tow update` updates it in all of them, with each agent's own commands. Both only show their plan until you add `--apply`.
+- **Search a project without a vault:** A project with a tag dictionary of its own, for example one made in VS Code, is searched when no vault is connected.
+- **Git worktrees:** A worktree uses the `.tow/` of the folder it was made from. `.tow/` still stays out of Git.
+- **`tow help`:** Lists the commands, and `tow help <command>` explains one. The skills point to it.
+- **Windows:** Search, registration and the other commands are tested on Windows. The registered command works in Git Bash, PowerShell and cmd.
+
+### Fixed
+
+- **Search in a read-only sandbox:** Search failed in Codex's read-only mode, because npx writes a cache and a project search wrote a temporary file. It now writes nothing and uses no network.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.7.0...v0.8.0)
+
 ## 0.7.0 — 2026-12-28
 
 Vault search now ranks notes, best matches first, with no index to build. Runs `tag-ontology` 0.8.0.

@@ -56,10 +56,11 @@ def test_vault_only_skills_say_so() -> None:
 
 
 TOW_PATH_SENTENCE = (
-    "`tow` is not a command on your PATH: run the executable `<plugin-root>/scripts/tow.py` by its absolute path "
-    '(with `python3` if the host can\'t execute it), for example `"<plugin-root>/scripts/tow.py" config`. '
-    "Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with `scripts/tow.py`. "
-    "Don't search for it."
+    "Run `tow` by its name, for example `tow config`; `tow help <command>` lists a command's options. If the shell "
+    "finds no such command, or another program answers, run the same thing as "
+    '`node "<plugin-root>/scripts/tow.js" config` for the rest of the session, and offer once to register `tow` with '
+    "`tow-setup`. Get that path from this file's own: replace `skills/<name>/SKILL.md` at its end with "
+    "`scripts/tow.js`. Don't search for it."
 )
 
 
@@ -104,8 +105,9 @@ def test_distribution_declares_local_execution_and_bundles_a_valid_icon() -> Non
         assert (ROOT / manifest[key]).read_bytes() == image
 
 
-def test_distribution_pins_an_exact_published_cli_version() -> None:
-    assert re.fullmatch(r"npx --yes tag-ontology@\d+\.\d+\.\d+", tow.DEFAULT_CLI)
+def test_distribution_pins_an_exact_published_core_version() -> None:
+    package = json.loads((ROOT / "cli/package.json").read_text())
+    assert re.fullmatch(r"\d+\.\d+\.\d+", package["devDependencies"]["tag-ontology"])
 
 
 def test_codex_marketplace_points_at_the_complete_package() -> None:

@@ -21,6 +21,7 @@ PREFIX = "tow/"
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".antigravity-plugin/plugin.json")
 OVERLAY = f"{PREFIX}.antigravity-plugin/plugin.json"
 HELPER = f"{PREFIX}scripts/tow.py"
+PROGRAMS = tuple(f"{PREFIX}scripts/{name}" for name in ("tow.js", "tag-ontology.js", "launcher.js", "package.json"))
 
 
 def git(*args: str) -> bytes:
@@ -55,6 +56,7 @@ def problems(archive: Path, *, native: bool) -> list[str]:
         names = z.namelist()
         if HELPER not in names or stat.S_IMODE(z.getinfo(HELPER).external_attr >> 16) != 0o755:
             found.append(f"{archive.name}: {HELPER} is missing or not executable")
+        found += [f"{archive.name}: {name} is missing" for name in PROGRAMS if name not in names]
         links = [i.filename for i in z.infolist() if stat.S_ISLNK(i.external_attr >> 16)]
         if links:
             found.append(f"{archive.name}: symbolic links {links}")

@@ -5,9 +5,9 @@ This guide covers local development, testing, and skill authoring for **TOW (`ta
 ## Prerequisites
 
 - **Git**
-- **Python:** `3.10` or later (runtime helper uses standard library only)
+- **Python:** `3.10` or later (`scripts/tow.py` uses the standard library only)
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/):** for dev dependencies (`ruff`, `pyright`, `pytest`)
-- **Node.js `22.18+`** and `npm`/`npx`: required for real `tag-ontology` CLI integration tests
+- **Node.js `22.18+`** and npm: for `cli/`, the source of `scripts/tow.js`, and for the integration tests
 
 ## Setup & Verification
 
@@ -21,15 +21,21 @@ uv run pyright
 uv run pytest
 ```
 
-### Real `tag-ontology` CLI Integration Tests
+### The `tow` Command (`cli/`)
 
-Integration tests are opt-in via `TOW_TAG_ONTOLOGY`:
+`scripts/tow.js` and `scripts/tag-ontology.js` are built from `cli/` and committed, because an agent installs the repository as it is. Change the TypeScript source, then build and commit both:
 
 ```bash
-# Against the pinned npm CLI
-TOW_TAG_ONTOLOGY="npx --yes tag-ontology@0.8.0" uv run pytest
+cd cli
+npm ci
+npm run build   # writes ../scripts/tow.js and ../scripts/tag-ontology.js
+npm run check   # types, and that the committed files are what the source builds
+npm test
+```
 
-# Or against a local tag-ontology build
+To use your checkout from anywhere, run `TOW_HOME=/path/to/tag-ontology-wiki tow …`. To run the Python commands with another build of the core:
+
+```bash
 TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist/cli/main.js" uv run pytest
 ```
 
@@ -40,7 +46,8 @@ All tests copy `tests/fixtures/vault` into temporary directories—never point t
 | Path | Responsibility |
 | --- | --- |
 | `skills/` | All 12 `SKILL.md` definitions and skill assets |
-| `scripts/` | Python standard-library helper (`scripts/tow.py`) and starter templates |
+| `cli/` | TypeScript source and tests of `tow` |
+| `scripts/` | What the plugin runs: `tow.js` and `tag-ontology.js` (built), `launcher.js` (what `tow install` registers), `tow.py` and its modules, starter templates |
 | `docs/methodology.md`, `recipe.md`, `preservation.md`, `post-curation.md` | **Runtime skill inputs** — keep paths and relative links stable |
 | `docs/installation.md`, `usage.md`, `reference.md`, `development.md` | Human-facing standardized documentation |
 | `readme/` | Reader translations of `README.md` (`ko`, `zh-CN`, `zh-TW`, `ja`, `es`, `fr`) |

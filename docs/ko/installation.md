@@ -6,7 +6,7 @@ TOW는 Claude Code, Codex, Google Antigravity에 열두 개의 스킬을 추가�
 
 ## 호스트에 설치하기
 
-호스트에서 Git과 Python 3.10 이상을 사용할 수 있어야 합니다. 선택 기능인 `tag-ontology` 파싱·온톨로지 기능을 사용하려면 Node.js 22.18 이상과 npm/npx가 필요합니다. 파일 검색이나 본문 작업은 없이도 실행할 수 있습니다. CLI를 처음 실행할 때 npm에서 `tag-ontology@0.8.0`를 내려받을 수 있습니다. TOW는 호스트의 모델, 계정, 파일 권한 및 개인정보 설정을 그대로 사용하며 별도의 서비스나 API 키가 필요하지 않습니다.
+호스트에서 Git, Node.js 22.18 이상, Python 3.10 이상을 사용할 수 있어야 합니다. 검색, 설치, 업데이트에는 Node.js만 필요하고, 나머지 `tow` 명령에는 Python도 필요합니다. 그 밖에 필요한 것은 플러그인에 모두 들어 있어서 `tow install`과 `tow update`를 뺀 명령은 아무것도 내려받지 않습니다. TOW는 호스트의 모델, 계정, 파일 권한 및 개인정보 설정을 그대로 사용하며 별도의 서비스나 API 키가 필요하지 않습니다.
 
 **Claude Code — Claude Code 세션 안에서 실행하세요:**
 
@@ -34,6 +34,15 @@ codex plugin add tow@tag-ontology-wiki --json
 agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 ```
 
+에이전트 하나에만 설치해도 시작할 수 있습니다. 새 세션에서 `tow-setup`을 선택하면 `tow` 명령을 등록하고 다른 에이전트에도 TOW를 설치할 수 있습니다. 직접 하려면 아래 명령을 쓰세요. `--apply`를 붙이기 전에는 할 일만 보여 줍니다.
+
+```bash
+node "<설치된 플러그인>/scripts/tow.js" install
+node "<설치된 플러그인>/scripts/tow.js" install --apply
+```
+
+Windows에서는 Git Bash, PowerShell, cmd에서 `tow`를 쓸 수 있습니다. PowerShell은 정확한 문구를 감싼 안쪽 따옴표(`'"두 낱말"'`)를 없애므로, 그런 검색은 Git Bash에서 하세요.
+
 설치 후 새 호스트 세션을 시작하세요. 볼트 유지 관리를 하려면 Obsidian 볼트를 워크스페이스로 엽니다. 크로스 프로젝트 작업을 하려면 프로젝트를 워크스페이스로 열고 아래 안내에 따라 볼트를 연결하세요. TOW는 개인 볼트 경로를 프로젝트 메타데이터에 저장하지 않습니다. TOW의 보장 범위는 자체 워크플로와 명령에 한정되며 임의의 셸 명령에는 적용되지 않습니다. 셸은 파일 도구 규칙을 우회할 수 있으므로, 프로세스 수준의 강제 경계는 호스트 샌드박싱이나 OS 권한이 담당합니다.
 
 ## 플러그인 로드 확인
@@ -46,7 +55,7 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 | Codex | `codex plugin list --json` | `$` 또는 `/skills`에서 `tow-query` 선택 |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-표시되는 항목에서 `tow`, 버전 `0.7.0`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-query`, `tow-send-vault`, `tow-check`, `tow-tag-suggest`, `tow-tag-sync`와 함께 `tow-classify`, `tow-link`, `tow-edit`, `tow-merge`, `tow-review`, `tow-ingest`, `tow-setup`까지 총 열두 개의 스킬이 보이는지 확인합니다. Claude의 `plugin details`는 구성 요소를 나열하며, `claude plugin list --json`에서도 설치 경로와 활성화 상태를 확인할 수 있습니다. Codex의 설치 결과는 `installedPath`를 반환하며, 플러그인 목록은 스킬 목록이 아닙니다. Antigravity의 목록은 `path`와 검색된 스킬 목록을 함께 보여 줍니다.
+표시되는 항목에서 `tow`, 버전 `0.8.0`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-query`, `tow-send-vault`, `tow-check`, `tow-tag-suggest`, `tow-tag-sync`와 함께 `tow-classify`, `tow-link`, `tow-edit`, `tow-merge`, `tow-review`, `tow-ingest`, `tow-setup`까지 총 열두 개의 스킬이 보이는지 확인합니다. Claude의 `plugin details`는 구성 요소를 나열하며, `claude plugin list --json`에서도 설치 경로와 활성화 상태를 확인할 수 있습니다. Codex의 설치 결과는 `installedPath`를 반환하며, 플러그인 목록은 스킬 목록이 아닙니다. Antigravity의 목록은 `path`와 검색된 스킬 목록을 함께 보여 줍니다.
 
 ## 볼트 설정하기
 
@@ -110,10 +119,10 @@ TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다.
 헬퍼는 호환성을 위해 PARA 기본 번들을 유지하므로, 설정이 없는 볼트에서 옵션 없이 `init`을 실행하면 PARA 폴더 생성을 미리 보기 합니다. 자체 레이아웃을 쓰려면 `init --scope vault`를 실행해 새 `tow/config.json`에 `"scope": "vault"`만 기록하고 인박스나 PARA 폴더를 만들지 않습니다. `--dictionaries`를 명시하면 두 개의 시작용 사전이 추가됩니다. `--scope`는 볼트에 TOW 설정이 아직 없을 때만 적용되며, 이후에는 설정 파일의 `scope`를 직접 수정하세요.
 
 ```bash
-"$TOW" --root "$VAULT" init                                # PARA 미리 보기(쓰기 없음)
-"$TOW" --root "$VAULT" init --scope vault                  # 자체 레이아웃 미리 보기(쓰기 없음)
-"$TOW" --root "$VAULT" init --scope vault --dictionaries   # 선택적 사전 미리 보기
-"$TOW" --root "$VAULT" init --scope vault --dictionaries --apply
+tow --root "$VAULT" init                                # PARA 미리 보기(쓰기 없음)
+tow --root "$VAULT" init --scope vault                  # 자체 레이아웃 미리 보기(쓰기 없음)
+tow --root "$VAULT" init --scope vault --dictionaries   # 선택적 사전 미리 보기
+tow --root "$VAULT" init --scope vault --dictionaries --apply
 ```
 
 미리 보기의 모든 항목을 승인한 뒤에만 `--apply`를 실행하세요. 더 작은 일부만 만들고 싶다면 추가 자산을 초기화하는 대신 스킬이 제시한 정확한 승인 파일 계획을 사용하세요.
@@ -125,10 +134,9 @@ TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다.
 프로젝트에서 `tow-setup`을 선택해 이름과 설정만 먼저 확인하도록 하세요. 연결된 볼트가 없다면 먼저 사용할 볼트를 지정하고 해당 볼트를 설정합니다. 그런 다음 연결을 미리 보고 승인 후에만 적용하세요:
 
 ```bash
-TOW="/absolute/path/to/installed/tow/scripts/tow.py"
-"$TOW" connect /absolute/path/to/vault
-"$TOW" connect /absolute/path/to/vault --apply
-"$TOW" connect
+tow connect /absolute/path/to/vault
+tow connect /absolute/path/to/vault --apply
+tow connect
 ```
 
 프로젝트 메타데이터는 사용자가 선택한 로컬 모드 또는 공유 모드에 따라 별도로 등록됩니다. 프로젝트 초기화 시 `.tow/.gitignore`가 생성되는데, 로컬 모드에서는 `*`를 기록해 `.tow/` 전체가 Git에 올라가지 않게 하고, 공유 모드에서는 `documents.local.json`만 기록해 추적되지 않는 문서의 태그만 제외합니다. 나중에 로컬 프로젝트를 공유로 전환하려면 `*`를 `documents.local.json`으로 바꾸세요. 파일 자체를 삭제하면 해당 로컬 태그가 커밋될 수 있습니다. 설정은 프로젝트에서 발견된 의존성·빌드 폴더에 대한 제외 규칙만 제안하며, 프로젝트 자체의 `.gitignore`, 프로젝트 문서, 호스트 설정은 수정하지 않습니다. 프로젝트에서는 `tow-query`가 연결된 볼트와 현재 프로젝트를 함께 검색하고, `tow-send-vault`가 승인 후 선택한 내용으로 새 볼트 노트를 만들 수 있습니다. 볼트 안에서는 검색이 해당 볼트로만 제한됩니다.
@@ -149,46 +157,44 @@ TOW="/absolute/path/to/installed/tow/scripts/tow.py"
 
 ## 설정 점검하기
 
-TOW 0.7.0과 `tag-ontology` 0.8.0에는 `doctor` 명령이 없습니다. 아래의 읽기 전용 점검 항목 중 해당하는 것을 실행하세요. 사용자 지정 스키마에는 TOW lint를 건너뛰고, 온톨로지를 선택하지 않았다면 사전 검사를 건너뛰세요. 사용할 수 없거나 해당하지 않는 점검은 통과나 설치 실패로 보지 않습니다.
+TOW 0.8.0과 `tag-ontology` 0.8.0에는 `doctor` 명령이 없습니다. 아래의 읽기 전용 점검 항목 중 해당하는 것을 실행하세요. 사용자 지정 스키마에는 TOW lint를 건너뛰고, 온톨로지를 선택하지 않았다면 사전 검사를 건너뛰세요. 사용할 수 없거나 해당하지 않는 점검은 통과나 설치 실패로 보지 않습니다.
 
-**1. 런타임 버전 확인 — 터미널(Node/npm은 온톨로지·파싱 기능 사용 시에만 필요):**
+**1. 버전 확인 — 터미널:**
 
 ```bash
 python3 --version
 node --version
-npx --yes tag-ontology@0.8.0 --version
+tow --version
 ```
 
-마지막 명령은 `0.8.0`를 출력해야 합니다. 이 명령은 npm CLI 실행 가능 여부만 확인하며 볼트 자체는 검사하지 않습니다.
+마지막 명령은 `0.8.0`을 출력해야 합니다. `tow`를 찾을 수 없으면 여기와 아래에서 `tow` 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
 
-네트워크가 차단된 샌드박스(예: Codex 기본 환경)에서는 npx가 CLI를 내려받을 수 없으며, TOW는 1초 이내에 중단하고 이를 알립니다. TOW 명령에 네트워크를 허용하거나 `TOW_TAG_ONTOLOGY`를 로컬 빌드로 지정하세요.
 
-**2. 설치된 헬퍼 확인 — 터미널:**
+**2. `tow` 명령 확인 — 터미널:**
 
 `--help`와 `config`는 모든 볼트에 적용됩니다. 아래의 `lint` 및 사전 명령은 임의의 사용자 지정 필드가 아니라 채택하고 초기화한 TOW 기능에만 적용됩니다.
 
-위 호스트 설치 정보를 참고해 `scripts/tow.py` 경로를 찾고, 아래 두 절대 경로를 실제 값으로 바꾸세요. `TOW` 변수에는 스크립트 경로만 넣고 실행 시 따옴표로 감싸면 공백이 포함된 경로를 포함해 bash와 zsh 모두에서 동작합니다.
+아래 절대 경로를 실제 값으로 바꾸고, 공백이 있으면 따옴표로 감싸세요.
 
 ```bash
-TOW="/absolute/path/to/installed/tow/scripts/tow.py"
 VAULT="/absolute/path/to/vault"
-"$TOW" --help
-"$TOW" --root "$VAULT" config
-"$TOW" --root "$VAULT" search "tag:<tag>"
-"$TOW" --root "$VAULT" lint
-"$TOW" --root "$VAULT" ontology check --json
-"$TOW" --root "$VAULT" ontology usage --json
+tow --help
+tow --root "$VAULT" config
+tow --root "$VAULT" search --tags "<tag>"
+tow --root "$VAULT" lint
+tow --root "$VAULT" ontology check --json
+tow --root "$VAULT" ontology usage --json
 ```
 
 | 점검 항목 | 의미 |
 | --- | --- |
-| `--help` | Python 헬퍼가 정상 실행되며 `connect`, `project`, `send`, `lookup`, `migrate` 등 볼트·프로젝트 명령 목록을 출력합니다. |
+| `--help` | 명령 목록을 출력합니다. |
 | `config` | 병합된 유효 설정을 출력합니다. 실제 폴더·사전과 비교해 보세요. 이 명령은 해당 파일의 존재 여부까지는 검증하지 않습니다. |
 | `lint` | CLI로 노트를 파싱해 분류 값, 필드 범위, 중복 태그, 태그 개수를 검사합니다. 문제가 없으면 `OK`, 읽은 노트가 없으면 `no notes checked`를 출력합니다. |
 | `ontology check --json` | 태그 사전을 검증합니다. 이상이 없으면 `ok: true`와 빈 `issues` 배열이 반환됩니다. |
 | `ontology usage --json` | 제외 항목을 뺀 설정 검색 범위를 읽어 frontmatter와 본문 태그를 사전과 비교합니다. 결과와 실제 읽은 범위를 확인하세요. |
 
-이 명령들은 볼트를 수정하지 않습니다. 단, npm이 패키지 캐시를 기록할 수는 있습니다. 규약이나 태그 관련 지적 사항은 볼트 내용에 관한 것이며 그 자체로 플러그인 설치 실패를 뜻하지 않습니다. frontmatter가 없는 노트는 헬퍼의 규약 lint에서 건너뛰며, `tow-check`가 직접 검사합니다. 서식, 링크, 태그 계층의 의미 검토에는 여전히 스킬의 확인이 필요합니다.
+이 명령들은 볼트를 수정하지 않습니다. 규약이나 태그 관련 지적 사항은 볼트 내용에 관한 것이며 그 자체로 플러그인 설치 실패를 뜻하지 않습니다. frontmatter가 없는 노트는 헬퍼의 규약 lint에서 건너뛰며, `tow-check`가 직접 검사합니다. 서식, 링크, 태그 계층의 의미 검토에는 여전히 스킬의 확인이 필요합니다.
 
 경로를 생략한 위 점검 명령은 설정된 검색 범위(기본값은 PARA 폴더)를 스캔합니다. `scope: para`인데 PARA 폴더가 없으면 범위가 비어 있게 됩니다. 이 경우 `lint`, `find`, `ontology show`, `ontology scan`은 경고를 출력하고 볼트 레이아웃에 맞는 해결 방법을 안내하며, 경로 없는 `ontology usage`는 모든 태그를 미사용으로 잘못 표시하는 대신 종료 코드 2로 중단하고, `lookup`은 결과 없음 대신 볼트를 `unavailable` 항목에 표시합니다. 폴더나 노트 경로를 직접 지정하면 계속 동작합니다. CLI는 `.gitignore`를 자동으로 적용하지 않으므로, `lint`와 `ontology scan`에는 승인된 정확한 경로를 사용하세요. `usage <paths>`는 미사용 태그 감지를 위해 여전히 제외 항목을 뺀 전체 설정 범위를 읽으며, `show`도 `--notes` 없이 실행해도 동일합니다. 따라서 전체 읽기 범위가 승인되었거나 사전에 안전하게 제외된 경우에만 실행하세요. 그렇지 않다면 범위를 지정한 `scan`과 관련 사전 항목만 확인하고 전체 집계 검사는 수행 불가로 보고합니다. `find`에는 경로·제외 옵션이 없으므로 전체 검색 범위가 승인되지 않았을 때는 범위 지정 `ontology scan`을 사용하세요. 자세한 내용은 [범위 규칙](methodology.md#노트-내용을-읽기-전에-범위-정하기)을 참고하세요.
 
@@ -207,10 +213,10 @@ VAULT="/absolute/path/to/vault"
 메타데이터만 수정할 때는 먼저 원본의 비공개·무시 경계를 유지하는 임시(scratch) 위치를 선택하세요. Git으로 관리되는 볼트에서는 복사 전에 예정된 스냅샷 경로가 `git check-ignore`를 통과해야 하며, 숨김 이름만으로는 충분하지 않습니다. 보호 설정이 없다면 복사하거나 무시 규칙을 바꾸기 전에 먼저 제안합니다. 승인 후 `BATCH`를 보호된 볼트 상대 경로로 설정하고 독립적인 스냅샷을 준비한 뒤 다음을 실행합니다:
 
 ```bash
-"$TOW" --root "$VAULT" verify-body "$BATCH/before.md" "$BATCH/candidate.md"
+tow --root "$VAULT" verify-body "$BATCH/before.md" "$BATCH/candidate.md"
 ```
 
-종료 코드 0은 본문 바이트가 동일함을, 1은 본문이 변경되었음을, 2는 비교가 유효하지 않거나 수행할 수 없음을 의미합니다. 두 파일 모두 볼트 내부에 있어야 하며 서로 독립적이어야 합니다(자기 자신 비교나 하드 링크 비교 불가). 이 명령은 Node, 사전, `tow.json` 없이도 동작하지만 YAML 변경의 유효성이나 서식 수정의 의미적 동등성까지는 검증하지 않습니다. 작업별 상세 검증 기준은 [정확한 보존 계약](preservation.md)을 참고하세요.
+종료 코드 0은 본문 바이트가 동일함을, 1은 본문이 변경되었음을, 2는 비교가 유효하지 않거나 수행할 수 없음을 의미합니다. 두 파일 모두 볼트 내부에 있어야 하며 서로 독립적이어야 합니다(자기 자신 비교나 하드 링크 비교 불가). 이 명령은 사전이나 `tow.json` 없이도 동작하지만 YAML 변경의 유효성이나 서식 수정의 의미적 동등성까지는 검증하지 않습니다. 작업별 상세 검증 기준은 [정확한 보존 계약](preservation.md)을 참고하세요.
 
 `tow-edit`, `tow-merge`, `tow-ingest`, `tow-review`는 이름을 유지한 채 선택적 [사용자 주도 사후 관리](post-curation.md) 워크플로로 사용합니다. 작업 종류, 대상 파일, 실제로 사용하는 템플릿·규칙을 명시하세요. 원문 그대로 파일 정리만 할 때는 선택한 목적지만 있으면 되며 작성 템플릿은 필요하지 않습니다. 본문 생성, 이미 작성된 절의 재작성, 병합·분할, 허브 노트 생성은 별도의 명시적 선택 사항이며 정리·lint·리뷰의 부수 효과로 실행되지 않습니다.
 
@@ -240,9 +246,9 @@ VAULT="/absolute/path/to/vault"
 수동 검색은 다음과 같이 실행할 수 있습니다:
 
 ```bash
-"$TOW" --root "$VAULT" find ai/rag --type project
-"$TOW" --root "$VAULT" find --type project --status in-progress
-"$TOW" --root "$VAULT" ontology show rag --notes --json
+tow --root "$VAULT" find ai/rag --type project
+tow --root "$VAULT" find --type project --status in-progress
+tow --root "$VAULT" ontology show rag --notes --json
 ```
 
 첫 번째 명령은 `category` 필드로 필터링하고, 세 번째 명령은 개념 태그와 그 하위 개념을 따라갑니다. 예시 값은 실제 사전에 등록되어 있어야 합니다. 노트 스캔은 기본적으로 설정된 검색 범위를 사용합니다. PARA 범위에서는 `--all`을 추가하지 않으면 `find`와 `ontology show`가 프로젝트 아카이브 폴더를 건너뛰며, 자유 레이아웃(`vault`) 범위에서는 이력 이름의 폴더도 포함합니다. `find`는 frontmatter 태그만 다루고, `ontology scan`은 frontmatter와 본문 태그를 구분하며, `show`와 `usage`는 둘 다 집계합니다. `show --exact`는 출력되는 노트 경로만 좁히며 읽기 범위나 롤업 집계 수는 줄이지 않으므로 온톨로지 조회 전에 위의 범위 규칙을 따르세요. 자연어로 요청하는 `tow-query`는 `tow search`를 한 번 실행하고, 그 검색이 `unavailable`로 보고한 부분만 범위를 정한 파일 검색으로 보충합니다. 볼트 검색 속도를 높이려고 선택 기능인 [Obsidian CLI](https://obsidian.md/help/cli)를 쓸 수도 있습니다. 사전이나 초기 설정 없이도 동작하며, 사용자 지정 속성을 보존하고 추론된 후보를 구분해 보여 줍니다. 자세한 내용은 [검색 동작](../../skills/tow-query/SKILL.md)을 참고하세요.
@@ -250,6 +256,15 @@ VAULT="/absolute/path/to/vault"
 ## 업데이트
 
 터미널에서 아래 명령을 실행하세요. 설치된 플러그인만 업데이트하며, 볼트 마이그레이션이나 TOW 편집 워크플로를 실행하지는 않습니다.
+
+### 모든 에이전트를 한 번에
+
+```bash
+tow update           # 실행할 명령을 보여 줌
+tow update --apply
+```
+
+`tow`가 TOW가 설치된 에이전트마다 아래 명령을 대신 실행하고, 이전 버전과 새 버전을 알려 줍니다. 등록된 `tow` 자체는 업데이트할 필요가 없습니다.
 
 ### Claude Code
 
@@ -289,7 +304,7 @@ agy plugin list --json
 | 스킬이 표시되지 않음 | TOW가 활성화되어 있는지 확인하고, 새 세션을 시작한 뒤 명시적으로 스킬을 선택하세요. |
 | 사전 누락 / 예상과 다른 검색 결과 | 볼트 지정 경로와 검색 범위를 확인하세요. 선택적 사전이 없어도 검색은 막히지 않습니다. 선택한 사전 초기화는 `tow init --dictionaries`로 미리 볼 수 있습니다. |
 | `search scope is empty` 경고 또는 오류 | 기본 `para` 범위에서 PARA 폴더를 찾지 못했습니다. 기존 레이아웃을 유지하려면 `"scope": "vault"`(`init --scope vault`, `migrate --scope vault` 또는 설정 파일)를 사용하고, PARA 폴더를 만들려면 `tow init`으로 미리 보세요. |
-| `npx`를 찾을 수 없음 / npm 오류 | 호스트 `PATH`의 Node·npm 설치 상태, 레지스트리 접근 가능 여부, 캐시 권한을 확인하고 변경 전에 npm 오류 메시지를 먼저 읽어 보세요. |
+| `tow`를 찾을 수 없거나 없는 프로그램을 알려 줌 | [문제 해결](troubleshooting.md#tow-명령을-찾을-수-없음)을 참고하세요. |
 | `send destination must be … under a configured note folder` | `tow send`는 `"scope": "vault"`일 때도 `projects`, `areas`, `resources`, `inbox`로 지정된 폴더 아래에만 쓸 수 있습니다. 원하는 폴더로 보내려면 볼트 설정에서 이 키 중 하나를 해당 폴더 이름으로 지정하세요. |
 | 호스트 할당량 초과 또는 권한 거부 | 호스트에서 해결하되, 승인은 의도한 볼트와 명령 범위로만 제한해 유지하세요. |
 

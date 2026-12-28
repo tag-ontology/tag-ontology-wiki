@@ -43,17 +43,15 @@ TOW는 볼트, 프로젝트, 그리고 둘을 잇는 개인 연결을 다룹니�
 
 ## `tow` 명령
 
-`tow`는 설치된 플러그인에 있는 실행 가능한 Python 3 스크립트 `scripts/tow.py`입니다. 플러그인 루트는 영어 원문(`docs/methodology.md`)의 절대 경로에서 찾습니다. `docs/`의 상위 디렉터리이며, 불러온 `skills/<name>/SKILL.md`에서 두 단계 위 디렉터리이기도 합니다. 에이전트 호스트나 볼트의 작업 디렉터리와 관계없이 설치된 위치를 사용하세요. `tow config`가 레거시나 `.tow/` 볼트를 옮길 수 있다고 알리면, 사용자에게 한 번 알리고 `tow/`로 옮기는 `tow-setup` 절차를 선택지로 제안합니다. 이전을 기다리지 말고 요청받은 작업을 계속합니다.
+`tow`는 플러그인의 명령인 `scripts/tow.js`이며 Node.js 22.18 이상으로 실행합니다. `tow-setup`에서 한 번 등록하면 설치된 플러그인 가운데 가장 새로운 것을 실행합니다. 셸에서 `tow`를 찾지 못하면 같은 인자로 `node "<plugin-root>/scripts/tow.js"`를 실행합니다. 플러그인 루트는 영어 원문(`docs/methodology.md`)이 있는 `docs/`의 상위 디렉터리이며, 불러온 `skills/<name>/SKILL.md`에서 두 단계 위 디렉터리이기도 합니다. 에이전트 호스트나 볼트의 작업 디렉터리와 관계없이 설치된 위치를 사용하세요. `tow config`가 레거시나 `.tow/` 볼트를 옮길 수 있다고 알리면, 사용자에게 한 번 알리고 `tow/`로 옮기는 `tow-setup` 절차를 선택지로 제안합니다. 이전을 기다리지 말고 요청받은 작업을 계속합니다.
 
-헬퍼는 해당 볼트나 프로젝트에서 실행합니다. 볼트를 지정해야 하면 `--root <vault>`를 사용합니다. 아래의 `<plugin-root>`를 설치된 플러그인의 절대 경로로 바꿔 변수에 넣고, zsh나 bash에서는 따옴표로 감싸세요.
-
-```bash
-TOW="<plugin-root>/scripts/tow.py"
-"$TOW" config
-```
+해당 볼트나 프로젝트에서 실행합니다. 볼트를 지정해야 하면 명령 앞에 `--root <vault>`를 씁니다. `tow help <명령>`은 그 명령의 옵션을 보여 줍니다. 검색에는 Node.js만 필요하고, 나머지 명령에는 Python 3.10 이상도 필요합니다.
 
 | 명령 | 하는 일 |
 | --- | --- |
+| `tow install [--agents <names>] [--apply]` | `tow` 명령을 등록하고, 다른 에이전트에도 각자의 공식 명령으로 TOW를 설치합니다 |
+| `tow update [--agents <names>] [--apply]` | TOW가 있는 모든 에이전트에서 업데이트합니다 |
+| `tow uninstall [--apply]` | 등록한 명령을 지웁니다. 플러그인은 그대로 둡니다 |
 | `tow connect [<vault>] [--apply]` | 개인 연결을 보거나 미리 보고, 승인 후 `~/.tow/config.json`에 저장합니다 |
 | `tow config` | 적용 중인 볼트 설정과 그 출처를 출력합니다. Tag Ontology 플러그인의 사전 경로가 다르면 경고합니다 |
 | `tow category add <value> <description> [--apply]` | 카테고리 사전 항목을 미리 보고 등록합니다. 승인 후 `--apply`로 씁니다 |
