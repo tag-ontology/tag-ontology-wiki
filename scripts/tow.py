@@ -1309,6 +1309,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise
             project = resolve_project(Path.cwd(), vault_ref.root)
             return cmd_project_status(project or Path.cwd(), vault_ref.root, read_config(vault_ref.root))
+        if args.command == "project" and args.project_command == "tag" and args.root is None:
+            # A project has a dictionary of its own, so its documents can be tagged without a vault.
+            try:
+                resolve_vault(Path.cwd(), None, os.environ)
+            except ConfigError as e:
+                if not str(e).startswith("no vault found"):
+                    raise
+                project = resolve_project(Path.cwd(), None) or Path.cwd()
+                return cmd_project_tag(project, None, None, args.changes, args.apply)
         if args.command == "project" and args.project_command == "concepts":
             vault = resolve_vault(Path.cwd(), args.root, os.environ).root
             if not Path.cwd().resolve().is_relative_to(vault.resolve()):

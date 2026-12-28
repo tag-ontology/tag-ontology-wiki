@@ -58,12 +58,12 @@ var require_identity = __commonJS({
     var SCALAR = Symbol.for("yaml.scalar");
     var SEQ = Symbol.for("yaml.seq");
     var NODE_TYPE = Symbol.for("yaml.node.type");
-    var isAlias = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === ALIAS;
+    var isAlias2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === ALIAS;
     var isDocument = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === DOC;
-    var isMap = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
+    var isMap2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
     var isPair = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === PAIR;
-    var isScalar = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
-    var isSeq = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
+    var isScalar2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
+    var isSeq2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
     function isCollection(node) {
       if (node && typeof node === "object")
         switch (node[NODE_TYPE]) {
@@ -84,7 +84,7 @@ var require_identity = __commonJS({
         }
       return false;
     }
-    var hasAnchor = (node) => (isScalar(node) || isCollection(node)) && !!node.anchor;
+    var hasAnchor = (node) => (isScalar2(node) || isCollection(node)) && !!node.anchor;
     exports.ALIAS = ALIAS;
     exports.DOC = DOC;
     exports.MAP = MAP;
@@ -93,14 +93,14 @@ var require_identity = __commonJS({
     exports.SCALAR = SCALAR;
     exports.SEQ = SEQ;
     exports.hasAnchor = hasAnchor;
-    exports.isAlias = isAlias;
+    exports.isAlias = isAlias2;
     exports.isCollection = isCollection;
     exports.isDocument = isDocument;
-    exports.isMap = isMap;
+    exports.isMap = isMap2;
     exports.isNode = isNode;
     exports.isPair = isPair;
-    exports.isScalar = isScalar;
-    exports.isSeq = isSeq;
+    exports.isScalar = isScalar2;
+    exports.isSeq = isSeq2;
   }
 });
 
@@ -112,7 +112,7 @@ var require_visit = __commonJS({
     var BREAK = Symbol("break visit");
     var SKIP = Symbol("skip children");
     var REMOVE = Symbol("remove node");
-    function visit(node, visitor) {
+    function visit2(node, visitor) {
       const visitor_ = initVisitor(visitor);
       if (identity.isDocument(node)) {
         const cd = visit_(null, node.contents, visitor_, Object.freeze([node]));
@@ -121,9 +121,9 @@ var require_visit = __commonJS({
       } else
         visit_(null, node, visitor_, Object.freeze([]));
     }
-    visit.BREAK = BREAK;
-    visit.SKIP = SKIP;
-    visit.REMOVE = REMOVE;
+    visit2.BREAK = BREAK;
+    visit2.SKIP = SKIP;
+    visit2.REMOVE = REMOVE;
     function visit_(key, node, visitor, path) {
       const ctrl = callVisitor(key, node, visitor, path);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
@@ -257,7 +257,7 @@ var require_visit = __commonJS({
         throw new Error(`Cannot replace node with ${pt} parent`);
       }
     }
-    exports.visit = visit;
+    exports.visit = visit2;
     exports.visitAsync = visitAsync;
   }
 });
@@ -267,7 +267,7 @@ var require_directives = __commonJS({
   "node_modules/yaml/dist/doc/directives.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var visit = require_visit();
+    var visit2 = require_visit();
     var escapeChars = {
       "!": "%21",
       ",": "%2C",
@@ -411,7 +411,7 @@ var require_directives = __commonJS({
         let tagNames;
         if (doc && tagEntries.length > 0 && identity.isNode(doc.contents)) {
           const tags = {};
-          visit.visit(doc.contents, (_key, node) => {
+          visit2.visit(doc.contents, (_key, node) => {
             if (identity.isNode(node) && node.tag)
               tags[node.tag] = true;
           });
@@ -438,7 +438,7 @@ var require_anchors = __commonJS({
   "node_modules/yaml/dist/doc/anchors.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var visit = require_visit();
+    var visit2 = require_visit();
     function anchorIsValid(anchor) {
       if (/[\x00-\x19\s,[\]{}]/.test(anchor)) {
         const sa = JSON.stringify(anchor);
@@ -449,7 +449,7 @@ var require_anchors = __commonJS({
     }
     function anchorNames(root) {
       const anchors = /* @__PURE__ */ new Set();
-      visit.visit(root, {
+      visit2.visit(root, {
         Value(_key, node) {
           if (node.anchor)
             anchors.add(node.anchor);
@@ -629,7 +629,7 @@ var require_Alias = __commonJS({
   "node_modules/yaml/dist/nodes/Alias.js"(exports) {
     "use strict";
     var anchors = require_anchors();
-    var visit = require_visit();
+    var visit2 = require_visit();
     var identity = require_identity();
     var Node = require_Node();
     var toJS = require_toJS();
@@ -655,7 +655,7 @@ var require_Alias = __commonJS({
           nodes = ctx.aliasResolveCache;
         } else {
           nodes = [];
-          visit.visit(doc, {
+          visit2.visit(doc, {
             Node: (_key, node) => {
               if (identity.isAlias(node) || identity.hasAnchor(node))
                 nodes.push(node);
@@ -1014,14 +1014,14 @@ var require_foldFlowLines = __commonJS({
     var FOLD_FLOW = "flow";
     var FOLD_BLOCK = "block";
     var FOLD_QUOTED = "quoted";
-    function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+    function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
       if (!lineWidth || lineWidth < 0)
-        return text;
+        return text2;
       if (lineWidth < minContentWidth)
         minContentWidth = 0;
       const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
-      if (text.length <= endStep)
-        return text;
+      if (text2.length <= endStep)
+        return text2;
       const folds = [];
       const escapedFolds = {};
       let end = lineWidth - indent.length;
@@ -1038,14 +1038,14 @@ var require_foldFlowLines = __commonJS({
       let escStart = -1;
       let escEnd = -1;
       if (mode === FOLD_BLOCK) {
-        i = consumeMoreIndentedLines(text, i, indent.length);
+        i = consumeMoreIndentedLines(text2, i, indent.length);
         if (i !== -1)
           end = i + endStep;
       }
-      for (let ch; ch = text[i += 1]; ) {
+      for (let ch; ch = text2[i += 1]; ) {
         if (mode === FOLD_QUOTED && ch === "\\") {
           escStart = i;
-          switch (text[i + 1]) {
+          switch (text2[i + 1]) {
             case "x":
               i += 3;
               break;
@@ -1062,12 +1062,12 @@ var require_foldFlowLines = __commonJS({
         }
         if (ch === "\n") {
           if (mode === FOLD_BLOCK)
-            i = consumeMoreIndentedLines(text, i, indent.length);
+            i = consumeMoreIndentedLines(text2, i, indent.length);
           end = i + indent.length + endStep;
           split = void 0;
         } else {
           if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-            const next = text[i + 1];
+            const next = text2[i + 1];
             if (next && next !== " " && next !== "\n" && next !== "	")
               split = i;
           }
@@ -1079,12 +1079,12 @@ var require_foldFlowLines = __commonJS({
             } else if (mode === FOLD_QUOTED) {
               while (prev === " " || prev === "	") {
                 prev = ch;
-                ch = text[i += 1];
+                ch = text2[i += 1];
                 overflow = true;
               }
               const j = i > escEnd + 1 ? i - 2 : escStart - 1;
               if (escapedFolds[j])
-                return text;
+                return text2;
               folds.push(j);
               escapedFolds[j] = true;
               end = j + endStep;
@@ -1099,39 +1099,39 @@ var require_foldFlowLines = __commonJS({
       if (overflow && onOverflow)
         onOverflow();
       if (folds.length === 0)
-        return text;
+        return text2;
       if (onFold)
         onFold();
-      let res = text.slice(0, folds[0]);
+      let res = text2.slice(0, folds[0]);
       for (let i2 = 0; i2 < folds.length; ++i2) {
         const fold2 = folds[i2];
-        const end2 = folds[i2 + 1] || text.length;
+        const end2 = folds[i2 + 1] || text2.length;
         if (fold2 === 0)
           res = `
-${indent}${text.slice(0, end2)}`;
+${indent}${text2.slice(0, end2)}`;
         else {
           if (mode === FOLD_QUOTED && escapedFolds[fold2])
-            res += `${text[fold2]}\\`;
+            res += `${text2[fold2]}\\`;
           res += `
-${indent}${text.slice(fold2 + 1, end2)}`;
+${indent}${text2.slice(fold2 + 1, end2)}`;
         }
       }
       return res;
     }
-    function consumeMoreIndentedLines(text, i, indent) {
+    function consumeMoreIndentedLines(text2, i, indent) {
       let end = i;
       let start = i + 1;
-      let ch = text[start];
+      let ch = text2[start];
       while (ch === " " || ch === "	") {
         if (i < start + indent) {
-          ch = text[++i];
+          ch = text2[++i];
         } else {
           do {
-            ch = text[++i];
+            ch = text2[++i];
           } while (ch && ch !== "\n");
           end = i;
           start = i + 1;
-          ch = text[start];
+          ch = text2[start];
         }
       }
       return end;
@@ -1517,7 +1517,7 @@ var require_stringify = __commonJS({
         props.push(doc.directives.tagString(tag));
       return props.join(" ");
     }
-    function stringify(item, ctx, onComment, onChompKeep) {
+    function stringify2(item, ctx, onComment, onChompKeep) {
       if (identity.isPair(item))
         return item.toString(ctx, onComment, onChompKeep);
       if (identity.isAlias(item)) {
@@ -1546,7 +1546,7 @@ var require_stringify = __commonJS({
 ${ctx.indent}${str}`;
     }
     exports.createStringifyContext = createStringifyContext;
-    exports.stringify = stringify;
+    exports.stringify = stringify2;
   }
 });
 
@@ -1556,7 +1556,7 @@ var require_stringifyPair = __commonJS({
     "use strict";
     var identity = require_identity();
     var Scalar = require_Scalar();
-    var stringify = require_stringify();
+    var stringify2 = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
       const { allNullValues, doc, indent, indentStep, options: { commentString, indentSeq, simpleKeys } } = ctx;
@@ -1578,7 +1578,7 @@ var require_stringifyPair = __commonJS({
       });
       let keyCommentDone = false;
       let chompKeep = false;
-      let str = stringify.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
+      let str = stringify2.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
       if (!explicitKey && !ctx.inFlow && str.length > 1024) {
         if (simpleKeys)
           throw new Error("With simple keys, single line scalar must not span more than 1024 characters");
@@ -1630,7 +1630,7 @@ ${indent}:`;
         ctx.indent = ctx.indent.substring(2);
       }
       let valueCommentDone = false;
-      const valueStr = stringify.stringify(value, ctx, () => valueCommentDone = true, () => chompKeep = true);
+      const valueStr = stringify2.stringify(value, ctx, () => valueCommentDone = true, () => chompKeep = true);
       let ws = " ";
       if (keyComment || vsb || vcb) {
         ws = vsb ? "\n" : "";
@@ -1712,7 +1712,7 @@ var require_merge = __commonJS({
     var identity = require_identity();
     var Scalar = require_Scalar();
     var MERGE_KEY = "<<";
-    var merge = {
+    var merge2 = {
       identify: (value) => value === MERGE_KEY || typeof value === "symbol" && value.description === MERGE_KEY,
       default: "key",
       tag: "tag:yaml.org,2002:merge",
@@ -1722,7 +1722,7 @@ var require_merge = __commonJS({
       }),
       stringify: () => MERGE_KEY
     };
-    var isMergeKey = (ctx, key) => (merge.identify(key) || identity.isScalar(key) && (!key.type || key.type === Scalar.Scalar.PLAIN) && merge.identify(key.value)) && ctx?.doc.schema.tags.some((tag) => tag.tag === merge.tag && tag.default);
+    var isMergeKey = (ctx, key) => (merge2.identify(key) || identity.isScalar(key) && (!key.type || key.type === Scalar.Scalar.PLAIN) && merge2.identify(key.value)) && ctx?.doc.schema.tags.some((tag) => tag.tag === merge2.tag && tag.default);
     function addMergeToJSMap(ctx, map, value) {
       const source = resolveAliasValue(ctx, value);
       if (identity.isSeq(source))
@@ -1761,7 +1761,7 @@ var require_merge = __commonJS({
     }
     exports.addMergeToJSMap = addMergeToJSMap;
     exports.isMergeKey = isMergeKey;
-    exports.merge = merge;
+    exports.merge = merge2;
   }
 });
 
@@ -1770,15 +1770,15 @@ var require_addPairToJSMap = __commonJS({
   "node_modules/yaml/dist/nodes/addPairToJSMap.js"(exports) {
     "use strict";
     var log = require_log();
-    var merge = require_merge();
-    var stringify = require_stringify();
+    var merge2 = require_merge();
+    var stringify2 = require_stringify();
     var identity = require_identity();
     var toJS = require_toJS();
     function addPairToJSMap(ctx, map, { key, value }) {
       if (identity.isNode(key) && key.addToJSMap)
         key.addToJSMap(ctx, map, value);
-      else if (merge.isMergeKey(ctx, key))
-        merge.addMergeToJSMap(ctx, map, value);
+      else if (merge2.isMergeKey(ctx, key))
+        merge2.addMergeToJSMap(ctx, map, value);
       else {
         const jsKey = toJS.toJS(key, "", ctx);
         if (map instanceof Map) {
@@ -1807,7 +1807,7 @@ var require_addPairToJSMap = __commonJS({
       if (typeof jsKey !== "object")
         return String(jsKey);
       if (identity.isNode(key) && ctx?.doc) {
-        const strCtx = stringify.createStringifyContext(ctx.doc, {});
+        const strCtx = stringify2.createStringifyContext(ctx.doc, {});
         strCtx.anchors = /* @__PURE__ */ new Set();
         for (const node of ctx.anchors.keys())
           strCtx.anchors.add(node.anchor);
@@ -1874,12 +1874,12 @@ var require_stringifyCollection = __commonJS({
   "node_modules/yaml/dist/stringify/stringifyCollection.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var stringify = require_stringify();
+    var stringify2 = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyCollection(collection, ctx, options) {
       const flow = ctx.inFlow ?? collection.flow;
-      const stringify2 = flow ? stringifyFlowCollection : stringifyBlockCollection;
-      return stringify2(collection, ctx, options);
+      const stringify3 = flow ? stringifyFlowCollection : stringifyBlockCollection;
+      return stringify3(collection, ctx, options);
     }
     function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
       const { indent, options: { commentString } } = ctx;
@@ -1904,7 +1904,7 @@ var require_stringifyCollection = __commonJS({
           }
         }
         chompKeep = false;
-        let str2 = stringify.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
+        let str2 = stringify2.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
         if (comment2)
           str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment2));
         if (chompKeep && comment2)
@@ -1971,7 +1971,7 @@ ${indent}${line}` : "\n";
         }
         if (comment)
           reqNewline = true;
-        let str = stringify.stringify(item, itemCtx, () => comment = null);
+        let str = stringify2.stringify(item, itemCtx, () => comment = null);
         reqNewline || (reqNewline = lines2.length > linesAtValue || str.includes("\n"));
         if (i < items.length - 1) {
           str += ",";
@@ -3169,7 +3169,7 @@ var require_schema3 = __commonJS({
     var bool = require_bool2();
     var float = require_float2();
     var int = require_int2();
-    var merge = require_merge();
+    var merge2 = require_merge();
     var omap = require_omap();
     var pairs = require_pairs();
     var set = require_set();
@@ -3189,7 +3189,7 @@ var require_schema3 = __commonJS({
       float.floatExp,
       float.float,
       binary.binary,
-      merge.merge,
+      merge2.merge,
       omap.omap,
       pairs.pairs,
       set.set,
@@ -3215,7 +3215,7 @@ var require_tags = __commonJS({
     var schema = require_schema();
     var schema$1 = require_schema2();
     var binary = require_binary();
-    var merge = require_merge();
+    var merge2 = require_merge();
     var omap = require_omap();
     var pairs = require_pairs();
     var schema$2 = require_schema3();
@@ -3240,7 +3240,7 @@ var require_tags = __commonJS({
       intOct: int.intOct,
       intTime: timestamp.intTime,
       map: map.map,
-      merge: merge.merge,
+      merge: merge2.merge,
       null: _null.nullTag,
       omap: omap.omap,
       pairs: pairs.pairs,
@@ -3250,7 +3250,7 @@ var require_tags = __commonJS({
     };
     var coreKnownTags = {
       "tag:yaml.org,2002:binary": binary.binary,
-      "tag:yaml.org,2002:merge": merge.merge,
+      "tag:yaml.org,2002:merge": merge2.merge,
       "tag:yaml.org,2002:omap": omap.omap,
       "tag:yaml.org,2002:pairs": pairs.pairs,
       "tag:yaml.org,2002:set": set.set,
@@ -3259,7 +3259,7 @@ var require_tags = __commonJS({
     function getTags(customTags, schemaName, addMergeTag) {
       const schemaTags = schemas.get(schemaName);
       if (schemaTags && !customTags) {
-        return addMergeTag && !schemaTags.includes(merge.merge) ? schemaTags.concat(merge.merge) : schemaTags.slice();
+        return addMergeTag && !schemaTags.includes(merge2.merge) ? schemaTags.concat(merge2.merge) : schemaTags.slice();
       }
       let tags = schemaTags;
       if (!tags) {
@@ -3277,7 +3277,7 @@ var require_tags = __commonJS({
         tags = customTags(tags.slice());
       }
       if (addMergeTag)
-        tags = tags.concat(merge.merge);
+        tags = tags.concat(merge2.merge);
       return tags.reduce((tags2, tag) => {
         const tagObj = typeof tag === "string" ? tagsByName[tag] : tag;
         if (!tagObj) {
@@ -3306,11 +3306,11 @@ var require_Schema = __commonJS({
     var tags = require_tags();
     var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     var Schema = class _Schema {
-      constructor({ compat, customTags, merge, resolveKnownTags, schema, sortMapEntries, toStringDefaults }) {
+      constructor({ compat, customTags, merge: merge2, resolveKnownTags, schema, sortMapEntries, toStringDefaults }) {
         this.compat = Array.isArray(compat) ? tags.getTags(compat, "compat") : compat ? tags.getTags(null, compat) : null;
         this.name = typeof schema === "string" && schema || "core";
         this.knownTags = resolveKnownTags ? tags.coreKnownTags : {};
-        this.tags = tags.getTags(customTags, this.name, merge);
+        this.tags = tags.getTags(customTags, this.name, merge2);
         this.toStringOptions = toStringDefaults ?? null;
         Object.defineProperty(this, identity.MAP, { value: map.map });
         Object.defineProperty(this, identity.SCALAR, { value: string.string });
@@ -3332,7 +3332,7 @@ var require_stringifyDocument = __commonJS({
   "node_modules/yaml/dist/stringify/stringifyDocument.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var stringify = require_stringify();
+    var stringify2 = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyDocument(doc, options) {
       const lines2 = [];
@@ -3347,7 +3347,7 @@ var require_stringifyDocument = __commonJS({
       }
       if (hasDirectives)
         lines2.push("---");
-      const ctx = stringify.createStringifyContext(doc, options);
+      const ctx = stringify2.createStringifyContext(doc, options);
       const { commentString } = ctx.options;
       if (doc.commentBefore) {
         if (lines2.length !== 1)
@@ -3369,7 +3369,7 @@ var require_stringifyDocument = __commonJS({
           contentComment = doc.contents.comment;
         }
         const onChompKeep = contentComment ? void 0 : () => chompKeep = true;
-        let body = stringify.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
+        let body = stringify2.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
         if (contentComment)
           body += stringifyComment.lineComment(body, "", commentString(contentComment));
         if ((body[0] === "|" || body[0] === ">") && lines2[lines2.length - 1] === "---") {
@@ -3377,7 +3377,7 @@ var require_stringifyDocument = __commonJS({
         } else
           lines2.push(body);
       } else {
-        lines2.push(stringify.stringify(doc.contents, ctx));
+        lines2.push(stringify2.stringify(doc.contents, ctx));
       }
       if (doc.directives?.docEnd) {
         if (doc.comment) {
@@ -4010,10 +4010,10 @@ var require_resolve_block_map = __commonJS({
       let offset = bm.offset;
       let commentEnd = null;
       for (const collItem of bm.items) {
-        const { start, key, sep: sep4, value } = collItem;
+        const { start, key, sep: sep6, value } = collItem;
         const keyProps = resolveProps.resolveProps(start, {
           indicator: "explicit-key-ind",
-          next: key ?? sep4?.[0],
+          next: key ?? sep6?.[0],
           offset,
           onError,
           parentIndent: bm.indent,
@@ -4027,7 +4027,7 @@ var require_resolve_block_map = __commonJS({
             else if ("indent" in key && key.indent !== bm.indent)
               onError(offset, "BAD_INDENT", startColMsg);
           }
-          if (!keyProps.anchor && !keyProps.tag && !sep4) {
+          if (!keyProps.anchor && !keyProps.tag && !sep6) {
             commentEnd = keyProps.end;
             if (keyProps.comment) {
               if (map.comment)
@@ -4051,7 +4051,7 @@ var require_resolve_block_map = __commonJS({
         ctx.atKey = false;
         if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
           onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
-        const valueProps = resolveProps.resolveProps(sep4 ?? [], {
+        const valueProps = resolveProps.resolveProps(sep6 ?? [], {
           indicator: "map-value-ind",
           next: value,
           offset: keyNode.range[2],
@@ -4067,7 +4067,7 @@ var require_resolve_block_map = __commonJS({
             if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
               onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep4, null, valueProps, onError);
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep6, null, valueProps, onError);
           if (ctx.schema.compat)
             utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
           offset = valueNode.range[2];
@@ -4158,7 +4158,7 @@ var require_resolve_end = __commonJS({
       let comment = "";
       if (end) {
         let hasSpace = false;
-        let sep4 = "";
+        let sep6 = "";
         for (const token of end) {
           const { source, type } = token;
           switch (type) {
@@ -4172,13 +4172,13 @@ var require_resolve_end = __commonJS({
               if (!comment)
                 comment = cb;
               else
-                comment += sep4 + cb;
-              sep4 = "";
+                comment += sep6 + cb;
+              sep6 = "";
               break;
             }
             case "newline":
               if (comment)
-                sep4 += source;
+                sep6 += source;
               hasSpace = true;
               break;
             default:
@@ -4208,9 +4208,9 @@ var require_resolve_flow_collection = __commonJS({
     var blockMsg = "Block collections are not allowed within flow collections";
     var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
     function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
-      const isMap = fc.start.source === "{";
-      const fcName = isMap ? "flow map" : "flow sequence";
-      const NodeClass = tag?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const isMap2 = fc.start.source === "{";
+      const fcName = isMap2 ? "flow map" : "flow sequence";
+      const NodeClass = tag?.nodeClass ?? (isMap2 ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
       const coll = new NodeClass(ctx.schema);
       coll.flow = true;
       const atRoot = ctx.atRoot;
@@ -4221,18 +4221,18 @@ var require_resolve_flow_collection = __commonJS({
       let offset = fc.offset + fc.start.source.length;
       for (let i = 0; i < fc.items.length; ++i) {
         const collItem = fc.items[i];
-        const { start, key, sep: sep4, value } = collItem;
+        const { start, key, sep: sep6, value } = collItem;
         const props = resolveProps.resolveProps(start, {
           flow: fcName,
           indicator: "explicit-key-ind",
-          next: key ?? sep4?.[0],
+          next: key ?? sep6?.[0],
           offset,
           onError,
           parentIndent: fc.indent,
           startOnNewline: false
         });
         if (!props.found) {
-          if (!props.anchor && !props.tag && !sep4 && !value) {
+          if (!props.anchor && !props.tag && !sep6 && !value) {
             if (i === 0 && props.comma)
               onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
             else if (i < fc.items.length - 1)
@@ -4246,7 +4246,7 @@ var require_resolve_flow_collection = __commonJS({
             offset = props.end;
             continue;
           }
-          if (!isMap && ctx.options.strict && utilContainsNewline.containsNewline(key))
+          if (!isMap2 && ctx.options.strict && utilContainsNewline.containsNewline(key))
             onError(
               key,
               // checked by containsNewline()
@@ -4286,8 +4286,8 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep4 && !props.found) {
-          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep4, null, props, onError);
+        if (!isMap2 && !sep6 && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep6, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
           if (isBlock(value))
@@ -4299,7 +4299,7 @@ var require_resolve_flow_collection = __commonJS({
           if (isBlock(key))
             onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
           ctx.atKey = false;
-          const valueProps = resolveProps.resolveProps(sep4 ?? [], {
+          const valueProps = resolveProps.resolveProps(sep6 ?? [], {
             flow: fcName,
             indicator: "map-value-ind",
             next: value,
@@ -4309,9 +4309,9 @@ var require_resolve_flow_collection = __commonJS({
             startOnNewline: false
           });
           if (valueProps.found) {
-            if (!isMap && !props.found && ctx.options.strict) {
-              if (sep4)
-                for (const st of sep4) {
+            if (!isMap2 && !props.found && ctx.options.strict) {
+              if (sep6)
+                for (const st of sep6) {
                   if (st === valueProps.found)
                     break;
                   if (st.type === "newline") {
@@ -4328,7 +4328,7 @@ var require_resolve_flow_collection = __commonJS({
             else
               onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep4, null, valueProps, onError) : null;
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep6, null, valueProps, onError) : null;
           if (valueNode) {
             if (isBlock(value))
               onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
@@ -4341,7 +4341,7 @@ var require_resolve_flow_collection = __commonJS({
           const pair = new Pair.Pair(keyNode, valueNode);
           if (ctx.options.keepSourceTokens)
             pair.srcToken = collItem;
-          if (isMap) {
+          if (isMap2) {
             const map = coll;
             if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
               onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
@@ -4357,7 +4357,7 @@ var require_resolve_flow_collection = __commonJS({
           offset = valueNode ? valueNode.range[2] : valueProps.end;
         }
       }
-      const expectedEnd = isMap ? "}" : "]";
+      const expectedEnd = isMap2 ? "}" : "]";
       const [ce, ...ee] = fc.end;
       let cePos = offset;
       if (ce?.source === expectedEnd)
@@ -4508,7 +4508,7 @@ var require_resolve_block_scalar = __commonJS({
           chompStart = i + 1;
       }
       let value = "";
-      let sep4 = "";
+      let sep6 = "";
       let prevMoreIndented = false;
       for (let i = 0; i < contentStart; ++i)
         value += lines2[i][0].slice(trimIndent) + "\n";
@@ -4525,24 +4525,24 @@ var require_resolve_block_scalar = __commonJS({
           indent = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep4 + indent.slice(trimIndent) + content;
-          sep4 = "\n";
+          value += sep6 + indent.slice(trimIndent) + content;
+          sep6 = "\n";
         } else if (indent.length > trimIndent || content[0] === "	") {
-          if (sep4 === " ")
-            sep4 = "\n";
-          else if (!prevMoreIndented && sep4 === "\n")
-            sep4 = "\n\n";
-          value += sep4 + indent.slice(trimIndent) + content;
-          sep4 = "\n";
+          if (sep6 === " ")
+            sep6 = "\n";
+          else if (!prevMoreIndented && sep6 === "\n")
+            sep6 = "\n\n";
+          value += sep6 + indent.slice(trimIndent) + content;
+          sep6 = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
-          if (sep4 === "\n")
+          if (sep6 === "\n")
             value += "\n";
           else
-            sep4 = "\n";
+            sep6 = "\n";
         } else {
-          value += sep4 + content;
-          sep4 = " ";
+          value += sep6 + content;
+          sep6 = " ";
           prevMoreIndented = false;
         }
       }
@@ -4725,25 +4725,25 @@ var require_resolve_flow_scalar = __commonJS({
         trimBoth = /^[ \t]+|[ \t]+$/g;
       }
       let res = match[1].replace(trimEnd, "");
-      let sep4 = " ";
+      let sep6 = " ";
       let pos = line.lastIndex;
       while (match = line.exec(source)) {
         const lm = match[1].replace(trimBoth, "");
         if (lm === "") {
-          if (sep4 === "\n")
-            res += sep4;
+          if (sep6 === "\n")
+            res += sep6;
           else
-            sep4 = "\n";
+            sep6 = "\n";
         } else {
-          res += sep4 + lm;
-          sep4 = " ";
+          res += sep6 + lm;
+          sep6 = " ";
         }
         pos = line.lastIndex;
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
       match = last.exec(source);
-      return res + sep4 + (match?.[1] ?? "");
+      return res + sep6 + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -5513,7 +5513,7 @@ var require_cst_scalar = __commonJS({
 var require_cst_stringify = __commonJS({
   "node_modules/yaml/dist/parse/cst-stringify.js"(exports) {
     "use strict";
-    var stringify = (cst) => "type" in cst ? stringifyToken(cst) : stringifyItem(cst);
+    var stringify2 = (cst) => "type" in cst ? stringifyToken(cst) : stringifyItem(cst);
     function stringifyToken(token) {
       switch (token.type) {
         case "block-scalar": {
@@ -5553,20 +5553,20 @@ var require_cst_stringify = __commonJS({
         }
       }
     }
-    function stringifyItem({ start, key, sep: sep4, value }) {
+    function stringifyItem({ start, key, sep: sep6, value }) {
       let res = "";
       for (const st of start)
         res += st.source;
       if (key)
         res += stringifyToken(key);
-      if (sep4)
-        for (const st of sep4)
+      if (sep6)
+        for (const st of sep6)
           res += st.source;
       if (value)
         res += stringifyToken(value);
       return res;
     }
-    exports.stringify = stringify;
+    exports.stringify = stringify2;
   }
 });
 
@@ -5577,15 +5577,15 @@ var require_cst_visit = __commonJS({
     var BREAK = Symbol("break visit");
     var SKIP = Symbol("skip children");
     var REMOVE = Symbol("remove item");
-    function visit(cst, visitor) {
+    function visit2(cst, visitor) {
       if ("type" in cst && cst.type === "document")
         cst = { start: cst.start, value: cst.value };
       _visit(Object.freeze([]), cst, visitor);
     }
-    visit.BREAK = BREAK;
-    visit.SKIP = SKIP;
-    visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path) => {
+    visit2.BREAK = BREAK;
+    visit2.SKIP = SKIP;
+    visit2.REMOVE = REMOVE;
+    visit2.itemAtPath = (cst, path) => {
       let item = cst;
       for (const [field, index] of path) {
         const tok = item?.[field];
@@ -5596,8 +5596,8 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path) => {
-      const parent = visit.itemAtPath(cst, path.slice(0, -1));
+    visit2.parentCollection = (cst, path) => {
+      const parent = visit2.itemAtPath(cst, path.slice(0, -1));
       const field = path[path.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
@@ -5628,7 +5628,7 @@ var require_cst_visit = __commonJS({
       }
       return typeof ctrl === "function" ? ctrl(item, path) : ctrl;
     }
-    exports.visit = visit;
+    exports.visit = visit2;
   }
 });
 
@@ -5644,7 +5644,7 @@ var require_cst = __commonJS({
     var FLOW_END = "";
     var SCALAR = "";
     var isCollection = (token) => !!token && "items" in token;
-    var isScalar = (token) => !!token && (token.type === "scalar" || token.type === "single-quoted-scalar" || token.type === "double-quoted-scalar" || token.type === "block-scalar");
+    var isScalar2 = (token) => !!token && (token.type === "scalar" || token.type === "single-quoted-scalar" || token.type === "double-quoted-scalar" || token.type === "block-scalar");
     function prettyToken(token) {
       switch (token) {
         case BOM:
@@ -5728,7 +5728,7 @@ var require_cst = __commonJS({
     exports.FLOW_END = FLOW_END;
     exports.SCALAR = SCALAR;
     exports.isCollection = isCollection;
-    exports.isScalar = isScalar;
+    exports.isScalar = isScalar2;
     exports.prettyToken = prettyToken;
     exports.tokenType = tokenType;
   }
@@ -6727,18 +6727,18 @@ var require_parser = __commonJS({
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
-          let sep4;
+          let sep6;
           if (scalar.end) {
-            sep4 = scalar.end;
-            sep4.push(this.sourceToken);
+            sep6 = scalar.end;
+            sep6.push(this.sourceToken);
             delete scalar.end;
           } else
-            sep4 = [this.sourceToken];
+            sep6 = [this.sourceToken];
           const map = {
             type: "block-map",
             offset: scalar.offset,
             indent: scalar.indent,
-            items: [{ start, key: scalar, sep: sep4 }]
+            items: [{ start, key: scalar, sep: sep6 }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map;
@@ -6891,15 +6891,15 @@ var require_parser = __commonJS({
                 } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
                   const start2 = getFirstKeyStartProps(it.start);
                   const key = it.key;
-                  const sep4 = it.sep;
-                  sep4.push(this.sourceToken);
+                  const sep6 = it.sep;
+                  sep6.push(this.sourceToken);
                   delete it.key;
                   delete it.sep;
                   this.stack.push({
                     type: "block-map",
                     offset: this.offset,
                     indent: this.indent,
-                    items: [{ start: start2, key, sep: sep4 }]
+                    items: [{ start: start2, key, sep: sep6 }]
                   });
                 } else if (start.length > 0) {
                   it.sep = it.sep.concat(start, this.sourceToken);
@@ -7093,13 +7093,13 @@ var require_parser = __commonJS({
             const prev = getPrevProps(parent);
             const start = getFirstKeyStartProps(prev);
             fixFlowSeqItems(fc);
-            const sep4 = fc.end.splice(1, fc.end.length);
-            sep4.push(this.sourceToken);
+            const sep6 = fc.end.splice(1, fc.end.length);
+            sep6.push(this.sourceToken);
             const map = {
               type: "block-map",
               offset: fc.offset,
               indent: fc.indent,
-              items: [{ start, key: fc, sep: sep4 }]
+              items: [{ start, key: fc, sep: sep6 }]
             };
             this.onKeyLine = true;
             this.stack[this.stack.length - 1] = map;
@@ -7258,7 +7258,7 @@ var require_public_api = __commonJS({
         return docs;
       return Object.assign([], { empty: true }, composer$1.streamInfo());
     }
-    function parseDocument(source, options = {}) {
+    function parseDocument2(source, options = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options);
@@ -7277,14 +7277,14 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse3(src, reviver, options) {
+    function parse4(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
       } else if (options === void 0 && reviver && typeof reviver === "object") {
         options = reviver;
       }
-      const doc = parseDocument(src, options);
+      const doc = parseDocument2(src, options);
       if (!doc)
         return null;
       doc.warnings.forEach((warning) => log.warn(doc.options.logLevel, warning));
@@ -7296,7 +7296,7 @@ var require_public_api = __commonJS({
       }
       return doc.toJS(Object.assign({ reviver: _reviver }, options));
     }
-    function stringify(value, replacer, options) {
+    function stringify2(value, replacer, options) {
       let _replacer = null;
       if (typeof replacer === "function" || Array.isArray(replacer)) {
         _replacer = replacer;
@@ -7318,10 +7318,10 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse3;
+    exports.parse = parse4;
     exports.parseAllDocuments = parseAllDocuments;
-    exports.parseDocument = parseDocument;
-    exports.stringify = stringify;
+    exports.parseDocument = parseDocument2;
+    exports.stringify = stringify2;
   }
 });
 
@@ -7344,7 +7344,7 @@ var require_dist = __commonJS({
     var lineCounter = require_line_counter();
     var parser = require_parser();
     var publicApi = require_public_api();
-    var visit = require_visit();
+    var visit2 = require_visit();
     exports.Composer = composer.Composer;
     exports.Document = Document.Document;
     exports.Schema = Schema.Schema;
@@ -7372,19 +7372,108 @@ var require_dist = __commonJS({
     exports.parseAllDocuments = publicApi.parseAllDocuments;
     exports.parseDocument = publicApi.parseDocument;
     exports.stringify = publicApi.stringify;
-    exports.visit = visit.visit;
-    exports.visitAsync = visit.visitAsync;
+    exports.visit = visit2.visit;
+    exports.visitAsync = visit2.visitAsync;
   }
 });
 
 // src/main.ts
 import { spawnSync as spawnSync3 } from "node:child_process";
-import { readFileSync as readFileSync6 } from "node:fs";
-import { dirname as dirname4, join as join7 } from "node:path";
+import { readFileSync as readFileSync10 } from "node:fs";
+import { dirname as dirname4, join as join12 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 // node_modules/tag-ontology/dist/core/dictionary.js
+var put = (dict2, key, entry) => Object.defineProperty(dict2, key, { value: entry, enumerable: true, writable: true, configurable: true });
+function entryOf(dict2, tag) {
+  if (!Object.hasOwn(dict2, tag))
+    throw new Error(`Unknown tag ${tag}`);
+  return dict2[tag];
+}
+var without = (list, items) => list.filter((item) => !items.includes(item));
+var sameSet = (a, b) => a.length === b.length && a.every((item) => b.includes(item));
+function setList(entry, key, list) {
+  if (list.length)
+    entry[key] = [...list];
+  else
+    delete entry[key];
+}
+function draftOf(dict2, tag) {
+  const entry = entryOf(dict2, tag), keys = Object.keys(dict2);
+  return {
+    name: tag,
+    description: entry.description,
+    aliases: [...entry.aliases ?? []],
+    parents: [...entry.broader ?? []],
+    children: keys.filter((key) => entryOf(dict2, key).broader?.includes(tag)).sort(),
+    related: [.../* @__PURE__ */ new Set([...entry.related ?? [], ...keys.filter((key) => entryOf(dict2, key).related?.includes(tag))])],
+    ...typeof entry.facet === "string" ? { facet: entry.facet } : {}
+  };
+}
+var emptyDraft = (parents = []) => ({ name: "", description: "", aliases: [], parents, children: [], related: [] });
+function apply(dict2, change) {
+  const next = structuredClone(dict2);
+  if (change.kind === "add") {
+    const { name: name2, description, aliases, parents, children, related, facet } = change.draft;
+    put(next, name2, { ...aliases.length ? { aliases: [...aliases] } : {}, description, broader: [...parents] });
+    for (const child of children)
+      entryOf(next, child).broader = [...entryOf(next, child).broader ?? [], name2];
+    setList(entryOf(next, name2), "related", related);
+    if (typeof facet === "string" && facet)
+      entryOf(next, name2).facet = facet;
+    for (const other of related)
+      entryOf(next, other).related = [...entryOf(next, other).related ?? [], name2];
+    return next;
+  }
+  if (change.kind === "delete") {
+    const { tag: tag2 } = change, parents = entryOf(next, tag2).broader ?? [];
+    delete next[tag2];
+    for (const entry2 of Object.values(next)) {
+      if (entry2.broader?.includes(tag2))
+        entry2.broader = [...new Set(entry2.broader.flatMap((parent) => parent === tag2 ? parents : [parent]))];
+      if (entry2.related?.includes(tag2))
+        setList(entry2, "related", without(entry2.related, [tag2]));
+    }
+    return next;
+  }
+  const { tag, draft } = change, { name } = draft, before = draftOf(dict2, tag);
+  if (name !== tag) {
+    put(next, name, entryOf(next, tag));
+    delete next[tag];
+    for (const entry2 of Object.values(next)) {
+      for (const key of ["broader", "related"])
+        if (entry2[key]?.includes(tag))
+          entry2[key] = entry2[key].map((item) => item === tag ? name : item);
+    }
+  }
+  const entry = entryOf(next, name);
+  setList(entry, "aliases", draft.aliases);
+  entry.description = draft.description;
+  if (draft.facet !== void 0) {
+    if (typeof draft.facet === "string" && draft.facet)
+      entry.facet = draft.facet;
+    else
+      delete entry.facet;
+  }
+  if (entry.broader || draft.parents.length)
+    entry.broader = [...draft.parents];
+  for (const child of without(before.children, draft.children))
+    entryOf(next, child).broader = without(entryOf(next, child).broader ?? [], [name]);
+  for (const child of without(draft.children, before.children))
+    entryOf(next, child).broader = [...entryOf(next, child).broader ?? [], name];
+  if (!sameSet(before.related, draft.related)) {
+    for (const other of without(before.related, draft.related)) {
+      if (Object.hasOwn(next, other))
+        setList(entryOf(next, other), "related", without(entryOf(next, other).related ?? [], [name]));
+    }
+    setList(entry, "related", draft.related);
+    for (const other of draft.related)
+      if (!entryOf(next, other).related?.includes(name))
+        entryOf(next, other).related = [...entryOf(next, other).related ?? [], name];
+  }
+  return next;
+}
 function tagNameError(name) {
   if (!name)
     return "Enter a tag name.";
@@ -7395,6 +7484,21 @@ function tagNameError(name) {
   if (/^\d+$/.test(name))
     return "A tag needs at least one character that is not a number.";
   return void 0;
+}
+function nameError(name, dict2, current2) {
+  const error = tagNameError(name);
+  if (error)
+    return error;
+  const existing = Object.keys(dict2).find((key) => key !== current2 && key.toLowerCase() === name.toLowerCase());
+  return existing === void 0 ? void 0 : `#${existing} is already in the dictionary.`;
+}
+var inline = (value) => Array.isArray(value) ? `[${value.map(inline).join(", ")}]` : value !== null && typeof value === "object" ? `{${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${inline(item)}`).join(", ")}}` : JSON.stringify(value);
+function serialize(dict2) {
+  const lines2 = Object.keys(dict2).sort().map((key) => `${JSON.stringify(key)}: ${inline(entryOf(dict2, key))}`);
+  return lines2.length ? `{
+${lines2.join(",\n")}
+}
+` : "{\n}\n";
 }
 
 // node_modules/tag-ontology/dist/core/locations.js
@@ -7698,11 +7802,49 @@ var Ontology = class {
   }
 };
 
+// node_modules/tag-ontology/dist/core/plan.js
+var reason = (error) => error instanceof Error ? error.message : String(error);
+function diffOf(before, after) {
+  const tags = [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+  return tags.flatMap((tag) => {
+    const was = Object.hasOwn(before, tag) ? before[tag] : void 0, now = Object.hasOwn(after, tag) ? after[tag] : void 0;
+    if (!was)
+      return now ? [{ tag, status: "added", after: now }] : [];
+    if (!now)
+      return [{ tag, status: "removed", before: was }];
+    return JSON.stringify(was) === JSON.stringify(now) ? [] : [{ tag, status: "changed", before: was, after: now }];
+  });
+}
+function planChanges(raw, changes, options = {}) {
+  const found = validate(raw, options);
+  if (!isWellFormed(raw, found))
+    return { applied: false, issues: found.filter(isShapeIssue) };
+  let current2 = raw;
+  for (const [index, change] of changes.entries()) {
+    const target = change.kind === "add" ? change.draft.name : change.tag;
+    const refuse = (message) => ({ applied: false, issues: [issue("invalid-change", `changes[${index}]: ${message}`, { tag: target, change: index })] });
+    if (change.kind !== "add" && !Object.hasOwn(current2, change.tag))
+      return refuse(`Unknown tag ${change.tag}`);
+    const renamed = change.kind === "add" ? change.draft.name : change.kind === "edit" && change.draft.name !== change.tag ? change.draft.name : void 0;
+    const error = renamed === void 0 ? void 0 : nameError(renamed, current2, change.kind === "edit" ? change.tag : void 0);
+    if (error)
+      return refuse(error);
+    try {
+      current2 = apply(current2, change);
+    } catch (thrown) {
+      return refuse(reason(thrown));
+    }
+  }
+  return { applied: true, dictionary: current2, diff: diffOf(raw, current2), issues: validate(current2, options) };
+}
+
 // node_modules/tag-ontology/dist/core/glob.js
 var globToRegExp = (glob) => new RegExp(`^${glob.replace(/^\.\//, "").replace(/\/$/, "").replace(/\*\*\/|\*\*|\*|\?|[.+^${}()|[\]\\]/g, (token) => token === "**/" ? "(?:.*/)?" : token === "**" ? ".*" : token === "*" ? "[^/]*" : token === "?" ? "[^/]" : `\\${token}`)}$`);
 
 // node_modules/tag-ontology/dist/core/usage.js
 var SIMILAR = 0.85;
+var compare2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+var byPathAndTag = (a, b) => compare2(a.path, b.path) || compare2(a.tag, b.tag);
 function commonLength(a, b) {
   let previous = new Array(b.length + 1).fill(0);
   for (let i = 0; i < a.length; i++) {
@@ -7719,6 +7861,62 @@ function similar(a, b) {
   const x = Array.from(a), y = Array.from(b), total = x.length + y.length;
   return 2 * Math.min(x.length, y.length) >= SIMILAR * total && 2 * commonLength(x, y) >= SIMILAR * total;
 }
+var concept = (text2) => text2.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+function titleConcepts(path) {
+  const stem = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+  return new Set([stem, ...stem.split(/\s+-\s+|[():]/), ...stem.split(/\s+/)].map(concept).filter(Boolean));
+}
+function usage(dictionary, notes, inScope = () => true) {
+  const model = new Ontology(dictionary, []);
+  const byName = /* @__PURE__ */ new Map(), byAlias = /* @__PURE__ */ new Map();
+  for (const tag of model.entries.keys())
+    if (!byName.has(tag.toLowerCase()))
+      byName.set(tag.toLowerCase(), tag);
+  for (const [tag, entry] of model.entries) {
+    for (const alias of entry.aliases)
+      if (!byAlias.has(alias.toLowerCase()))
+        byAlias.set(alias.toLowerCase(), tag);
+  }
+  const included = notes.filter((note) => isIncludedNote(note.path));
+  const scoped = included.filter((note) => inScope(note.path));
+  const unregistered = /* @__PURE__ */ new Map();
+  const nonCanonical = [], redundant = [];
+  for (const note of scoped) {
+    const tagged = /* @__PURE__ */ new Set();
+    for (const tag of new Set(note.tags)) {
+      const name = byName.get(tag.toLowerCase()), canonical = name ?? byAlias.get(tag.toLowerCase());
+      if (name !== void 0)
+        tagged.add(name);
+      if (canonical === void 0)
+        unregistered.set(tag, (unregistered.get(tag) ?? /* @__PURE__ */ new Set()).add(note.path));
+      else if (canonical !== tag)
+        nonCanonical.push({ path: note.path, tag, canonical });
+    }
+    const concepts = titleConcepts(note.path);
+    for (const tag of tagged) {
+      const entry = model.entries.get(tag);
+      if (!entry || entry.facet || [tag, ...entry.aliases].some((name) => concepts.has(concept(name))))
+        continue;
+      const narrower = [...model.descendants(tag)].filter((item) => tagged.has(item)).sort();
+      if (narrower.length)
+        redundant.push({ path: note.path, tag, narrower });
+    }
+  }
+  const used = new Set(included.flatMap((note) => note.tags.map((tag) => tag.toLowerCase())));
+  const pool = [...model.entries.keys(), ...unregistered.keys()];
+  return {
+    scanned: scoped.length,
+    unregistered: [...unregistered].sort(([a], [b]) => compare2(a, b)).map(([tag, paths]) => ({
+      tag,
+      notes: [...paths].sort(),
+      similar: pool.filter((other) => other !== tag && similar(other.toLowerCase(), tag.toLowerCase())).sort()
+    })),
+    nonCanonical: nonCanonical.sort(byPathAndTag),
+    // A tag with narrower tags groups them and is fine without notes of its own.
+    unused: [...model.entries.keys()].filter((tag) => !used.has(tag.toLowerCase()) && !model.children.get(tag)?.length),
+    redundant: redundant.sort(byPathAndTag)
+  };
+}
 
 // node_modules/tag-ontology/dist/core/search.js
 var CONDITIONS = ["tags", "about", "title", "where", "path", "body"];
@@ -7727,13 +7925,13 @@ var SearchError = class extends Error {
 var NARROWER_SHOWN = 10;
 var NEXT_SHOWN = 5;
 var byCodeUnit = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-var fold = (text) => text.normalize("NFC").toLowerCase();
-var squeeze = (text) => fold(text).replace(/[\s_-]+/g, "");
-var phrases = (text) => [...new Set([...text.matchAll(/"([^"]+)"|([^\s"]+)/g)].map((found) => fold(found[1] ?? found[2] ?? "")))];
+var fold = (text2) => text2.normalize("NFC").toLowerCase();
+var squeeze = (text2) => fold(text2).replace(/[\s_-]+/g, "");
+var phrases = (text2) => [...new Set([...text2.matchAll(/"([^"]+)"|([^\s"]+)/g)].map((found) => fold(found[1] ?? found[2] ?? "")))];
 function parts(query) {
-  const quoted = [...new Set([...query.matchAll(/"([^"]+)"/g)].map((found) => fold(found[1] ?? "").trim()).filter(Boolean))];
+  const quoted2 = [...new Set([...query.matchAll(/"([^"]+)"/g)].map((found) => fold(found[1] ?? "").trim()).filter(Boolean))];
   const words = query.replace(/"[^"]+"/g, " ").replaceAll('"', " ").trim();
-  return quoted.length || searchTokens(words).length ? { words, quoted } : { words: "", quoted: [fold(words)] };
+  return quoted2.length || searchTokens(words).length ? { words, quoted: quoted2 } : { words: "", quoted: [fold(words)] };
 }
 var WHERE = /^([^=!]+)(!)?=(.*\S.*)$/s;
 var fileName = (path) => path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
@@ -7746,8 +7944,8 @@ function property(note, name) {
   return (Array.isArray(value) ? value : [value]).filter((item) => ["string", "number", "boolean"].includes(typeof item)).map(String).filter((item) => item.trim());
 }
 var singular = (word) => !/^[a-z]{4,}$/.test(word) ? word : /ies$/.test(word) ? /[ae]ies$/.test(word) ? word : word.replace(/ies$/, "y") : /es$/.test(word) ? /[aeo]es$/.test(word) ? word : word.slice(0, -1) : /[^us]s$/.test(word) ? word.slice(0, -1) : word;
-function searchTokens(text, asked2 = false) {
-  return (fold(text).match(/[가-힣]+|(?:(?![가-힣])[\p{L}\p{M}\p{N}])+/gu) ?? []).flatMap((word) => {
+function searchTokens(text2, asked2 = false) {
+  return (fold(text2).match(/[가-힣]+|(?:(?![가-힣])[\p{L}\p{M}\p{N}])+/gu) ?? []).flatMap((word) => {
     if (!/^[가-힣]/.test(word))
       return [singular(word)];
     if (word.length === 1)
@@ -7885,8 +8083,8 @@ var DocumentSearch = class {
     return [...tiers.keys()].sort((a, b) => (tiers.get(b) ?? 0) - (tiers.get(a) ?? 0) || (words.get(b) ?? 0) - (words.get(a) ?? 0) || a.length - b.length || byCodeUnit(a, b));
   }
   // At most two tags whose name or alias is a run of the words, the longest runs first.
-  tagsNamed(text) {
-    const words = fold(text).split(/[\s"]+/).filter(Boolean), found = [], used = /* @__PURE__ */ new Set();
+  tagsNamed(text2) {
+    const words = fold(text2).split(/[\s"]+/).filter(Boolean), found = [], used = /* @__PURE__ */ new Set();
     if (!words.length)
       return found;
     const known = /* @__PURE__ */ new Map();
@@ -7997,13 +8195,13 @@ var DocumentSearch = class {
   rankAbout(query) {
     if (!this.aboutTokens.size) {
       for (const [path, note] of this.notes) {
-        const text = {
+        const text2 = {
           title: () => [this.namesOf(path)],
           description: () => property(note, "description"),
           tags: () => note.tags.map((tag) => tag.replaceAll(/[_/-]/g, " ")),
           aliases: () => note.tags.flatMap((tag) => this.model.entries.get(this.names.get(fold(tag)) ?? tag)?.aliases ?? [])
         };
-        this.aboutTokens.set(path, searchTokens(this.fields.flatMap((field) => text[field]()).join(" ")));
+        this.aboutTokens.set(path, searchTokens(this.fields.flatMap((field) => text2[field]()).join(" ")));
       }
     }
     return rank(query, this.aboutTokens);
@@ -8014,8 +8212,8 @@ var DocumentSearch = class {
       for (const [path, note] of this.notes)
         this.bodyTokens.set(path, searchTokens(`${this.namesOf(path)}
 ${note.body}`));
-    const { words, quoted } = parts(query), counts = /* @__PURE__ */ new Map();
-    for (const phrase of quoted) {
+    const { words, quoted: quoted2 } = parts(query), counts = /* @__PURE__ */ new Map();
+    for (const phrase of quoted2) {
       const hits = /* @__PURE__ */ new Map();
       for (const [path, note] of this.notes) {
         const times = fold(`${this.namesOf(path)}
@@ -8038,8 +8236,8 @@ ${note.body}`).split(phrase).length - 1;
   }
   documentCard(path, body) {
     const note = this.notes.get(path), description = property(note, "description").join(" ").trim();
-    const shown = new Set(["title", "description", "tags"].flatMap((name) => name === "tags" || property(note, name).length ? Object.keys(note.frontmatter ?? {}).find((key) => key.toLowerCase() === name) ?? [] : []));
-    const properties = Object.fromEntries(Object.entries(note.frontmatter ?? {}).filter(([key]) => !shown.has(key)));
+    const shown2 = new Set(["title", "description", "tags"].flatMap((name) => name === "tags" || property(note, name).length ? Object.keys(note.frontmatter ?? {}).find((key) => key.toLowerCase() === name) ?? [] : []));
+    const properties = Object.fromEntries(Object.entries(note.frontmatter ?? {}).filter(([key]) => !shown2.has(key)));
     return {
       path,
       title: this.titleOf(path),
@@ -8106,18 +8304,18 @@ ${note.body}`).split(phrase).length - 1;
   }
 };
 function matchingLine(body, query) {
-  const { words, quoted } = parts(query), wanted = asked(words);
+  const { words, quoted: quoted2 } = parts(query), wanted = asked(words);
   let best = "", most = 0;
   for (const line of body.split("\n")) {
     const tokens = new Set(searchTokens(line)), lower2 = fold(line);
-    const held = wanted.filter((word2) => tokens.has(word2)).length + quoted.filter((phrase) => lower2.includes(phrase)).length;
+    const held = wanted.filter((word2) => tokens.has(word2)).length + quoted2.filter((phrase) => lower2.includes(phrase)).length;
     if (held > most) {
       best = line.normalize("NFC");
       most = held;
     }
   }
   const lower = fold(best), word = [...lower.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].find((found) => searchTokens(found[0]).some((token) => wanted.includes(token)));
-  const at = Math.max(0, Math.min(...quoted.map((phrase) => lower.indexOf(phrase)).filter((i) => i >= 0), word?.index ?? best.length, best.length) - 60);
+  const at = Math.max(0, Math.min(...quoted2.map((phrase) => lower.indexOf(phrase)).filter((i) => i >= 0), word?.index ?? best.length, best.length) - 60);
   return best.slice(at, at + 160).trim();
 }
 
@@ -8401,7 +8599,7 @@ var current = (path) => {
     throw new ConfigError(`can't read ${path}: ${messageOf(error)}`);
   }
 };
-var isOurs = (text) => text.split("\n", 2).some((line) => line.includes(MARK.slice(3)));
+var isOurs = (text2) => text2.split("\n", 2).some((line) => line.includes(MARK.slice(3)));
 var isOurFile = (path) => {
   try {
     return isOurs(readFileSync2(path, "utf8"));
@@ -8409,7 +8607,7 @@ var isOurFile = (path) => {
     return false;
   }
 };
-function register(plugin2, apply) {
+function register(plugin2, apply2) {
   const files = launchers(plugin2).map((file) => ({ ...file, now: current(file.path) }));
   const foreign = files.find(({ now }) => now !== null && !isOurs(now));
   if (foreign) {
@@ -8421,21 +8619,21 @@ function register(plugin2, apply) {
     console.log(`tow command: not registered; tow already runs ${other}, another program. TOW's skills work without the command`);
     return null;
   }
-  const changed = files.filter(({ text, now }) => now !== text);
+  const changed = files.filter(({ text: text2, now }) => now !== text2);
   if (!changed.length) console.log(`tow command: registered at ${files[0].path}`);
-  for (const { path, text } of changed) {
-    if (apply) {
+  for (const { path, text: text2 } of changed) {
+    if (apply2) {
       mkdirSync(folder(), { recursive: true });
       const temporary = `${path}.${process.pid}.tmp`;
       try {
-        writeFileSync(temporary, text, { flag: "wx" });
+        writeFileSync(temporary, text2, { flag: "wx" });
         chmodSync(temporary, 493);
         renameSync(temporary, path);
       } finally {
         rmSync(temporary, { force: true });
       }
     }
-    console.log(`tow command: ${apply ? "registered at" : "would register"} ${path}`);
+    console.log(`tow command: ${apply2 ? "registered at" : "would register"} ${path}`);
   }
   return files[0].path;
 }
@@ -8472,8 +8670,8 @@ function chosen(names2) {
     return [name.trim(), agent];
   });
 }
-function manage(action, plugin2, apply, names2) {
-  const launcher = register(plugin2, apply);
+function manage(action, plugin2, apply2, names2) {
+  const launcher = register(plugin2, apply2);
   let ok = launcher !== null;
   const versions = /* @__PURE__ */ new Set();
   for (const [name, agent] of chosen(names2)) {
@@ -8493,7 +8691,7 @@ function manage(action, plugin2, apply, names2) {
       continue;
     }
     const steps = agent[action];
-    if (!apply) {
+    if (!apply2) {
       console.log(`${agent.name}: would ${action} TOW${before ? ` ${before}` : ""} with`);
       for (const step of steps) console.log(`  ${agent.command} ${step.join(" ")}`);
       continue;
@@ -8504,7 +8702,7 @@ function manage(action, plugin2, apply, names2) {
     ok &&= done && after !== null;
     console.log(!done || after === null ? "  TOW was not changed or is incomplete" : before && before !== after ? `  TOW ${before} is now ${after}` : `  TOW ${after} is installed`);
   }
-  if (!apply) console.log("Nothing was changed. Add --apply to do this.");
+  if (!apply2) console.log("Nothing was changed. Add --apply to do this.");
   else {
     if (launcher !== null && !answers(launcher)) ok = false;
     if (versions.size > 1) console.log(`The agents have different versions (${[...versions].join(", ")}); tow runs the newest.`);
@@ -8512,20 +8710,20 @@ function manage(action, plugin2, apply, names2) {
   }
   return ok ? 0 : 1;
 }
-function unregister(plugin2, apply) {
+function unregister(plugin2, apply2) {
   for (const { path } of launchers(plugin2)) {
-    const text = current(path);
-    if (text === null) console.log(`tow command: nothing at ${path}`);
-    else if (!isOurs(text)) console.log(`tow command: ${path} belongs to another program and was left as it is`);
+    const text2 = current(path);
+    if (text2 === null) console.log(`tow command: nothing at ${path}`);
+    else if (!isOurs(text2)) console.log(`tow command: ${path} belongs to another program and was left as it is`);
     else {
-      if (apply) rmSync(path);
-      console.log(`tow command: ${apply ? "removed" : "would remove"} ${path}`);
+      if (apply2) rmSync(path);
+      console.log(`tow command: ${apply2 ? "removed" : "would remove"} ${path}`);
     }
   }
   const left = Object.values(AGENTS).filter((agent) => installed(agent) !== null);
   if (left.length) console.log("The TOW plugin stays in each agent. To remove it there:");
   for (const agent of left) console.log(`  ${agent.name}: ${agent.command} ${agent.remove.join(" ")}`);
-  if (!apply) console.log("Nothing was changed. Add --apply to do this.");
+  if (!apply2) console.log("Nothing was changed. Add --apply to do this.");
   return 0;
 }
 
@@ -8535,16 +8733,15 @@ var HELP = `Usage: tow [--root <vault>] <command> [arguments]
 Find documents:
   search        Find notes in the vault and current project, best matches first
   search-tags   Find tags by name, alias or description, or list the most used
-  lookup        Find notes matching one concept
-  find          Find notes by category prefix, frontmatter fields and tag
 
-Tags, categories and projects:
-  ontology      Read, check and change the vault's tag dictionary
-  category      Add a registered category
-  project       Register a project, tag its documents, report their state
-  lint          Check classification fields and tag counts
-  verify-body   Compare the body of two copies of a note
-  send          Create a new vault note from a project draft
+Tags, categories and frontmatter:
+  set           Change frontmatter values of notes, or the tags of project documents
+  check         Report what doesn't fit the tag and category dictionaries
+  dict          Show and change the tag dictionary; register a category
+
+Projects:
+  project       Register a project; list its documents
+  send          Create a new vault note from project content
 
 Setup:
   connect       Show or set the personal vault connection
@@ -8559,6 +8756,48 @@ tow help <command> explains one command. Commands that write show what they woul
 Exit codes: 0 found or done, 1 nothing found or a problem reported, 2 wrong usage or settings.
 `;
 var COMMAND_HELP = {
+  set: `Usage: tow set <note>... <changes> [--apply]
+
+Changes frontmatter values and nothing else: the text of a note stays as it is, byte for byte, also when the note has
+changes that are not in Git. Shows what it would do until you add --apply. Run it inside the vault.
+
+Changes, in any number and order:
+  --add <name=value>     Add to a list, such as tags=rag or category=ai/rag
+  --remove <name=value>  Take out of a list
+  --remove <name>        Remove the property
+  --set <name=value>     Replace the value; repeat it to write a list in that order
+
+Tags and categories must be in the vault's dictionaries; an alias becomes the dictionary's name. Register a new one
+first with tow dict add or tow dict category.
+
+In a project, only tags change, and they are written to .tow/: tow set docs/a.md --add tags=rag
+Example: tow set "03_Resources/RAG.md" --add tags=rag --remove tags=llm --set status=done --apply
+`,
+  check: `Usage: tow [--root <vault>] check [notes or folders] [--json]
+
+Reports, and changes nothing: tags and categories that are not in the dictionaries, aliases used as tags, a tag given
+twice, frontmatter that can't be read, and errors of the tag dictionary. Without names it reads the search scope.
+--json also lists broader tags beside narrower ones and tags on no note, to look at.
+
+In a project it reports documents that changed or moved since they were tagged, unknown tags, and tags that the vault
+renamed since. Exit code 1 means that something was found.
+`,
+  dict: `Usage: tow dict <action> [--source vault|project] [--apply]
+
+The tag dictionary of the vault, or of the project you are in. Shows what it would do until you add --apply.
+
+  show <tag>            Its description, aliases, broader, narrower and related tags
+  add <tag> --set description="..." [--add broader=<tag>] [--add alias=<name>] [--add related=<tag>]
+  edit <tag> [--set description="..."] [--add|--remove alias=..., broader=..., related=...]
+  rename <tag> <new>    Also in the frontmatter of the notes that use it. The old name becomes an alias (--no-alias: not)
+  merge <tag> <into>    Joins two tags, also in the notes. The old name and its aliases become aliases (--no-alias: not)
+  remove <tag>          Its narrower tags move up; notes keep the tag
+  import <project>      Inside the vault: add the tags that only that project has
+  category <value> "<description>"   Register a category, in the vault's category dictionary
+
+The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a
+tag in the vault, for a note you send there.
+`,
   search: `Usage: tow [--root <vault>] search <conditions> [options]
 
 Finds notes in the vault and the current project that meet every condition. Reads files only.
@@ -8614,9 +8853,9 @@ Removes the tow command that tow install registered, and says how to remove the 
 `
 };
 
-// src/search.ts
+// src/check.ts
 import { existsSync as existsSync4 } from "node:fs";
-import { join as join6 } from "node:path";
+import { join as join8, relative as relative4, resolve as resolve4, sep as sep4 } from "node:path";
 
 // node_modules/tag-ontology/dist/core/body.js
 var FENCE = /^(`{3,}|~{3,})(.*)$/;
@@ -8640,9 +8879,9 @@ function columns(line) {
   return width;
 }
 var COMMENT_BLOCK = /^%%[^%]*$/;
-var interrupts = (text) => ATX.test(text) || FENCE.test(text) || LIST_ITEM.test(text) || text.startsWith(">") || RULE.test(text) || COMMENT_BLOCK.test(text);
+var interrupts = (text2) => ATX.test(text2) || FENCE.test(text2) || LIST_ITEM.test(text2) || text2.startsWith(">") || RULE.test(text2) || COMMENT_BLOCK.test(text2);
 function readBlocks(lines2) {
-  const headings = [], inline = [];
+  const headings = [], inline2 = [];
   const items = [];
   let quote2 = false;
   let fence;
@@ -8666,18 +8905,18 @@ function readBlocks(lines2) {
       if (end !== -1) {
         comment = void 0;
         const after = raw.slice(end + 2);
-        inline.push({ text: after, table: false, segments: [{ start: rawStart + end + 2, len: after.length }] });
+        inline2.push({ text: after, table: false, segments: [{ start: rawStart + end + 2, len: after.length }] });
       }
       continue;
     }
-    const quoted = /^ {0,3}>/.test(raw);
-    const line = quoted ? raw.replace(/^(?: {0,3}> ?)+/, "") : raw;
+    const quoted2 = /^ {0,3}>/.test(raw);
+    const line = quoted2 ? raw.replace(/^(?: {0,3}> ?)+/, "") : raw;
     const lineStart = rawStart + (raw.length - line.length);
     const blank = !line.trim(), afterBlank = wasBlank;
     wasBlank = blank;
     if (!blank && (afterBlank || interrupts(line.trimStart()))) {
       const outer = columns(raw);
-      if (quote2 && !quoted)
+      if (quote2 && !quoted2)
         quote2 = false;
       while (items.length && outer < (items.at(-1) ?? 0))
         items.pop();
@@ -8688,7 +8927,7 @@ function readBlocks(lines2) {
       if (paragraph && !paragraphRoot)
         endParagraph();
     }
-    quote2 ||= quoted;
+    quote2 ||= quoted2;
     const content = line.trimStart();
     let textStart = lineStart + (line.length - content.length);
     if (fence) {
@@ -8712,98 +8951,98 @@ function readBlocks(lines2) {
       table = false;
       continue;
     }
-    let text = content, relative4 = columns(line) - (quoted ? 0 : items.at(-1) ?? 0);
-    const marker = quoted || relative4 > 3 || RULE.test(text) ? null : LIST_ITEM.exec(text);
+    let text2 = content, relative6 = columns(line) - (quoted2 ? 0 : items.at(-1) ?? 0);
+    const marker = quoted2 || relative6 > 3 || RULE.test(text2) ? null : LIST_ITEM.exec(text2);
     if (marker) {
       const spaces = marker[2]?.length ?? 0;
       items.push(columns(line) + (marker[1]?.length ?? 1) + (spaces >= 1 && spaces <= 4 ? spaces : 1));
       endParagraph();
-      text = text.slice(marker[0].length);
+      text2 = text2.slice(marker[0].length);
       textStart += marker[0].length;
-      relative4 = 0;
-      if (!text.trim())
+      relative6 = 0;
+      if (!text2.trim())
         continue;
     }
     const root = !quote2 && items.length === 0;
-    if (relative4 > 3) {
+    if (relative6 > 3) {
       if (!paragraph)
         continue;
     } else {
-      if (COMMENT_BLOCK.test(text)) {
-        const chunk = text.slice(2);
+      if (COMMENT_BLOCK.test(text2)) {
+        const chunk = text2.slice(2);
         comment = { text: chunk, table: false, comment: true, segments: [{ start: textStart + 2, len: chunk.length }] };
-        inline.push(comment);
+        inline2.push(comment);
         endParagraph();
         continue;
       }
-      const open = FENCE.exec(text);
+      const open = FENCE.exec(text2);
       if (open?.[1] && !(open[1].startsWith("`") && open[2]?.includes("`"))) {
         fence = { char: open[1][0] ?? "`", length: open[1].length, depth: items.length, quote: quote2 };
         endParagraph();
         continue;
       }
-      if (text.startsWith("$$") && !/^\$\$.*\$\$/.test(text)) {
+      if (text2.startsWith("$$") && !/^\$\$.*\$\$/.test(text2)) {
         math = { depth: items.length, quote: quote2 };
         endParagraph();
         continue;
       }
       const underlined = SETEXT.test(lines2[index + 1]?.trimStart() ?? "") && !paragraph && root;
-      if (text.startsWith("<!--") && !underlined) {
-        if (!text.includes("-->", 4))
+      if (text2.startsWith("<!--") && !underlined) {
+        if (!text2.includes("-->", 4))
           html = "comment";
         endParagraph();
         continue;
       }
-      if (HTML_BLOCK.test(text) && !underlined) {
+      if (HTML_BLOCK.test(text2) && !underlined) {
         html = "tag";
         endParagraph();
         continue;
       }
-      const atx = ATX.exec(text);
+      const atx = ATX.exec(text2);
       if (atx) {
         const headingRaw = atx[2] ?? "";
         const heading = headingRaw.replace(/(?:^|[ \t]+)#+$/, "").trim();
         if (root)
           headings.push({ level: atx[1]?.length ?? 1, text: heading });
-        const headingIdx = heading ? text.indexOf(heading, atx[1]?.length ?? 0) : text.length;
-        inline.push({ text: heading, table: false, segments: [{ start: textStart + headingIdx, len: heading.length }] });
+        const headingIdx = heading ? text2.indexOf(heading, atx[1]?.length ?? 0) : text2.length;
+        inline2.push({ text: heading, table: false, segments: [{ start: textStart + headingIdx, len: heading.length }] });
         endParagraph();
         continue;
       }
-      const underline = SETEXT.exec(text);
+      const underline = SETEXT.exec(text2);
       if (underline && paragraph && paragraphLines === 1 && paragraphRoot) {
         headings.push({ level: underline[1]?.startsWith("=") ? 1 : 2, text: paragraph.text.trim() });
         endParagraph();
         continue;
       }
-      if (RULE.test(text)) {
+      if (RULE.test(text2)) {
         endParagraph();
         continue;
       }
-      if (TABLE_DELIMITER.test(text) && paragraph && paragraphLines === 1 && paragraph.text.includes("|")) {
+      if (TABLE_DELIMITER.test(text2) && paragraph && paragraphLines === 1 && paragraph.text.includes("|")) {
         paragraph.table = true;
         table = true;
         endParagraph();
         continue;
       }
     }
-    if (table && text.includes("|")) {
-      inline.push({ text, table: true, segments: [{ start: textStart, len: text.length }] });
+    if (table && text2.includes("|")) {
+      inline2.push({ text: text2, table: true, segments: [{ start: textStart, len: text2.length }] });
       continue;
     }
     table = false;
     if (paragraph) {
-      paragraph.text += "\n" + text;
-      paragraph.segments.push({ start: textStart, len: text.length });
+      paragraph.text += "\n" + text2;
+      paragraph.segments.push({ start: textStart, len: text2.length });
       paragraphLines++;
     } else {
-      paragraph = { text, table: false, segments: [{ start: textStart, len: text.length }] };
-      inline.push(paragraph);
+      paragraph = { text: text2, table: false, segments: [{ start: textStart, len: text2.length }] };
+      inline2.push(paragraph);
       paragraphLines = 1;
       paragraphRoot = root;
     }
   }
-  return { headings, inline };
+  return { headings, inline: inline2 };
 }
 var blankOut = (match) => match.replace(/[^\n]/g, " ");
 var MASKS = [
@@ -8825,8 +9064,8 @@ function toBodyOffset(segments, pos) {
   const last = segments.at(-1);
   return last ? last.start + last.len : 0;
 }
-function collectTagSpans({ text, table, segments }, onSpan) {
-  const visible = MASKS.reduce((rest, [pattern, by]) => rest.replace(pattern, by), text);
+function collectTagSpans({ text: text2, table, segments }, onSpan) {
+  const visible = MASKS.reduce((rest, [pattern, by]) => rest.replace(pattern, by), text2);
   for (const match of visible.matchAll(TAG)) {
     const at = match.index, before = visible[at - 1];
     let name = match[1] ?? "";
@@ -8856,10 +9095,10 @@ function collectTagSpans({ text, table, segments }, onSpan) {
 var LINK_MASKS = [...MASKS.slice(0, 3), [/%%[\s\S]*?%%/g, blankOut]];
 var LINK = /!?\[\[([^\]]*)\]\]|(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 var SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-function addLinks({ text, comment }, links) {
+function addLinks({ text: text2, comment }, links) {
   if (comment)
     return;
-  const visible = LINK_MASKS.reduce((rest, [pattern, by]) => rest.replace(pattern, by), text);
+  const visible = LINK_MASKS.reduce((rest, [pattern, by]) => rest.replace(pattern, by), text2);
   for (const match of visible.matchAll(LINK)) {
     if (match[1] !== void 0) {
       const pipe = match[1].indexOf("|");
@@ -8884,9 +9123,9 @@ function addLinks({ text, comment }, links) {
   }
 }
 function readBody(body) {
-  const { headings, inline } = readBlocks(body.split("\n"));
+  const { headings, inline: inline2 } = readBlocks(body.split("\n"));
   const tags = /* @__PURE__ */ new Set(), links = /* @__PURE__ */ new Set();
-  for (const run2 of inline) {
+  for (const run2 of inline2) {
     collectTagSpans(run2, (span) => tags.add(span.tag));
     addLinks(run2, links);
   }
@@ -8917,11 +9156,24 @@ function readDictionary(file) {
     return { raw: void 0, hash, issues: [issue("invalid-dictionary", `Invalid JSON: ${error instanceof Error ? error.message : String(error)}`)] };
   }
 }
+function writeDictionary(file, dict2, options) {
+  const serialized = serialize(dict2);
+  const text2 = options?.eol === "\r\n" ? serialized.replace(/\n/g, "\r\n") : serialized;
+  const temp = join3(dirname2(file), `.${basename2(file)}.${randomUUID()}.tmp`);
+  try {
+    writeFileSync2(temp, text2, { flag: "wx" });
+    renameSync2(temp, file);
+  } catch (error) {
+    rmSync2(temp, { force: true });
+    throw error;
+  }
+  return hashOf(text2);
+}
 
 // node_modules/tag-ontology/dist/vault/frontmatter.js
 var import_yaml = __toESM(require_dist(), 1);
-function readFrontmatter(text) {
-  const note = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+function readFrontmatter(text2) {
+  const note = text2.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   let end = note.startsWith("---\n") ? note.indexOf("---", 3) : -1;
   while (end !== -1 && note[end - 1] !== "\n")
     end = note.indexOf("---", end + 3);
@@ -9080,20 +9332,77 @@ function readNotes(root, options = {}) {
   return { notes, issues: issues.sort(compareIssues) };
 }
 
+// src/dictionaries.ts
+import { readFileSync as readFileSync6 } from "node:fs";
+import { join as join5 } from "node:path";
+var PROJECT_DICTIONARY = join5(".tow", "tag-dictionary.json");
+var DOCUMENTS = [join5(".tow", "documents.json"), join5(".tow", "documents.local.json")];
+function readTags(file) {
+  if (!isFile(file)) return null;
+  const { raw, issues } = readDictionary(file);
+  const problems = issues.length ? issues : validate(raw, { errorsOnly: true });
+  if (problems.length || !isWellFormed(raw, problems)) {
+    throw new ConfigError(`${file} has errors, tow check lists them: ${problems.slice(0, 3).map((item) => item.message).join("; ")}`);
+  }
+  return raw;
+}
+var vaultTags = (vault, cfg) => readTags(join5(vault.root, cfg.tagDictionary));
+var projectTags = (project) => readTags(join5(project.home, PROJECT_DICTIONARY)) ?? {};
+function joinTags(vault, project) {
+  const joined = { ...vault, ...project };
+  const names2 = new Set(Object.keys(joined).map((name) => name.toLowerCase()));
+  for (const [tag, entry] of Object.entries(project)) {
+    const more = (Object.hasOwn(vault, tag) ? aliasesOf(vault[tag]) : []).filter((alias) => !aliasesOf(entry).includes(alias) && !names2.has(alias.toLowerCase()));
+    if (more.length) joined[tag] = { ...entry, aliases: [...aliasesOf(entry), ...more] };
+  }
+  return Object.fromEntries(Object.keys(joined).sort().map((tag) => [tag, joined[tag]]));
+}
+var aliasesOf = (entry) => Array.isArray(entry?.aliases) ? entry.aliases.filter((alias) => typeof alias === "string") : [];
+function nameOf(tags, given) {
+  const lower = given.toLowerCase(), names2 = Object.keys(tags);
+  return names2.find((name) => name === given) ?? names2.find((name) => name.toLowerCase() === lower) ?? names2.find((name) => aliasesOf(tags[name]).some((alias) => alias.toLowerCase() === lower));
+}
+function knownTag(tags, given) {
+  const tag = given.replace(/^#/, ""), known = nameOf(tags, tag);
+  if (known !== void 0) return known;
+  const near = Object.keys(tags).filter((name) => similar(name.toLowerCase(), tag.toLowerCase())).slice(0, 5);
+  throw new ConfigError(`${tag} is not in the tag dictionary.${near.length ? ` Similar: ${near.join(", ")}.` : ""} Use a tag it has, or register this one first with tow dict add, after the user agrees`);
+}
+function freeTag(given) {
+  const tag = given.replace(/^#/, ""), error = tagNameError(tag);
+  if (error) throw new ConfigError(`${tag || "empty tag"}: ${error}`);
+  return tag;
+}
+function readCategories(vault, cfg) {
+  const file = join5(vault.root, cfg.categoryDictionary);
+  if (!isFile(file)) return null;
+  if (file.endsWith(".json")) return new Set(Object.keys(readObject(file)));
+  try {
+    return new Set([...readFileSync6(file, "utf8").matchAll(/^(?:- |### )`([^`]+)`/gm)].map((found) => found[1]));
+  } catch (error) {
+    throw new ConfigError(`can't read ${file}: ${messageOf(error)}`);
+  }
+}
+function knownCategory(categories, value) {
+  if (categories.has(value)) return value;
+  const near = [...categories].filter((name) => name.split("/").at(-1) === value.split("/").at(-1) || similar(name, value)).slice(0, 5);
+  throw new ConfigError(`${value} is not in the category dictionary.${near.length ? ` Similar: ${near.join(", ")}.` : ""} Use one it has, or register this one first with tow dict category, after the user agrees`);
+}
+
 // src/files.ts
 import { accessSync as accessSync2, constants as constants2, existsSync as existsSync3, readdirSync as readdirSync4, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
-import { dirname as dirname3, join as join5 } from "node:path";
+import { dirname as dirname3, join as join6 } from "node:path";
 var GIT_UNAVAILABLE = "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched";
 var byCodeUnit2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 var names = (out) => out.split("\0").filter(Boolean);
-var insideGit = (folder2) => existsSync3(join5(folder2, ".git")) || dirname3(folder2) !== folder2 && insideGit(dirname3(folder2));
-var vaultScope = (root, cfg) => cfg.scope === "para" ? PARA.map((key) => cfg[key]).filter((name) => isFolder(join5(root, name))) : ["."];
+var insideGit = (folder2) => existsSync3(join6(folder2, ".git")) || dirname3(folder2) !== folder2 && insideGit(dirname3(folder2));
+var vaultScope = (root, cfg) => cfg.scope === "para" ? PARA.map((key) => cfg[key]).filter((name) => isFolder(join6(root, name))) : ["."];
 function walk(root, enter) {
   const found = [];
-  const visit = (folder2) => {
+  const visit2 = (folder2) => {
     let entries;
     try {
-      entries = readdirSync4(join5(root, folder2), { withFileTypes: true });
+      entries = readdirSync4(join6(root, folder2), { withFileTypes: true });
     } catch {
       return;
     }
@@ -9101,11 +9410,11 @@ function walk(root, enter) {
       const path = folder2 ? `${folder2}/${entry.name}` : entry.name;
       if (entry.name.startsWith(".")) continue;
       if (entry.isDirectory()) {
-        if (enter(path)) visit(path);
+        if (enter(path)) visit2(path);
       } else if (entry.isFile() && entry.name.endsWith(".md")) found.push(path);
     }
   };
-  visit("");
+  visit2("");
   return found;
 }
 function vaultFiles(root, cfg) {
@@ -9126,7 +9435,7 @@ function plainFiles(root, paths) {
   const base = real(root), files = [];
   let closed = 0;
   for (const path of paths) {
-    const file = join5(base, path);
+    const file = join6(base, path);
     try {
       if (!statSync3(file).isFile() || realpathSync2(file) !== file) continue;
       accessSync2(file, constants2.R_OK);
@@ -9146,7 +9455,7 @@ function globs(patterns) {
 }
 function projectFiles(project) {
   requireProject(project);
-  const { docs = [], exclude = [] } = readObject(join5(project.home, ".tow", "config.json"));
+  const { docs = [], exclude = [] } = readObject(join6(project.home, ".tow", "config.json"));
   if (!strings(docs) || !strings(exclude)) throw new ConfigError("project config docs and exclude must be lists of strings");
   const excluded = globs(exclude), scope = docs.map((doc) => doc.replace(/\/+$/, ""));
   const files = walk(project.root, (path) => !excluded(path)).filter((path) => !excluded(path) && (!scope.length || scope.some((doc) => path === doc || path.startsWith(`${doc}/`)))).sort(byCodeUnit2);
@@ -9165,9 +9474,494 @@ function projectFiles(project) {
 }
 var problem = (result) => result === null ? "git executable is unavailable" : result.error || "git failed";
 
+// src/note.ts
+import { closeSync, ftruncateSync, lstatSync as lstatSync3, openSync, readFileSync as readFileSync7, writeSync } from "node:fs";
+import { join as join7 } from "node:path";
+var import_yaml2 = __toESM(require_dist(), 1);
+var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function block(note) {
+  let end = note.startsWith("---\n") ? note.indexOf("---", 3) : -1;
+  while (end !== -1 && note[end - 1] !== "\n") end = note.indexOf("---", end + 3);
+  return end === -1 ? null : { start: 4, end };
+}
+function quoted(value, type) {
+  const quotes = type === "QUOTE_DOUBLE" || type === "QUOTE_SINGLE" ? type : "PLAIN";
+  return (0, import_yaml2.stringify)([value], { collectionStyle: "flow", flowCollectionPadding: false, lineWidth: 0, defaultStringType: quotes }).trim().slice(1, -1);
+}
+function scalarText(value, old) {
+  const type = old?.type;
+  if (type !== "QUOTE_DOUBLE" && type !== "QUOTE_SINGLE") {
+    try {
+      const read = (0, import_yaml2.parse)(value);
+      if (typeof read === "number" || typeof read === "boolean") return { text: value, value: read };
+    } catch {
+    }
+  }
+  return { text: quoted(value, type), value };
+}
+var propertyOf = (frontmatter, name) => Object.keys(frontmatter ?? {}).find((key) => key === name || name === "tags" && /^tags$/i.test(key));
+function itemsOf(frontmatter, name) {
+  const key = propertyOf(frontmatter, name), value = key === void 0 ? void 0 : frontmatter[key];
+  return value === void 0 || value === null ? [] : Array.isArray(value) ? value : [value];
+}
+function setProperty(text2, name, value) {
+  const refuse = (why) => {
+    throw new ConfigError(`${why}; change ${name} by hand`);
+  };
+  const bom = text2.startsWith("\uFEFF") ? "\uFEFF" : "", original = text2.slice(bom.length);
+  const note = original.replaceAll("\r\n", "\n");
+  if (note.includes("\r")) refuse("the note has line endings of an old kind");
+  const before = readFrontmatter(text2), old = itemsOf(before.frontmatter, name);
+  if (before.error) refuse(`the frontmatter can't be read (${before.error.split("\n")[0]})`);
+  const place = block(note), yaml = place ? note.slice(place.start, place.end) : "";
+  const document = (0, import_yaml2.parseDocument)(yaml), contents = document.contents;
+  if (contents !== null && !((0, import_yaml2.isMap)(contents) && !contents.flow)) refuse("the frontmatter is not a list of properties");
+  const pairs = (0, import_yaml2.isMap)(contents) ? contents.items : [];
+  const written = propertyOf(before.frontmatter, name) ?? name;
+  const pair = pairs.find((item) => (0, import_yaml2.isScalar)(item.key) && item.key.value === written);
+  const key = pair?.key, node = pair?.value ?? void 0;
+  const nodes = (0, import_yaml2.isSeq)(node) ? node.items : (0, import_yaml2.isScalar)(node) && node.value !== null ? [node] : [];
+  if (node) (0, import_yaml2.visit)(node, (_, part) => {
+    const { anchor, comment, commentBefore, tag } = part;
+    if ((0, import_yaml2.isAlias)(part) || anchor || comment && part !== node || comment && !(0, import_yaml2.isScalar)(node) || commentBefore || tag?.startsWith("!")) refuse("the property has a comment, an anchor or a type, which would be lost");
+  });
+  const keyText = key?.range ? yaml.slice(key.range[0], key.range[1]) : quoted(name, "PLAIN");
+  const source = (part) => {
+    const range = part.range;
+    const found = yaml.slice(range[0], range[1]).trimEnd();
+    return (0, import_yaml2.isScalar)(part) && !found.includes("\n") ? found : refuse("the list has items of more than one line");
+  };
+  let entry = "", expected;
+  if (Array.isArray(value)) {
+    const styles = new Set(nodes.map((item) => (0, import_yaml2.isScalar)(item) ? item.type : void 0));
+    const style = styles.size === 1 ? [...styles][0] : "PLAIN";
+    const typeAt = (place2) => value.length === nodes.length && (0, import_yaml2.isScalar)(nodes[place2]) ? nodes[place2].type : style;
+    const items = value.map((item, place2) => typeof item === "number" ? source(nodes[item]) : quoted(item, typeAt(place2)));
+    expected = value.map((item) => typeof item === "number" ? old[item] : item);
+    if (!items.length) entry = `${keyText}: []`;
+    else if ((0, import_yaml2.isSeq)(node) && node.flow && nodes.length) entry = `${keyText}: [${items.join(", ")}]`;
+    else {
+      const first = (0, import_yaml2.isSeq)(node) && !node.flow ? nodes[0]?.range?.[0] : void 0;
+      const indent = first === void 0 ? "  " : /^ */.exec(yaml.slice(yaml.lastIndexOf("\n", first - 1) + 1))[0];
+      entry = [`${keyText}:`, ...items.map((item) => `${indent}- ${item}`)].join("\n");
+    }
+  } else if (value) {
+    if (/[\p{Cc}\u2028\u2029]/u.test(value.scalar)) refuse("the value has a line break or a control character");
+    const scalar = scalarText(value.scalar, (0, import_yaml2.isScalar)(node) ? node : void 0);
+    entry = `${keyText}: ${scalar.text}`;
+    expected = scalar.value;
+  }
+  let changed;
+  if (pair) {
+    const start = key.range[0];
+    if (start > 0 && yaml[start - 1] !== "\n") refuse("the property does not start its own line");
+    let end = Math.max(yaml.indexOf(":", key.range[1]) + 1, node?.range?.[1] ?? 0);
+    while (yaml[end - 1] === "\n") end--;
+    if (value === null) {
+      const next = yaml.indexOf("\n", end);
+      end = next === -1 ? yaml.length : next + 1;
+    }
+    changed = yaml.slice(0, start) + entry + yaml.slice(end);
+  } else {
+    if (value === null) return text2;
+    changed = `${yaml}${yaml && !yaml.endsWith("\n") ? "\n" : ""}${entry}
+`;
+  }
+  const eol = original.includes("\r\n") ? "\r\n" : "\n", lines2 = (part) => part.replaceAll("\n", eol);
+  const rest = place ? original.slice(originalAt(original, place.end)) : original;
+  const result = bom + (place ? original.slice(0, originalAt(original, place.start)) + merge(original, place.start, yaml, changed, lines2) : `---${eol}${lines2(changed)}---${eol}`) + rest;
+  const after = readFrontmatter(result);
+  const others = (frontmatter) => Object.entries(frontmatter ?? {}).filter(([other]) => other !== written);
+  const now = after.frontmatter && Object.hasOwn(after.frontmatter, written) ? after.frontmatter[written] : void 0;
+  if (after.error || after.body !== before.body || !result.endsWith(rest) || !same(others(before.frontmatter), others(after.frontmatter)) || !same(now, value === null ? void 0 : expected)) {
+    refuse("the frontmatter is written in a way that TOW can't change safely");
+  }
+  return result;
+}
+function originalAt(original, at) {
+  let place = 0;
+  for (let passed = 0; passed < at; passed++) place += original.startsWith("\r\n", place) ? 2 : 1;
+  return place;
+}
+function merge(original, start, yaml, changed, lines2) {
+  let head = 0, tail = 0;
+  while (head < yaml.length && head < changed.length && yaml[head] === changed[head]) head++;
+  while (tail < yaml.length - head && tail < changed.length - head && yaml[yaml.length - 1 - tail] === changed[changed.length - 1 - tail]) tail++;
+  const from = (at) => originalAt(original, start + at);
+  return original.slice(from(0), from(head)) + lines2(changed.slice(head, changed.length - tail)) + original.slice(from(yaml.length - tail), from(yaml.length));
+}
+function readNote(root, path) {
+  const file = join7(root, path), stats = lstatSync3(file, { throwIfNoEntry: false });
+  if (!stats?.isFile()) throw new ConfigError(stats ? `${path} is not a plain file` : `${path} doesn't exist`);
+  const bytes = readFileSync7(file);
+  try {
+    return { path, file, bytes, text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) };
+  } catch {
+    throw new ConfigError(`${path} is not UTF-8 text`);
+  }
+}
+function writeNote({ path, file, bytes }, text2) {
+  const next = Buffer.from(text2), handle = openSync(file, "r+");
+  const put2 = (content) => {
+    for (let at = 0; at < content.length; ) at += writeSync(handle, content, at, content.length - at, at);
+    ftruncateSync(handle, content.length);
+  };
+  const now = () => readFileSync7(file);
+  try {
+    if (!now().equals(bytes)) throw new ConfigError(`${path} changed while this ran; nothing was written to it, run the command again`);
+    try {
+      put2(next);
+      if (!now().equals(next)) throw new Error("the file is not what was written");
+    } catch (error) {
+      put2(bytes);
+      throw error;
+    }
+  } finally {
+    closeSync(handle);
+  }
+}
+
+// src/text.ts
+function oneLine(text2, most = 160) {
+  const line = [...(text2 ?? "").replace(/[\p{C}\p{Z}]+/gu, " ").trim()];
+  return line.length <= most ? line.join("") : `${line.slice(0, most - 1).join("")}…`;
+}
+var pathText = (path) => /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(path) ? JSON.stringify(path).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`) : path;
+var quote = (text2) => /^[\w@%+=:,./-]+$/.test(text2) ? text2 : `'${text2.replaceAll("'", `'"'"'`)}'`;
+function tagLine(card) {
+  const near = ["broader", "narrower", "related"].filter((name) => card[name].length).map((name) => `${name}: ${card[name].map((item) => item.tag).join(", ")}`);
+  const aliases = card.aliases.length ? [`(${card.aliases.join(", ")})`] : [];
+  return oneLine([card.tag, card.documents, ...aliases, near.join("; ")].join(" "), 300);
+}
+function documentLines(card) {
+  const name = card.path.slice(card.path.lastIndexOf("/") + 1), stem = name.replace(/(?<=.)\.[^.]+$/, "");
+  const title = oneLine(card.title);
+  const about = oneLine(card.description || card.excerpt, 120), fit = oneLine(card.match, 120);
+  const shown2 = [title === stem ? "" : title, about].filter(Boolean).join(" | ");
+  return [
+    pathText(card.path),
+    ...shown2 ? [`  ${shown2}`] : [],
+    ...["", title, stem, about].includes(fit.replace(/^[# ]+/, "")) ? [] : [`  > ${fit}`]
+  ];
+}
+function lines({ sources, unavailable }) {
+  const out = [];
+  for (const { source, root, total, documents, tags, next = [], issues = [] } of sources) {
+    out.push(`${source}: ${total} found, ${(documents ?? tags ?? []).length} shown, under ${pathText(root)}`);
+    out.push(...documents?.flatMap(documentLines) ?? [], ...tags?.map(tagLine) ?? []);
+    for (const { conditions, total: count, because } of next.slice(0, total ? 2 : 3)) {
+      const asked2 = Object.entries(conditions).flatMap(([key, value]) => [value].flat().map((one) => quote(`--${key}=${one}`))).join(" ");
+      if (!new RegExp("\\p{C}|\\p{Zl}|\\p{Zp}|(?! )\\p{Zs}", "u").test(asked2) && [...asked2].length <= 500) out.push(`  try: ${asked2} (${count}: ${oneLine(because)})`);
+    }
+    out.push(...issues.slice(0, 3).map((issue2) => `  ${oneLine(`issue: ${issue2.message}`, 300)}`));
+    if (issues.length > 3) out.push(`  and ${issues.length - 3} more issues; --json lists them`);
+  }
+  return [...out, ...unavailable.map((reason2) => `not searched: ${oneLine(reason2, 400)}`)];
+}
+
+// src/check.ts
+function checkVault(vault, cwd, given, json) {
+  const cfg = readConfig(vault), file = join8(vault.root, cfg.tagDictionary);
+  if (!given.length && !vaultScope(vault.root, cfg).length) {
+    throw new ConfigError("the search scope is empty (no PARA folders), so no note was read; name notes or folders, or set the scope with tow-setup");
+  }
+  const paths = vaultFiles(vault.root, cfg);
+  if (paths === null && !given.length) throw new ConfigError(GIT_UNAVAILABLE);
+  const wanted = given.map((path) => relative4(vault.root, resolve4(real(cwd), path)).split(sep4).join("/"));
+  const chosen2 = !given.length ? paths : wanted.flatMap((path) => {
+    if (path.startsWith("..")) throw new ConfigError(`${path} is outside the vault`);
+    return path.endsWith(".md") ? [path] : (paths ?? []).filter((item) => path === "" || item.startsWith(`${path}/`));
+  });
+  let read;
+  try {
+    read = readNotes(vault.root, { paths: given.length ? chosen2 : plainFiles(vault.root, chosen2).files });
+  } catch (error) {
+    if (error instanceof PathError) throw new ConfigError(error.message);
+    throw error;
+  }
+  const has = existsSync4(file), { raw, issues } = has ? readDictionary(file) : { raw: {}, issues: [] };
+  const dictionary = issues.length ? issues : validate(raw, { names: "kebab" });
+  const usable = has && isWellFormed(raw, dictionary) && !dictionary.some((item) => item.severity === "error");
+  const tags = usable ? usage(raw, read.notes.map(({ path, tags: tags2, bodyTags }) => ({ path, tags: [...tags2, ...bodyTags] }))) : null;
+  const categories = readCategories(vault, cfg), unknown = /* @__PURE__ */ new Map(), repeated = [];
+  for (const { path, frontmatter, tags: own } of read.notes) {
+    for (const value of categories ? itemsOf(frontmatter, "category") : []) {
+      if (!categories.has(String(value))) unknown.set(String(value), [...unknown.get(String(value)) ?? [], path]);
+    }
+    const seen = /* @__PURE__ */ new Set();
+    for (const tag of own) {
+      if (seen.has(tag.toLowerCase())) repeated.push({ path, tag });
+      seen.add(tag.toLowerCase());
+    }
+  }
+  const result = {
+    notes: read.notes.length,
+    dictionary,
+    frontmatter: read.issues,
+    unregistered: tags?.unregistered ?? [],
+    aliases: tags?.nonCanonical ?? [],
+    categories: [...unknown].map(([category, notes]) => ({ category, notes })),
+    repeated,
+    // To look at, not problems: a tag beside a narrower one, and tags on none of the notes that were read.
+    broaderWithNarrower: tags?.redundant ?? [],
+    ...given.length ? {} : { unused: tags?.unused ?? [] }
+  };
+  const problems = result.dictionary.length + result.frontmatter.length + result.unregistered.length + result.aliases.length + result.categories.length + repeated.length;
+  if (json) console.log(JSON.stringify(result));
+  else {
+    const where = (list) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? ` and ${list.length - 3} more` : ""}`;
+    const lines2 = [
+      ...result.dictionary.map((item) => `dictionary ${item.severity}: ${item.message}`),
+      ...result.frontmatter.map((item) => `frontmatter: ${item.message}`),
+      ...result.unregistered.map(({ tag, notes, similar: similar2 }) => `not in the dictionary: ${tag}${similar2.length ? ` (similar: ${similar2.slice(0, 3).join(", ")})` : ""}, in ${where(notes)}`),
+      ...result.aliases.map(({ path, tag, canonical }) => `alias: ${tag} is ${canonical} in the dictionary, in ${path}`),
+      ...result.categories.map(({ category, notes }) => `not in the category dictionary: ${category}, in ${where(notes)}`),
+      ...repeated.map(({ path, tag }) => `twice: ${tag}, in ${path}`)
+    ];
+    for (const line of lines2) console.log(oneLine(line, 400));
+    if (!has) console.log("The vault has no tag dictionary, so tags were not compared with one.");
+    else if (!usable) console.log("Tags were not compared with the dictionary because it has errors.");
+    const more = [result.broaderWithNarrower.length && `${result.broaderWithNarrower.length} pair(s) of a broader and a narrower tag on one note`, result.unused?.length && `${result.unused.length} tag(s) on no note`].filter(Boolean);
+    if (more.length) console.log(`To look at with --json: ${more.join(", ")}.`);
+    console.log(`${problems ? `${problems} problem(s)` : "No problems"} in ${read.notes.length} note(s).`);
+  }
+  return problems ? 1 : 0;
+}
+
+// src/dict.ts
+import { existsSync as existsSync5, readFileSync as readFileSync8, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { join as join9 } from "node:path";
+function targetOf(source, cwd, vault, project) {
+  const cfg = vault && readConfig(vault), inside = vault !== null && isInside(real(cwd), vault.root);
+  const name = source ?? (inside ? "vault" : "project");
+  if (name === "vault") {
+    if (!vault || !cfg) throw new ConfigError("no vault found; run tow-setup");
+    return { name, file: join9(vault.root, cfg.tagDictionary), vault, cfg, project: null };
+  }
+  if (name !== "project") throw new ConfigError("--source must be vault or project");
+  if (!project) throw new ConfigError("there is no TOW project here; run the command in the vault or the project, or name one with --source");
+  requireProject(project);
+  return { name, file: join9(project.home, PROJECT_DICTIONARY), vault, cfg, project };
+}
+var FIELDS = { alias: "aliases", broader: "parents", related: "related" };
+function draftWith(draft, changes, resolve6) {
+  const next = structuredClone(draft);
+  for (const { kind, name, value } of changes) {
+    if (!value) throw new ConfigError(`--${kind} ${name} needs a value`);
+    if (name === "description") {
+      if (kind !== "set") throw new ConfigError("write the description with --set description=…");
+      next.description = value;
+      continue;
+    }
+    const field = Object.hasOwn(FIELDS, name) ? FIELDS[name] : void 0;
+    if (!field || kind === "set") throw new ConfigError(`${name}: a tag has --set description=…, and --add or --remove alias=…, broader=… and related=…`);
+    const item = field === "aliases" ? value : resolve6(value);
+    if (kind === "remove") {
+      if (!next[field].includes(item)) throw new ConfigError(`${draft.name} has no ${name} ${item}`);
+      next[field] = next[field].filter((other) => other !== item);
+    } else if (!next[field].includes(item)) next[field].push(item);
+  }
+  return next;
+}
+var text = (value) => Array.isArray(value) ? value.length ? value.join(", ") : "none" : String(value ?? "none");
+function diffLines(diff) {
+  return diff.flatMap((item) => {
+    if (item.status === "removed") return [`- ${item.tag}`];
+    const fields = [.../* @__PURE__ */ new Set([...item.status === "changed" ? Object.keys(item.before) : [], ...Object.keys(item.after)])];
+    if (item.status === "added") return [`+ ${item.tag}`, ...fields.map((field) => `    ${field}: ${text(item.after[field])}`)];
+    return [`~ ${item.tag}`, ...fields.filter((field) => JSON.stringify(item.before[field]) !== JSON.stringify(item.after[field])).map((field) => `    ${field}: ${text(item.before[field])} → ${text(item.after[field])}`)];
+  });
+}
+function fromVault(vault, project, tags) {
+  const added = {}, pending = [...tags];
+  while (pending.length) {
+    const tag = pending.pop();
+    if (Object.hasOwn(added, tag) || nameOf(project, tag) !== void 0 || !Object.hasOwn(vault, tag)) continue;
+    added[tag] = structuredClone(vault[tag]);
+    pending.push(...added[tag].broader ?? []);
+  }
+  for (const entry of Object.values(added)) {
+    const related = entry.related?.filter((tag) => Object.hasOwn(added, tag) || Object.hasOwn(project, tag)) ?? [];
+    if (related.length) entry.related = related;
+    else delete entry.related;
+  }
+  return added;
+}
+function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
+  const { vault, cfg, project } = target;
+  const need = { add: 1, edit: 1, rename: 2, merge: 2, remove: 1, show: 1, import: 1 }[command];
+  if (words.length !== need) throw new ConfigError(`dict ${command} needs ${need === 2 ? "two tags" : command === "import" ? "a project folder" : "one tag"}; tow help dict explains it`);
+  if (target.name === "vault" && !["add", "show"].includes(command) && !isInside(real(cwd), vault.root)) {
+    throw new ConfigError(`dict ${command} changes the vault; run it inside ${vault.root}`);
+  }
+  if (!existsSync5(target.file)) throw new ConfigError(`there is no tag dictionary at ${target.file}; tow-setup creates one`);
+  const now = readTags(target.file), { hash } = readDictionary(target.file);
+  const known = (given) => {
+    const found = nameOf(now, given.replace(/^#/, ""));
+    if (found === void 0) throw new ConfigError(`${given} is not in the ${target.name}'s tag dictionary`);
+    return found;
+  };
+  const [first, second] = words;
+  const above = target.name === "project" && vault && cfg ? vaultTags(vault, cfg) ?? {} : {};
+  if (command === "show") {
+    const { name, description, aliases, parents, children, related } = draftOf(now, known(first));
+    console.log([name, `  ${description}`, `  aliases: ${text(aliases)}`, `  broader: ${text(parents)}`, `  narrower: ${text(children)}`, `  related: ${text(related)}`].join("\n"));
+    return 0;
+  }
+  let base = now;
+  const steps = [];
+  let rename;
+  if (command === "add") {
+    const name = freeTag(first), taken = nameOf(now, name), vaults = nameOf(above, name);
+    if (taken !== void 0) throw new ConfigError(taken === name ? `${name} is already in the dictionary` : `${name} is already there as ${taken}; use that tag`);
+    if (vaults !== void 0) throw new ConfigError(`the vault has ${vaults}; tag the document with it, and it is added here with its broader tags`);
+    if (!isKebabName(name) && /^[\x20-\x7e]+$/.test(name)) throw new ConfigError(`${name}: write tag names in lowercase letters and digits joined by hyphens`);
+    const resolve6 = (tag) => {
+      const found = nameOf(base, tag) ?? nameOf(above, tag);
+      if (found === void 0) throw new ConfigError(`${tag} is not in the tag dictionary`);
+      if (!Object.hasOwn(base, found)) base = { ...base, ...fromVault(above, base, [found]) };
+      return found;
+    };
+    const draft = draftWith({ ...emptyDraft(), name }, changes, resolve6);
+    if (!draft.description) throw new ConfigError(`say what ${name} means: --set description="…"`);
+    steps.push({ kind: "add", draft });
+    if (!draft.parents.length) console.log(`${name} would be a top-level tag; --add broader=… puts it below another.`);
+  } else if (command === "edit") {
+    const tag = known(first);
+    if (!changes.length) throw new ConfigError("say what to change; tow help dict explains it");
+    steps.push({ kind: "edit", tag, draft: draftWith(draftOf(now, tag), changes, known) });
+  } else if (command === "remove") {
+    steps.push({ kind: "delete", tag: known(first) });
+  } else if (command === "import") {
+    const own = projectTags({ root: real(first), home: real(first) }), more = Object.keys(own).filter((tag) => nameOf(now, tag) === void 0);
+    base = { ...now, ...fromVault(own, now, more) };
+  } else {
+    const from = known(first);
+    if (command === "rename") {
+      const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
+      if (vaults === to && !Object.hasOwn(now, to)) {
+        base = { ...now, ...fromVault(above, now, [to]) };
+        steps.push(...merging(base, from, to, false));
+      } else {
+        if (taken !== void 0 && taken !== from) throw new ConfigError(`${taken} is already in the dictionary; tow dict merge ${from} ${taken} joins them`);
+        const draft = draftOf(now, from), old2 = alias && from.toLowerCase() !== to.toLowerCase() ? [from] : [];
+        steps.push({ kind: "edit", tag: from, draft: { ...draft, name: to, aliases: [...draft.aliases.filter((item) => item.toLowerCase() !== to.toLowerCase()), ...old2] } });
+      }
+      rename = { from, to };
+    } else {
+      const to = known(second);
+      if (from === to) throw new ConfigError(`${first} and ${second} are the same tag`);
+      steps.push(...merging(now, from, to, alias));
+      rename = { from, to };
+    }
+  }
+  const plan = planChanges(base, steps, { names: "kebab" });
+  if (!plan.applied) throw new ConfigError(plan.issues.map((item) => item.message).join("; "));
+  const errors = plan.issues.filter((item) => item.severity === "error");
+  if (errors.length) throw new ConfigError(errors.map((item) => item.message).join("; "));
+  const whole2 = planChanges(now, [], { names: "kebab" }), old = whole2.applied ? whole2.issues.map((item) => item.message) : [];
+  const added = Object.keys(base).filter((tag) => !Object.hasOwn(now, tag) && !plan.diff.some((item) => item.tag === tag));
+  console.log(`${target.name} dictionary: ${target.file}`);
+  for (const line of [...diffLines(added.map((tag) => ({ tag, status: "added", after: plan.dictionary[tag] }))), ...diffLines(plan.diff)]) console.log(`  ${line}`);
+  if (!plan.diff.length && !added.length) {
+    console.log("  no change");
+    return 0;
+  }
+  for (const { message } of plan.issues.filter((item) => !old.includes(item.message))) console.log(`  warning: ${message}`);
+  const users = rename ?? (command === "remove" ? { from: known(first), to: "" } : void 0);
+  const saves = !users ? [] : target.name === "vault" ? notesWith(vault, cfg, users.from, users.to) : documentsWith(project, users.from, users.to);
+  if (apply2) {
+    if (readDictionary(target.file).hash !== hash) throw new ConfigError("the dictionary changed while this ran; run the command again");
+    writeDictionary(target.file, plan.dictionary, { eol: readFileSync8(target.file, "utf8").includes("\r\n") ? "\r\n" : "\n" });
+    for (const save of saves) save();
+  }
+  console.log(apply2 ? "Done." : "Nothing was changed. Add --apply to do this.");
+  return 0;
+}
+function merging(tags, from, to, alias) {
+  const source = draftOf(tags, from), target = draftOf(tags, to), not = (...names2) => (tag) => !names2.includes(tag);
+  const union = (...lists) => [...new Set(lists.flat())];
+  const joined = {
+    ...target,
+    parents: union(target.parents.flatMap((tag) => tag === from ? source.parents : [tag])).filter(not(to)),
+    children: union(target.children, source.children).filter(not(from, to)),
+    related: union(target.related, source.related).filter(not(from, to))
+  };
+  joined.related = joined.related.filter((tag) => !joined.parents.includes(tag) && !joined.children.includes(tag));
+  return [
+    { kind: "edit", tag: from, draft: { ...source, children: [], related: [] } },
+    { kind: "edit", tag: to, draft: joined },
+    { kind: "delete", tag: from },
+    ...alias ? [{ kind: "edit", tag: to, draft: { ...joined, aliases: union(target.aliases, source.aliases, [from]).filter((name) => name.toLowerCase() !== to.toLowerCase()) } }] : []
+  ];
+}
+function notesWith(vault, cfg, from, to) {
+  const paths = vaultFiles(vault.root, cfg);
+  if (paths === null) throw new ConfigError("git is missing or refused the vault, so the notes that use the tag can't be found");
+  const { files, closed } = plainFiles(vault.root, paths), has = (tag) => String(tag).replace(/^#/, "").toLowerCase() === from.toLowerCase();
+  if (closed) console.log(`  no permission to read ${closed} note(s)`);
+  const saves = [], inText = [], left = [];
+  for (const { path, frontmatter, tags, bodyTags } of readNotes(vault.root, { paths: files }).notes) {
+    if (bodyTags.some(has)) inText.push(path);
+    if (!tags.some(has)) continue;
+    if (!to) {
+      left.push(path);
+      continue;
+    }
+    const items = itemsOf(frontmatter, "tags"), present = items.some((tag) => String(tag).replace(/^#/, "") === to);
+    let placed = present;
+    const next = items.flatMap((tag, index) => {
+      if (!has(tag)) return [index];
+      if (placed) return [];
+      placed = true;
+      return [to];
+    });
+    const note = readNote(vault.root, path), changed = setProperty(note.text, "tags", next);
+    saves.push(() => writeNote(note, changed));
+    console.log(`  ${path}: tags ${from} → ${to}`);
+  }
+  if (left.length) console.log(`  ${left.length} note(s) keep the tag, which is then not in the dictionary: ${shown(left)}`);
+  if (inText.length) console.log(`  ${inText.length} note(s) have #${from} in their text, which is left as it is: ${shown(inText)}`);
+  return saves;
+}
+var shown = (paths) => `${paths.slice(0, 10).join(", ")}${paths.length > 10 ? ` and ${paths.length - 10} more` : ""}`;
+function documentsWith(project, from, to) {
+  return DOCUMENTS.flatMap((name) => {
+    const file = join9(project.home, name), before = existsSync5(file) ? readFileSync8(file, "utf8") : null;
+    if (before === null) return [];
+    const all = readObject(file), changed = [];
+    for (const [path, entry] of Object.entries(all)) {
+      if (!entry.tags?.includes(from)) continue;
+      changed.push(path);
+      if (to) entry.tags = [...new Set(entry.tags.map((tag) => tag === from ? to : tag))];
+    }
+    if (!changed.length) return [];
+    console.log(to ? `  ${changed.length} document(s) with the tag: ${shown(changed)}` : `  ${changed.length} document(s) keep the tag, which is then not in the dictionary: ${shown(changed)}`);
+    if (!to) return [];
+    return [() => {
+      if (readFileSync8(file, "utf8") !== before) throw new ConfigError(`${file} changed while this ran; run the command again`);
+      writeFileSync3(`${file}.tmp`, serialize(all));
+      renameSync3(`${file}.tmp`, file);
+    }];
+  });
+}
+function changedInVault(vault, project) {
+  const differ = [];
+  const renamed = Object.keys(project).sort().flatMap((tag) => {
+    const own = project[tag];
+    if (Object.hasOwn(vault, tag)) {
+      if (own.description !== vault[tag].description) differ.push(tag);
+      return [];
+    }
+    const now = nameOf(vault, tag) ?? (own.description ? Object.keys(vault).find((name) => vault[name].description === own.description && !Object.hasOwn(project, name)) : void 0);
+    return now === void 0 ? [] : [`${tag}: the vault calls it ${now}; tow dict rename ${tag} ${now} follows it`];
+  });
+  return { renamed, differ };
+}
+
 // src/search.ts
-var DOCUMENTS = [".tow/documents.json", ".tow/documents.local.json"];
-var DICTIONARY = ".tow/tag-dictionary.json";
+import { existsSync as existsSync6 } from "node:fs";
+import { join as join10 } from "node:path";
 function searchIn(place, { conditions, words, limit, offset }) {
   const { raw, issues } = place.dictionary;
   const problems = issues.length ? issues : validate(raw, { names: "obsidian", errorsOnly: true });
@@ -9206,9 +10000,9 @@ function searchEverywhere(request, vault, project) {
       const paths = vaultFiles(vault.root, cfg);
       if (paths === null) unavailable.push(GIT_UNAVAILABLE);
       else search2("vault", vault.root, paths, () => {
-        const own = join6(vault.root, cfg.tagDictionary), file = isFile(own) ? own : findDictionary(vault.root);
+        const own = join10(vault.root, cfg.tagDictionary), file = isFile(own) ? own : findDictionary(vault.root);
         return {
-          dictionary: existsSync4(file) ? readDictionary(file) : { raw: {}, issues: [] },
+          dictionary: existsSync6(file) ? readDictionary(file) : { raw: {}, issues: [] },
           // The Markdown form of the category dictionary is not a note.
           exclude: cfg.categoryDictionary.endsWith(".md") ? [cfg.categoryDictionary] : []
         };
@@ -9226,69 +10020,152 @@ function searchEverywhere(request, vault, project) {
     let paths, left, overlays, entries;
     try {
       const { tracked, other } = projectFiles(place);
-      overlays = DOCUMENTS.map((name) => join6(place.home, name)).filter(isFile);
+      overlays = DOCUMENTS.map((name) => join10(place.home, name)).filter(isFile);
       const tagged = new Set(overlays.flatMap((file) => Object.keys(readObject(file))));
       const chosen2 = other.filter((path) => tagged.has(path));
       paths = [...tracked, ...chosen2];
       left = other.length - chosen2.length;
-      entries = {
-        ...vault && cfg ? readObject(join6(vault.root, cfg.tagDictionary), true) : {},
-        ...readObject(join6(place.home, DICTIONARY), true)
-      };
+      entries = joinTags(
+        vault && cfg ? readObject(join10(vault.root, cfg.tagDictionary), true) : {},
+        readObject(join10(place.home, PROJECT_DICTIONARY), true)
+      );
     } catch (error) {
       unavailable.push(`project: ${messageOf(error)}`);
       return;
     }
-    const sorted = Object.fromEntries(Object.keys(entries).sort().map((key) => [key, entries[key]]));
-    search2("project", place.root, paths, () => ({ overlays, dictionary: { raw: sorted, issues: [] } }));
+    search2("project", place.root, paths, () => ({ overlays, dictionary: { raw: entries, issues: [] } }));
     if (left) unavailable.push(`project: ${left} untracked or ignored document(s) not searched; tow project files lists them`);
   }
   if (refused.length && refused.length === searched) throw new ConfigError(refused[0]);
   return { scope, sources, unavailable };
 }
 
-// src/text.ts
-function oneLine(text, most = 160) {
-  const line = [...(text ?? "").replace(/[\p{C}\p{Z}]+/gu, " ").trim()];
-  return line.length <= most ? line.join("") : `${line.slice(0, most - 1).join("")}…`;
+// src/set.ts
+import { readFileSync as readFileSync9 } from "node:fs";
+import { join as join11, relative as relative5, resolve as resolve5, sep as sep5 } from "node:path";
+function changeOf(kind, text2) {
+  const at = text2.indexOf("="), name = (at === -1 ? text2 : text2.slice(0, at)).trim();
+  if (!name || at === -1 && kind !== "remove") throw new ConfigError(`--${kind} needs name=value, not ${text2 || "nothing"}`);
+  if (/[\p{Cc}:#]/u.test(name)) throw new ConfigError(`${name} is not a property name`);
+  return { kind, name: /^tags$/i.test(name) ? "tags" : name, ...at === -1 ? {} : { value: text2.slice(at + 1).trim() } };
 }
-var pathText = (path) => /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(path) ? JSON.stringify(path).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`) : path;
-var quote = (text) => /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'"'"'`)}'`;
-function tagLine(card) {
-  const near = ["broader", "narrower", "related"].filter((name) => card[name].length).map((name) => `${name}: ${card[name].map((item) => item.tag).join(", ")}`);
-  const aliases = card.aliases.length ? [`(${card.aliases.join(", ")})`] : [];
-  return oneLine([card.tag, card.documents, ...aliases, near.join("; ")].join(" "), 300);
-}
-function documentLines(card) {
-  const name = card.path.slice(card.path.lastIndexOf("/") + 1), stem = name.replace(/(?<=.)\.[^.]+$/, "");
-  const title = oneLine(card.title);
-  const about = oneLine(card.description || card.excerpt, 120), fit = oneLine(card.match, 120);
-  const shown = [title === stem ? "" : title, about].filter(Boolean).join(" | ");
-  return [
-    pathText(card.path),
-    ...shown ? [`  ${shown}`] : [],
-    ...["", title, stem, about].includes(fit.replace(/^[# ]+/, "")) ? [] : [`  > ${fit}`]
-  ];
-}
-function lines({ sources, unavailable }) {
-  const out = [];
-  for (const { source, root, total, documents, tags, next = [], issues = [] } of sources) {
-    out.push(`${source}: ${total} found, ${(documents ?? tags ?? []).length} shown, under ${pathText(root)}`);
-    out.push(...documents?.flatMap(documentLines) ?? [], ...tags?.map(tagLine) ?? []);
-    for (const { conditions, total: count, because } of next.slice(0, total ? 2 : 3)) {
-      const asked2 = Object.entries(conditions).flatMap(([key, value]) => [value].flat().map((one) => quote(`--${key}=${one}`))).join(" ");
-      if (!new RegExp("\\p{C}|\\p{Zl}|\\p{Zp}|(?! )\\p{Zs}", "u").test(asked2) && [...asked2].length <= 500) out.push(`  try: ${asked2} (${count}: ${oneLine(because)})`);
+var equal = (name, a, b) => name === "tags" ? a.replace(/^#/, "").toLowerCase() === b.toLowerCase() : a === b;
+function edit(note, changes, rules) {
+  let text2 = note.text;
+  const done = [], replaced = /* @__PURE__ */ new Set();
+  for (const { kind, name, value } of changes) {
+    const { frontmatter } = readFrontmatter(text2), items = itemsOf(frontmatter, name), all = items.map((_, index) => index);
+    if (value === void 0) {
+      if (propertyOf(frontmatter, name) === void 0) continue;
+      text2 = setProperty(text2, name, null);
+      done.push(`${name} removed`);
+      continue;
     }
-    out.push(...issues.slice(0, 3).map((issue2) => `  ${oneLine(`issue: ${issue2.message}`, 300)}`));
-    if (issues.length > 3) out.push(`  and ${issues.length - 3} more issues; --json lists them`);
+    if (!value && kind !== "remove") throw new ConfigError(`${name}: the value is empty; tow set --remove ${name} removes the property`);
+    const wanted = kind === "remove" ? value.replace(name === "tags" ? /^#/ : /^$/, "") : name === "tags" ? rules.tag(value) : name === "category" ? rules.category(value) : value;
+    const has = (item) => equal(name, String(item), wanted);
+    if (kind === "remove") {
+      if (!items.some(has)) continue;
+      text2 = setProperty(text2, name, all.filter((index) => !has(items[index])));
+      done.push(`${name} - ${wanted}`);
+    } else if (kind === "add") {
+      if (items.some(has)) continue;
+      text2 = setProperty(text2, name, [...all, wanted]);
+      done.push(`${name} + ${wanted}`);
+    } else {
+      const key = propertyOf(frontmatter, name), old = key === void 0 ? void 0 : frontmatter[key];
+      const wants = changes.filter((change) => change.kind === "set" && change.name === name).length;
+      if (wants === 1 && !Array.isArray(old) && name !== "tags" && name !== "category") {
+        if (String(old) === wanted) continue;
+        text2 = setProperty(text2, name, { scalar: wanted });
+      } else {
+        const kept = replaced.has(name) ? all : [], place = items.findIndex(has);
+        if (!replaced.has(name) && wants === 1 && items.length === 1 && place === 0) continue;
+        replaced.add(name);
+        text2 = setProperty(text2, name, [...kept, !kept.length && place >= 0 ? place : wanted]);
+      }
+      done.push(`${name} = ${wanted}`);
+    }
   }
-  return [...out, ...unavailable.map((reason) => `not searched: ${oneLine(reason, 400)}`)];
+  return { text: text2, done };
+}
+function requireInside(vault, cwd, command) {
+  if (!isInside(real(cwd), vault.root)) throw new ConfigError(`${command} changes the vault; run it inside ${vault.root}`);
+}
+function rulesOf(vault) {
+  const cfg = readConfig(vault), tags = vaultTags(vault, cfg), categories = readCategories(vault, cfg);
+  return {
+    tag: (given) => tags ? knownTag(tags, given) : freeTag(given),
+    category: (value) => categories ? knownCategory(categories, value) : value,
+    unchecked: tags ? [] : ["tags"]
+  };
+}
+function setInVault(vault, cwd, paths, changes, apply2) {
+  requireInside(vault, cwd, "set");
+  const rules = rulesOf(vault);
+  const plans = paths.map((given) => {
+    const path = relative5(vault.root, resolve5(real(cwd), given)).split(sep5).join("/");
+    if (path.startsWith("..") || !path.endsWith(".md") || path.split("/").some((part) => part.startsWith(".")) || path.startsWith("tow/")) {
+      throw new ConfigError(`${given} is not a note of the vault`);
+    }
+    if (real(join11(vault.root, path)) !== join11(vault.root, path)) throw new ConfigError(`${path} is or goes through a link`);
+    const note = readNote(vault.root, path);
+    return { note, ...edit(note, changes, rules) };
+  });
+  for (const { note, text: text2, done } of plans) {
+    if (!done.length || text2 === note.text) {
+      console.log(`${note.path}: no change`);
+      continue;
+    }
+    if (apply2) writeNote(note, text2);
+    console.log(`${note.path}: ${apply2 ? "" : "would change "}${done.join(", ")}`);
+  }
+  if (rules.unchecked.length && changes.some((change) => change.name === "tags" && change.kind !== "remove")) console.log("The vault has no tag dictionary, so the tags were not checked.");
+  console.log(apply2 ? "Only frontmatter was changed; the text of every note is as it was." : "Nothing was changed. Add --apply to do this.");
+  return 0;
+}
+function setInProject(project, vault, cwd, paths, changes, tag) {
+  requireProject(project);
+  if (changes.some((change) => change.name !== "tags" || change.value === void 0 || change.kind === "set")) {
+    throw new ConfigError("project documents are not edited: only their tags change, in .tow/, with --add tags=… and --remove tags=…");
+  }
+  const known = joinTags(vault ?? {}, projectTags(project));
+  const now = Object.assign({}, ...DOCUMENTS.map((name) => readObject(join11(project.home, name), true)));
+  const documents = {};
+  for (const given of paths) {
+    const path = relative5(project.root, resolve5(real(cwd), given)).split(sep5).join("/");
+    let tags = [...now[path]?.tags ?? []];
+    for (const { kind, value } of changes) {
+      const wanted = kind === "remove" ? value.replace(/^#/, "") : knownTag(known, value);
+      if (kind === "remove") tags = tags.filter((item) => !equal("tags", item, wanted));
+      else if (!tags.some((item) => equal("tags", item, wanted))) tags.push(wanted);
+    }
+    documents[path] = tags;
+  }
+  return tag(JSON.stringify({ documents, concepts: {} }));
+}
+function checkDraft(vault, draft) {
+  let text2;
+  try {
+    text2 = readFileSync9(draft, "utf8");
+  } catch {
+    return;
+  }
+  const { frontmatter, error } = readFrontmatter(text2), rules = rulesOf(vault);
+  if (error) throw new ConfigError(`the draft's frontmatter can't be read: ${error}`);
+  for (const [name, known] of [["tags", rules.tag], ["category", rules.category]]) {
+    for (const item of itemsOf(frontmatter, name)) {
+      const given = String(item), right = known(given);
+      if (right !== given.replace(/^#/, "")) throw new ConfigError(`write ${right} instead of ${given} in the draft: that is its name in the dictionary`);
+    }
+  }
+  if (rules.unchecked.length && itemsOf(frontmatter, "tags").length) console.log("The vault has no tag dictionary, so the tags were not checked.");
 }
 
 // src/main.ts
 var plugin = (() => {
   for (let folder2 = dirname4(fileURLToPath(import.meta.url)); folder2 !== dirname4(folder2); folder2 = dirname4(folder2)) {
-    if (isFile(join7(folder2, "plugin.json"))) return folder2;
+    if (isFile(join12(folder2, "plugin.json"))) return folder2;
   }
   throw new Error("plugin.json is missing; reinstall the TOW plugin");
 })();
@@ -9302,7 +10179,7 @@ var OPTIONS = {
   where: { type: "string", multiple: true }
 };
 var PAGING = { limit: { type: "string" }, offset: { type: "string" }, source: { type: "string" }, json: { type: "boolean" } };
-function parse2(command, args, options, allowPositionals = false) {
+function parse3(command, args, options, allowPositionals = false) {
   try {
     return parseArgs({ args, options, allowPositionals });
   } catch (error) {
@@ -9310,15 +10187,15 @@ function parse2(command, args, options, allowPositionals = false) {
 tow help ${command} lists the options`);
   }
 }
-function whole(name, text, least, fallback) {
-  if (text === void 0) return fallback;
-  const value = Number(text);
-  if (/^\d+$/.test(text) && Number.isSafeInteger(value) && value >= least) return value;
+function whole(name, text2, least, fallback) {
+  if (text2 === void 0) return fallback;
+  const value = Number(text2);
+  if (/^\d+$/.test(text2) && Number.isSafeInteger(value) && value >= least) return value;
   throw new ConfigError(`--${name} must be a ${least ? "positive integer" : "whole number"}.`);
 }
 function search(command, args, root) {
   const byTags = command === "search-tags";
-  const { values, positionals } = parse2(command, args, { ...byTags ? {} : OPTIONS, ...PAGING }, byTags);
+  const { values, positionals } = parse3(command, args, { ...byTags ? {} : OPTIONS, ...PAGING }, byTags);
   const { limit, offset, source, json, ...conditions } = values;
   if (!byTags && !Object.keys(conditions).length) {
     throw new ConfigError("search needs at least one of --tags, --about, --title, --where, --path, --body\ntow help search explains them");
@@ -9331,26 +10208,41 @@ function search(command, args, root) {
     offset: whole("offset", offset, 0, 0),
     ...source ? { source } : {}
   };
-  const cwd = process.cwd();
-  let vault = null, project;
-  try {
-    vault = resolveVault(cwd, root);
-    project = resolveProject(cwd, vault.root);
-  } catch (error) {
-    if (!(error instanceof NoVaultError) || source === "vault") throw error;
-    project = resolveProject(cwd, null);
-    if (!project?.registered) throw error;
-  }
+  const { vault, project } = places(root);
+  if (!vault && (source === "vault" || !project?.registered)) throw new NoVaultError("no vault found; run tow-setup");
   const result = searchEverywhere(request, vault, project);
   process.stdout.write(json ? `${JSON.stringify(result)}
 ` : `${lines(result).join("\n")}
 `);
   return result.sources.some((item) => item.total) ? 0 : 1;
 }
-function python(args) {
+var CHANGES = { add: { type: "string", multiple: true }, remove: { type: "string", multiple: true }, set: { type: "string", multiple: true }, apply: { type: "boolean" } };
+var DICT_ACTIONS = ["show", "add", "edit", "rename", "merge", "remove", "import"];
+function changesIn(command, args) {
+  const { tokens } = parseArgs({ args, options: { ...CHANGES, source: { type: "string" }, "no-alias": { type: "boolean" } }, allowPositionals: true, tokens: true });
+  return tokens.flatMap((token) => {
+    if (token.kind !== "option") return [];
+    const { name, value } = token;
+    if (name !== "add" && name !== "remove" && name !== "set") return [];
+    if (value === void 0) throw new ConfigError(`--${name} needs name=value
+tow help ${command} explains it`);
+    return [changeOf(name, value)];
+  });
+}
+function places(root) {
+  const cwd = process.cwd();
+  let vault = null;
+  try {
+    vault = resolveVault(cwd, root);
+  } catch (error) {
+    if (!(error instanceof NoVaultError)) throw error;
+  }
+  return { vault, project: resolveProject(cwd, vault?.root ?? null) };
+}
+function python(args, input) {
   const names2 = process.platform === "win32" ? [["py", "-3"], ["python"]] : [["python3"], ["python"]];
   for (const [name, ...before] of names2) {
-    const result = spawnSync3(name, [...before, join7(plugin, "scripts", "tow.py"), ...args], { stdio: "inherit", env: { ...process.env, PYTHONUTF8: "1" } });
+    const result = spawnSync3(name, [...before, join12(plugin, "scripts", "tow.py"), ...args], { stdio: [input === void 0 ? "inherit" : "pipe", "inherit", "inherit"], ...input === void 0 ? {} : { input }, env: { ...process.env, PYTHONUTF8: "1" } });
     if (!result.error) return result.status ?? 1;
     if (!("code" in result.error) || result.error.code !== "ENOENT") throw result.error;
   }
@@ -9372,7 +10264,7 @@ function main(argv) {
     return command === void 0 ? 2 : 0;
   }
   if (command === "--version") {
-    console.log(JSON.parse(readFileSync6(join7(plugin, "plugin.json"), "utf8")).version);
+    console.log(JSON.parse(readFileSync10(join12(plugin, "plugin.json"), "utf8")).version);
     return 0;
   }
   const asked2 = command === "help" ? args[0] : args.some((arg) => arg === "--help" || arg === "-h") ? command : void 0;
@@ -9386,10 +10278,48 @@ function main(argv) {
   }
   if (command === "search" || command === "search-tags") return search(command, args, root);
   if (command === "install" || command === "update") {
-    const { values } = parse2(command, args, { apply: { type: "boolean" }, agents: { type: "string" } });
+    const { values } = parse3(command, args, { apply: { type: "boolean" }, agents: { type: "string" } });
     return manage(command, plugin, values.apply ?? false, values.agents);
   }
-  if (command === "uninstall") return unregister(plugin, parse2(command, args, { apply: { type: "boolean" } }).values.apply ?? false);
+  if (command === "set") {
+    const { positionals, values: { apply: apply2 = false } } = parse3(command, args, CHANGES, true);
+    const { vault, project } = places(root), cwd = process.cwd(), changes = changesIn(command, args);
+    if (!positionals.length || !changes.length) throw new ConfigError("set needs notes and at least one of --add, --remove, --set\ntow help set explains it");
+    if (vault && (isInside(real(cwd), vault.root) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply2);
+    if (!project?.registered) throw new NoVaultError("no vault found; run tow-setup");
+    return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, (documents) => python([...root === void 0 ? [] : ["--root", root], "project", "tag", "-", ...apply2 ? ["--apply"] : []], documents));
+  }
+  if (command === "dict") {
+    const [action, ...rest] = args;
+    if (action === "category") return python([...argv.slice(0, at), "category", "add", ...rest]);
+    if (action === void 0 || !DICT_ACTIONS.includes(action)) throw new ConfigError(`dict needs one of ${DICT_ACTIONS.join(", ")}, category
+tow help dict explains them`);
+    const { values, positionals } = parse3(command, rest, { ...CHANGES, source: { type: "string" }, "no-alias": { type: "boolean" } }, true);
+    const { vault, project } = places(root), cwd = process.cwd();
+    return dict(targetOf(values.source, cwd, vault, project?.registered ? project.project : null), cwd, {
+      command: action,
+      words: positionals,
+      changes: changesIn(command, rest),
+      alias: !values["no-alias"],
+      apply: values.apply ?? false
+    });
+  }
+  if (command === "check") {
+    const { values, positionals } = parse3(command, args, { json: { type: "boolean" } }, true), { vault, project } = places(root), cwd = process.cwd();
+    if (vault && (root !== void 0 || isInside(real(cwd), vault.root) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
+    if (!project?.registered) throw new NoVaultError("no vault found; run tow-setup");
+    if (positionals.length || values.json) throw new ConfigError("in a project, check takes no notes and no --json: it checks every tagged document");
+    const code = python(["project", "status"]), tags = vault && vaultTags(vault, readConfig(vault));
+    const { renamed, differ } = tags ? changedInVault(tags, projectTags(project.project)) : { renamed: [], differ: [] };
+    for (const line of renamed) console.log(line);
+    if (differ.length) console.log(`The project and the vault describe these differently, which can be intended: ${differ.join(", ")}`);
+    return code || (renamed.length ? 1 : 0);
+  }
+  if (command === "send") {
+    const draft = args.find((arg, index) => !arg.startsWith("-") && args[index - 1] !== "--source");
+    if (draft !== void 0) checkDraft(resolveVault(process.cwd(), root), draft);
+  }
+  if (command === "uninstall") return unregister(plugin, parse3(command, args, { apply: { type: "boolean" } }).values.apply ?? false);
   if (PYTHON_COMMANDS.includes(command)) return python(argv);
   throw new ConfigError(`unknown command: ${command}; tow help lists them`);
 }

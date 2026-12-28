@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, type TestContext } from 'node:test';
+import type { RawDictionary } from 'tag-ontology';
+import { git, place, write } from './helpers.ts';
+
+const TAGS = {
+  ai: { description: 'a', broader: [] }, rag: { aliases: ['retrieval-augmented-generation'], description: 'r', broader: ['ai'] },
+  chunking: { description: 'c', broader: ['rag'] }, retrieval: { description: 'v', broader: ['search'], related: ['rag'] }, search: { description: 's', broader: [] },
+};
+function setUp(context: TestContext) {
+  const all = place(context), vault = write(join(all.at, 'vault'), { 'tow/config.json': { kind: 'vault', scope: 'vault' }, 'tow/tag-dictionary.json': TAGS });
+  const project = write(join(all.at, 'project'), { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': {}, 'docs/a.md': 'word\n' });
+  git(project, 'init', '-q');
+  const file = (path: string, root = vault) => readFileSync(join(root, path), 'utf8');
+  const tags = (root = vault) => JSON.parse(file(root === vault ? 'tow/tag-dictionary.json' : '.tow/tag-dictionary.json', root)) as RawDictionary;
+  const env = { TOW_VAULT: vault };
+  const ok = (args: string[], cwd = vault) => { const { code, out, err } = all.tow(cwd, args, env); assert.equal(code, 0, err + out); return out; };
+  const no = (args: string[], cwd = vault) => { const { code, err } = all.tow(cwd, args, env); assert.equal(code, 2, args.join(' ')); return err; };
+  return { ...all, vault, project, file, tags, ok, no };
+}
+
+test('add shows the entry, and writes it with --apply', context => {
+  const { tags, ok, no, file } = setUp(context), before = file('tow/tag-dictionary.json');
+  const args = ['dict', 'add', 'hyde', '--set', 'description=Searches with an imagined answer', '--add', 'broader=Retrieval-Augmented-Generation', '--add', 'alias=가상 문서', '--add', 'related=retrieval'];
+  assert.match(ok(args), /\+ hyde\n[^]*aliases: 가상 문서[^]*broader: rag[^]*Nothing was changed/);
+  assert.equal(file('tow/tag-dictionary.json'), before);
+  ok([...args, '--apply']);
+  assert.deepEqual(tags().hyde, { aliases: ['가상 문서'], description: 'Searches with an imagined answer', broader: ['rag'], related: ['retrieval'] });
+  assert.match(no(['dict', 'add', 'HyDE', '--set', 'description=x']), /already there as hyde/);
+  assert.match(no(['dict', 'add', 'New Tag', '--set', 'description=x']), /spaces/);
+  assert.match(no(['dict', 'add', 'NewTag', '--set', 'description=x']), /lowercase/);
+  assert.match(no(['dict', 'add', 'x']), /say what x means/);
+  assert.match(no(['dict', 'add', 'x', '--set', 'description=x', '--add', 'broader=nope']), /nope is not in the tag dictionary/);
+  assert.match(ok(['dict', 'show', '가상 문서']), /^hyde\n[^]*broader: rag/);
+});
+
+test('edit changes the named fields, and refuses a cycle', context => {
+  const { tags, ok, no } = setUp(context);
+  ok(['dict', 'edit', 'rag', '--set', 'description=new', '--add', 'alias=rag-pipeline', '--remove', 'alias=retrieval-augmented-generation', '--add', 'broader=search', '--apply']);
+  assert.deepEqual(tags().rag, { aliases: ['rag-pipeline'], description: 'new', broader: ['ai', 'search'] });
+  assert.match(no(['dict', 'edit', 'ai', '--add', 'broader=chunking']), /cycle|loop/i);
+  assert.match(no(['dict', 'edit', 'rag', '--remove', 'alias=zzz']), /has no alias zzz/);
+  assert.match(no(['dict', 'edit', 'rag', '--set', 'color=red']), /a tag has/);
+});
+
+test('rename follows the notes in their frontmatter and leaves their text', context => {
+  const { vault, tags, ok, no, file } = setUp(context), body = 'See #rag and `rag`.\n';
+  write(vault, { 'a.md': `---\ntags:\n  - "RAG"\n  - ai\n---\n${body}`, 'b.md': '---\ntags: [chunking]\n---\n', 'c.md': body });
+  assert.match(ok(['dict', 'rename', 'rag', 'grounded-generation']), /a\.md: tags rag → grounded-generation\n[^]*2 note\(s\) have #rag in their text/);
+  assert.ok(file('a.md').includes('"RAG"'));
+  ok(['dict', 'rename', 'rag', 'grounded-generation', '--apply']);
+  assert.equal(file('a.md'), `---\ntags:\n  - "grounded-generation"\n  - ai\n---\n${body}`);
+  assert.deepEqual([file('b.md'), file('c.md')], ['---\ntags: [chunking]\n---\n', body]);
+  assert.deepEqual([tags().rag, tags()['grounded-generation']?.aliases, tags().chunking?.broader, tags().retrieval?.related], [undefined, ['retrieval-augmented-generation', 'rag'], ['grounded-generation'], ['grounded-generation']]);
+  assert.match(no(['dict', 'rename', 'ai', 'search']), /tow dict merge ai search/);
+  ok(['dict', 'rename', 'ai', 'artificial-intelligence', '--no-alias', '--apply']);
+  assert.equal(tags()['artificial-intelligence']?.aliases, undefined);
+});
+
+test('merge joins two tags and gives a note with both one of them', context => {
+  const { vault, tags, ok, file } = setUp(context);
+  write(vault, { 'a.md': '---\ntags: [rag, retrieval, ai]\n---\nx\n', 'b.md': '---\ntags:\n  - rag\n---\n' });
+  ok(['dict', 'merge', 'rag', 'retrieval', '--apply']);
+  assert.deepEqual([file('a.md'), file('b.md')], ['---\ntags: [retrieval, ai]\n---\nx\n', '---\ntags:\n  - retrieval\n---\n']);
+  assert.deepEqual(tags(), {
+    ai: { description: 'a', broader: [] }, chunking: { description: 'c', broader: ['retrieval'] },
+    retrieval: { description: 'v', broader: ['search'], aliases: ['retrieval-augmented-generation', 'rag'] }, search: { description: 's', broader: [] },
+  });
+  // Into a tag below it: that one takes its place.
+  ok(['dict', 'merge', 'search', 'retrieval', '--apply']);
+  assert.deepEqual([tags().retrieval?.broader, tags().search], [[], undefined]);
+});
+
+test('remove moves narrower tags up and says which notes keep the tag', context => {
+  const { vault, tags, ok, file } = setUp(context);
+  write(vault, { 'a.md': '---\ntags: [rag]\n---\n' });
+  assert.match(ok(['dict', 'remove', 'rag', '--apply']), /1 note\(s\) keep the tag, which is then not in the dictionary: a\.md/);
+  assert.deepEqual([tags().rag, tags().chunking?.broader, file('a.md')], [undefined, ['ai'], '---\ntags: [rag]\n---\n']);
+});
+
+test('a refused note stops a rename before anything is written', context => {
+  const { vault, no, file } = setUp(context), before = file('tow/tag-dictionary.json');
+  write(vault, { 'a.md': '---\ntags: [rag]\n---\n', 'b.md': '---\ntags:\n  - rag # mine\n---\n' });
+  assert.match(no(['dict', 'rename', 'rag', 'x-rag', '--apply']), /by hand/);
+  assert.deepEqual([file('tow/tag-dictionary.json'), file('a.md')], [before, '---\ntags: [rag]\n---\n']);
+});
+
+test('a project has its own dictionary, and only adding reaches the vault from it', context => {
+  const { project, tags, ok, no, tow } = setUp(context);
+  ok(['dict', 'add', 'lab-ranking', '--set', 'description=ours', '--add', 'broader=chunking', '--apply'], project);
+  assert.deepEqual(Object.keys(tags(project)), ['ai', 'chunking', 'lab-ranking', 'rag']);
+  assert.equal(tags()['lab-ranking'], undefined);
+  assert.match(no(['dict', 'add', 'Search', '--set', 'description=x'], project), /the vault has search/);
+  assert.match(no(['dict', 'rename', 'rag', 'x', '--source', 'vault'], project), /run it inside/);
+  ok(['dict', 'import', project, '--apply']);
+  assert.deepEqual(tags()['lab-ranking'], { description: 'ours', broader: ['chunking'] });
+  assert.match(tow(project, ['dict', 'show', 'rag']).out, /^rag\n/, 'also without a vault');
+  assert.match(no(['dict', 'add', 'x', '--source', 'project', '--set', 'description=x']), /there is no TOW project/);
+});
+
+test('check finds what the vault renamed, and a project follows it', context => {
+  const { vault, project, tags, ok, tow, file } = setUp(context);
+  git(project, 'add', 'docs');
+  write(project, { '.tow/documents.json': {} });
+  ok(['set', 'docs/a.md', '--add', 'tags=rag', '--add', 'tags=search', '--apply'], project);
+  const check = () => tow(project, ['check'], { TOW_VAULT: vault });
+  assert.deepEqual([check().code, check().out], [0, 'OK\n']);
+  ok(['dict', 'rename', 'rag', 'grounded-generation', '--apply']);
+  ok(['dict', 'rename', 'search', 'finding', '--no-alias', '--apply']);
+  ok(['dict', 'edit', 'ai', '--set', 'description=changed', '--apply']);
+  const { code, out } = check();
+  assert.equal(code, 1);
+  assert.match(out, /rag: the vault calls it grounded-generation; tow dict rename rag grounded-generation follows it\nsearch: the vault calls it finding/);
+  assert.match(out, /describe these differently, which can be intended: ai/);
+  ok(['dict', 'rename', 'rag', 'grounded-generation', '--apply'], project);
+  ok(['dict', 'rename', 'search', 'finding', '--apply'], project);
+  assert.deepEqual((JSON.parse(file('.tow/documents.json', project)) as Record<string, { tags: string[] }>)['docs/a.md']?.tags, ['grounded-generation', 'finding']);
+  assert.deepEqual(Object.keys(tags(project)), ['ai', 'finding', 'grounded-generation']);
+  assert.equal(check().code, 0, check().out);
+  assert.match(ok(['search', '--tags', 'rag', '--source', 'project'], project), /docs\/a\.md/);
+});
+
+test('a project search knows the aliases that the vault added since', context => {
+  const { project, ok } = setUp(context);
+  git(project, 'add', 'docs');
+  write(project, { '.tow/documents.json': {} });
+  ok(['set', 'docs/a.md', '--add', 'tags=rag', '--apply'], project);
+  ok(['dict', 'edit', 'rag', '--add', 'alias=검색 증강', '--apply']);
+  assert.match(ok(['search', '--tags', '"검색 증강"', '--source', 'project'], project), /docs\/a\.md/);
+});
+
+test('check reports what does not fit the dictionaries, and no fixed values', context => {
+  const { vault, tow } = setUp(context);
+  write(vault, {
+    'tow/category-dictionary.json': { ai: { description: '' } }, 'ok.md': '---\ntype: Metric\nstatus: whatever\nkind: 3\ncategory: [ai]\ntags: [rag, ai]\n---\n',
+    'sub/bad.md': '---\ncategory: [ai, zzz]\ntags: [chunkin, Retrieval-Augmented-Generation, ai, AI]\n---\n', 'broken.md': '---\ntags: [\n---\n',
+  });
+  const { code, out } = tow(vault, ['check']);
+  assert.equal(code, 1);
+  for (const line of [/^frontmatter: broken\.md/m, /^not in the dictionary: chunkin \(similar: chunking\), in sub\/bad\.md$/m, /^alias: Retrieval-Augmented-Generation is rag/m, /^not in the category dictionary: zzz, in sub\/bad\.md$/m, /^twice: AI, in sub\/bad\.md$/m]) assert.match(out, line);
+  assert.doesNotMatch(out, /ok\.md|type|status|kind/);
+  assert.match(tow(vault, ['check', 'ok.md']).out, /No problems in 1 note/);
+  assert.match(tow(vault, ['check', 'sub']).out, /in 1 note\(s\)/);
+  assert.deepEqual((JSON.parse(tow(vault, ['check', '--json', 'ok.md']).out) as { broaderWithNarrower: unknown[] }).broaderWithNarrower, [{ path: 'ok.md', tag: 'ai', narrower: ['rag'] }]);
+  assert.equal(tow(vault, ['check', 'no.md']).code, 2);
+  rmSync(join(vault, 'tow/category-dictionary.json'));
+  assert.doesNotMatch(tow(vault, ['check']).out, /category/);
+});
+
+test('a category is registered through dict too, and old command names still work', context => {
+  const { vault, ok, tow } = setUp(context);
+  write(vault, { 'tow/category-dictionary.json': {} });
+  mkdirSync(join(vault, 'x'));
+  ok(['dict', 'category', 'ai/rag', 'Generation from sources', '--apply']);
+  assert.ok(readFileSync(join(vault, 'tow/category-dictionary.json'), 'utf8').includes('ai/rag'));
+  for (const old of [['lint'], ['find', 'ai'], ['lookup', 'rag'], ['ontology', 'check'], ['project', 'status']]) assert.notEqual(tow(vault, old).code, 70, old[0]);
+  assert.equal(existsSync(join(vault, '.tow-tmp')), false);
+});

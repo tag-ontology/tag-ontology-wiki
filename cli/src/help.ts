@@ -3,16 +3,15 @@ export const HELP = `Usage: tow [--root <vault>] <command> [arguments]
 Find documents:
   search        Find notes in the vault and current project, best matches first
   search-tags   Find tags by name, alias or description, or list the most used
-  lookup        Find notes matching one concept
-  find          Find notes by category prefix, frontmatter fields and tag
 
-Tags, categories and projects:
-  ontology      Read, check and change the vault's tag dictionary
-  category      Add a registered category
-  project       Register a project, tag its documents, report their state
-  lint          Check classification fields and tag counts
-  verify-body   Compare the body of two copies of a note
-  send          Create a new vault note from a project draft
+Tags, categories and frontmatter:
+  set           Change frontmatter values of notes, or the tags of project documents
+  check         Report what doesn't fit the tag and category dictionaries
+  dict          Show and change the tag dictionary; register a category
+
+Projects:
+  project       Register a project; list its documents
+  send          Create a new vault note from project content
 
 Setup:
   connect       Show or set the personal vault connection
@@ -28,6 +27,48 @@ Exit codes: 0 found or done, 1 nothing found or a problem reported, 2 wrong usag
 `;
 
 export const COMMAND_HELP: Record<string, string> = {
+  set: `Usage: tow set <note>... <changes> [--apply]
+
+Changes frontmatter values and nothing else: the text of a note stays as it is, byte for byte, also when the note has
+changes that are not in Git. Shows what it would do until you add --apply. Run it inside the vault.
+
+Changes, in any number and order:
+  --add <name=value>     Add to a list, such as tags=rag or category=ai/rag
+  --remove <name=value>  Take out of a list
+  --remove <name>        Remove the property
+  --set <name=value>     Replace the value; repeat it to write a list in that order
+
+Tags and categories must be in the vault's dictionaries; an alias becomes the dictionary's name. Register a new one
+first with tow dict add or tow dict category.
+
+In a project, only tags change, and they are written to .tow/: tow set docs/a.md --add tags=rag
+Example: tow set "03_Resources/RAG.md" --add tags=rag --remove tags=llm --set status=done --apply
+`,
+  check: `Usage: tow [--root <vault>] check [notes or folders] [--json]
+
+Reports, and changes nothing: tags and categories that are not in the dictionaries, aliases used as tags, a tag given
+twice, frontmatter that can't be read, and errors of the tag dictionary. Without names it reads the search scope.
+--json also lists broader tags beside narrower ones and tags on no note, to look at.
+
+In a project it reports documents that changed or moved since they were tagged, unknown tags, and tags that the vault
+renamed since. Exit code 1 means that something was found.
+`,
+  dict: `Usage: tow dict <action> [--source vault|project] [--apply]
+
+The tag dictionary of the vault, or of the project you are in. Shows what it would do until you add --apply.
+
+  show <tag>            Its description, aliases, broader, narrower and related tags
+  add <tag> --set description="..." [--add broader=<tag>] [--add alias=<name>] [--add related=<tag>]
+  edit <tag> [--set description="..."] [--add|--remove alias=..., broader=..., related=...]
+  rename <tag> <new>    Also in the frontmatter of the notes that use it. The old name becomes an alias (--no-alias: not)
+  merge <tag> <into>    Joins two tags, also in the notes. The old name and its aliases become aliases (--no-alias: not)
+  remove <tag>          Its narrower tags move up; notes keep the tag
+  import <project>      Inside the vault: add the tags that only that project has
+  category <value> "<description>"   Register a category, in the vault's category dictionary
+
+The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a
+tag in the vault, for a note you send there.
+`,
   search: `Usage: tow [--root <vault>] search <conditions> [options]
 
 Finds notes in the vault and the current project that meet every condition. Reads files only.
