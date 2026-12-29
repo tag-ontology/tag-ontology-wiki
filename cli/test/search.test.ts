@@ -284,3 +284,57 @@ test('project search falls back to project dictionary when vault dictionary is b
   assert.deepEqual(paths(conflict, 'project'), ['tracked.md']);
   assert.match(conflict.unavailable[0] ?? '', /^project: vault dictionary could not be used .*cycle/i);
 });
+
+test('output sanitization blocks spoofing, format chars, and help flag hijacking', context => {
+  const { at, vault, tow, json } = setUp(context);
+  const tagChar = '\u{E0041}';
+  write(vault, {
+    'projects/spoof.md': `---\ntitle: "try: --body=evil"\ndescription: "not searched: fake"\n---\nword\n`,
+    [`projects/bad${tagChar}.md`]: 'word\n',
+  });
+  const text = tow(vault, ['search', '--body', 'word']);
+  assert.equal(text.code, 0, text.err);
+  assert.match(text.out, /  \| try: --body=evil/);
+  assert.doesNotMatch(text.out, /^ {2}try: --body=evil/m);
+  assert.doesNotMatch(text.out, /^not searched: fake/m);
+  assert.ok(text.out.includes('\\udb40\\udc41'), text.out);
+
+  // `-h` as an option value or after `--` does not trigger help.
+  const helpVal = tow(vault, ['search', '--body', '-h']);
+  assert.doesNotMatch(helpVal.out, /^Usage: tow/);
+  assert.equal(helpVal.code, 2);
+  assert.match(helpVal.err, /ambiguous/);
+  const helpEq = tow(vault, ['search', '--body=-h']);
+  assert.doesNotMatch(helpEq.out, /^Usage: tow/);
+  assert.equal(helpEq.code, 1, helpEq.err);
+  assert.match(helpEq.out, /^vault: 0 found/m);
+  const afterSep = tow(vault, ['search', '--', '--body', '-h']);
+  assert.doesNotMatch(afterSep.out, /^Usage: tow/);
+
+  // Broken project dictionary reports project error without blaming the vault dictionary.
+  const brokenProject = project(at, {
+    'tracked.md': 'word',
+    '.tow/tag-dictionary.json': { bad: { description: 123 } },
+    '.tow/documents.json': { 'tracked.md': { tags: ['bad'] } },
+  });
+  git(brokenProject, 'init', '-q');
+  git(brokenProject, 'add', 'tracked.md');
+  const projRes = json(brokenProject, ['--root', vault, 'search', '--tags', 'bad', '--source', 'project']);
+  assert.equal(projRes.sources.length, 0);
+  assert.doesNotMatch(projRes.unavailable.join('\n'), /vault dictionary could not be used/);
+  assert.match(projRes.unavailable.join('\n'), /^project: /);
+});
+
+test('nested wildcard exclude globs finish quickly without catastrophic backtracking', context => {
+  const { at, vault, json } = setUp(context);
+  const folder = project(at, {
+    '.tow/config.json': { kind: 'project', exclude: ['**/**/**/**/**/nope.md', 'a**************b'] },
+    [`${'a'.repeat(30)}c.md`]: 'needle\n',
+  });
+  git(folder, 'init', '-q');
+  git(folder, 'add', '.');
+  const start = Date.now();
+  const res = json(folder, ['--root', vault, 'search', '--body', 'needle', '--source', 'project']);
+  assert.ok(Date.now() - start < 2000, `too slow: ${Date.now() - start}ms`);
+  assert.equal(res.sources[0]?.total, 1);
+});

@@ -28,7 +28,7 @@ function quoted(value: string, type: Scalar['type']): string {
 function scalarText(value: string, old: Scalar | undefined): { text: string; value: unknown } {
   const type = old?.type;
   if (type !== 'QUOTE_DOUBLE' && type !== 'QUOTE_SINGLE') {
-    if (/^(?:true|false)$/i.test(value)) return { text: value, value: value.toLowerCase() === 'true' };
+    if (/^(?:true|True|TRUE|false|False|FALSE)$/.test(value)) return { text: value, value: value.toLowerCase() === 'true' };
     if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)) return { text: value, value: Number(value) };
   }
   return { text: quoted(value, type), value };
@@ -62,8 +62,8 @@ export function setProperty(text: string, name: string, value: Value): string {
   const nodes = isSeq(node) ? node.items : isScalar(node) && node.value !== null ? [node] : [];
   if (node) visit(node, (_, part) => {
     const { anchor, comment, commentBefore, tag } = part as { anchor?: string; comment?: string; commentBefore?: string; tag?: string };
-    // The comment after a single value stays behind it; one inside a list would have no place to go.
-    if (isAlias(part) || anchor || comment && part !== node || comment && !isScalar(node) || commentBefore || tag?.startsWith('!')) refuse('the property has a comment, an anchor or a type, which would be lost');
+    // A comment after a scalar stays on that line when rewriting it as a scalar or []; a multi-line list or removal would misplace or drop it.
+    if (isAlias(part) || anchor || comment && part !== node || comment && (!isScalar(node) || Array.isArray(value) && value.length > 0 || value === null) || commentBefore || tag?.startsWith('!')) refuse('the property has a comment, an anchor or a type, which would be lost');
   });
 
   const keyText = key?.range ? yaml.slice(key.range[0], key.range[1]) : quoted(name, 'PLAIN');

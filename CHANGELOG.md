@@ -4,6 +4,31 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.9.4 — 2026-12-30
+
+Built on `tag-ontology` `0.10.0`.
+
+### Security
+
+- **Prompt-injection & terminal output hardening:** `pathText()` now escapes invisible Unicode format characters (`\p{Cf}` including Unicode Tag characters), leading whitespace, and `not searched:` prefixes; note card lines starting with `try:`, `issue:`, or `not searched:` are prefixed with `| `; `%` is quoted in search suggestions; unsafe `try:` lines are omitted on Windows; `tow-query` treats `try:` lines as search flags rather than raw shell commands; `tow-frontmatter` notes that `disallowed-tools` enforcement depends on the host. Untrusted strings in `tow project files`, `tow check`, `tow dict`, `tow set`, and error output are sanitized with `pathText`/`oneLine`.
+- **Launcher & installer hardening:** `scripts/launcher.js` and `cli/src/agents.ts` ignore relative `CLAUDE_CONFIG_DIR`/`CODEX_HOME`, reject relative `TOW_HOME`, reject symlinked `scripts/tow.js` or mismatched `plugin.json` names, fix 1–2 segment version comparisons, run the resolved absolute agent executable with `cwd: homedir()` (avoiding Windows shell execution for `.exe`), write launcher temp files with random suffixes and `mode: 0o755` guarded by a `created` flag, and escape single quotes in PowerShell `PATH` hints.
+- **Filesystem, frontmatter, symlink, ReDoS & Git safety:** `tow send` rejects trailing text after closing `---`, strictly decodes drafts as UTF-8, blocks case-insensitive `tow/` paths, and rejects internal symlinks targeting `tow/`, `.obsidian/`, or hidden folders. `tow set` blocks case-insensitive `tow/`. `tow dict` verifies `isInside` on both tag and category dictionary writes. `git check-ignore` passes `--`, `vaultFiles` passes `--literal-pathspecs`, `globs()` collapses repeated `**` wildcards, `tow project init` rejects symlinked `.tow`, and `tow init` checks `isInside` on `.tow/`.
+- **Supply chain & CI:** Pinned GitHub Actions to 40-char commit SHAs, added `npm run check` to Windows CI, lowered `release.yml` top-level permissions to `contents: read` (`contents: write` on `draft` only), and extracted `CHANGELOG.md` from `$REF` via `git show`.
+
+### Fixed
+
+- **`tow set` options, duplicates, booleans & comments:** Refuses mixing `--set` with `--add`/`--remove` on the same property, refuses empty `--remove name=`, deduplicates repeated `--set` values for `tags`/`category`, collapses dual duplicates like `["RAG", "rag"]`, fixes mixed-case YAML boolean parsing (`tRuE`), and refuses converting a scalar with an inline comment into a list.
+- **`tow dict` kebab check & merge dedup:** `dict rename` enforces ASCII kebab-case like `dict add`; merging into a tag already present in another case/NFC form (e.g. `[rag, RETRIEVAL]`) collapses to a single canonical tag.
+- **Unicode NFC/NFD parity & shared helpers:** Unified `foldTag` and single-read `readTagsWithHash` in `dictionaries.ts`, reused `OVERLAY_FILES`, replaced `setup.ts` `isSame` with `isSamePlace`, skipped hidden `.tow/` subdirs in `olderNames`, handled horizontal-rule legacy files in `addRules`, fixed `..notes.md` path checks, and preserved spaces in repository directory names.
+- **Project search & CLI flags:** `tow search` validates the project dictionary before attempting to merge the vault dictionary so project errors are reported accurately; `-h`/`--help` as an option value or after `--` no longer hijacks command execution.
+
+### Performance
+
+- **Batched Git checks in projects:** `tow set` and `tow check` now list tracked files once via `trackedSet()` instead of spawning Git per document, and `tow project init` checks ignore rules in a single `isAnyIgnored()` call.
+- **Concurrent-edit protection:** `tow set` in a project verifies `.tow/` files were not modified concurrently before writing.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.9.3...v0.9.4)
+
 ## 0.9.3 — 2026-12-29
 
 Built on `tag-ontology` 0.9.2.

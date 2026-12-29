@@ -23,6 +23,7 @@ function setUp(context: TestContext) {
 
 test('versions are compared as numbers', () => {
   assert.deepEqual(['0.10.0', '0.9.1', '0.9.0', '1.0.0'].sort(compareVersions), ['0.9.0', '0.9.1', '0.10.0', '1.0.0']);
+  assert.deepEqual(['1.2.1', '1.2', '1', '0.9'].sort(compareVersions), ['0.9', '1', '1.2', '1.2.1']);
 });
 
 test('install shows its plan, registers tow once, and uninstall removes it', context => {
@@ -110,6 +111,20 @@ test('the registered tow runs the newest plugin of any agent, also after an upda
   // The exit code is the program's, and a home folder that makes every .js file a module changes nothing.
   write(home, { 'package.json': { type: 'module' } });
   assert.equal(start([], { TOW_HOME: plugin(join(at, 'failing'), '0.1.0', 'process.exitCode = 3') }).code, 3);
+  // Relative env overrides are ignored; mismatched plugin names and symlinked tow.js are skipped.
+  const relHome = start([], { TOW_HOME: 'relative/path' });
+  assert.equal(relHome.code, 2);
+  assert.match(relHome.err, /must be an absolute path/);
+  assert.equal(start([], { CODEX_HOME: 'relative/codex', CLAUDE_CONFIG_DIR: 'relative/claude' }).out, '0.11.0 \n');
+  write(join(home, '.claude', CACHE, '9.9.9'), { 'plugin.json': { name: 'other', version: '9.9.9' }, 'scripts/tow.js': 'console.log("bad")' });
+  assert.equal(start([]).out, '0.11.0 \n');
+  if (!WINDOWS) {
+    const linked = write(join(home, '.claude', CACHE, '8.8.8'), { 'plugin.json': { name: 'tow', version: '8.8.8' } });
+    mkdirSync(join(linked, 'scripts'), { recursive: true });
+    const outside = write(join(at, 'outside'), { 'tow.js': 'console.log("evil")' });
+    symlinkSync(join(outside, 'tow.js'), join(linked, 'scripts/tow.js'));
+    assert.equal(start([]).out, '0.11.0 \n');
+  }
 });
 
 test('a real plugin runs through the registered tow', context => {

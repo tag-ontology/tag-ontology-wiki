@@ -17,7 +17,24 @@ import { searchEverywhere, type Request } from './search.ts';
 import { send } from './send.ts';
 import { changeOf, setInProject, setInVault, type Change } from './set.ts';
 import { connect, init, showConfig } from './setup.ts';
-import { lines } from './text.ts';
+import { lines, oneLine } from './text.ts';
+
+const VALUE_OPTIONS = new Set([
+  '--body', '--tags', '--about', '--title', '--where', '--path',
+  '--source', '--limit', '--offset',
+  '--add', '--remove', '--set',
+  '--scope', '--mode', '--exclude', '--agents',
+]);
+
+function wantsHelp(args: string[]): boolean {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === '--') return false;
+    if (arg === '--help' || arg === '-h') return true;
+    if (VALUE_OPTIONS.has(arg)) i++;
+  }
+  return false;
+}
 
 const plugin = ((): string => {
   for (let folder = dirname(fileURLToPath(import.meta.url)); folder !== dirname(folder); folder = dirname(folder)) {
@@ -128,7 +145,7 @@ function main(argv: string[]): number {
     return 0;
   }
   if (command === 'help' && Object.hasOwn(FORMER, args.join(' '))) return unknown(args);
-  const asked = command === 'help' ? args[0]! : args.some(arg => arg === '--help' || arg === '-h') ? command : undefined;
+  const asked = command === 'help' ? args[0]! : wantsHelp(args) ? command : undefined;
   if (asked !== undefined && Object.hasOwn(COMMAND_HELP, asked)) {
     process.stdout.write(COMMAND_HELP[asked]!);
     return 0;
@@ -205,6 +222,6 @@ try {
   process.exitCode = main(process.argv.slice(2));
 } catch (error) {
   const wrong = error instanceof VaultError || error instanceof SearchError || error instanceof Error && 'syscall' in error;
-  console.error(`tow: ${messageOf(error)}`);
+  console.error(`tow: ${messageOf(error).split('\n').map(line => oneLine(line, 500)).join('\n')}`);
   process.exitCode = wrong ? 2 : 70;
 }

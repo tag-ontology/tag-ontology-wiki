@@ -16,7 +16,7 @@
 
 Un plugin pour que votre agent utilise **vos** tags et vos catégories. Il tient un seul dictionnaire de tags, avec leurs autres noms et leur hiérarchie, propose des tags à partir de lui, retrouve les notes grâce à lui et modifie le frontmatter sans toucher un mot de la note. Il fonctionne dans votre coffre Obsidian et depuis n'importe quel projet de développement, dans Claude Code, Codex et Google Antigravity.
 
-> **Version :** 0.9.3.
+> **Version :** 0.9.4.
 
 ## Pourquoi TOW ?
 
@@ -160,7 +160,7 @@ La recherche est possible sans enregistrer le projet ni disposer de dictionnaire
 
 Les agents exécutent `tow`. `tow-setup` l'enregistre une fois ; il exécute ensuite toujours le plugin installé, si bien que mettre à jour le plugin met à jour la commande. `tow install` installe aussi TOW dans vos autres agents et `tow update` le met à jour dans tous ; les deux affichent leur plan tant que vous n'ajoutez pas `--apply`. Sans enregistrement, `node <plugin>/scripts/tow.js` fait la même chose. `tow help` liste les commandes. Exécutez les commandes de projet depuis le projet ; pour désigner un coffre, utilisez `--root <vault>`.
 
-Ni TOW 0.9.3 ni `tag-ontology` 0.9.2 ne possèdent de commande `doctor`. Commencez par :
+Ni TOW 0.9.4 ni `tag-ontology` 0.10.0 ne possèdent de commande `doctor`. Commencez par :
 
 ```bash
 node --version

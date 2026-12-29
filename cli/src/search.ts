@@ -98,17 +98,27 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
       const own = readObject(join(place.home, PROJECT_DICTIONARY), true) as RawDictionary;
       entries = own;
       if (vault && cfg) {
+        let vaultRaw: RawDictionary | null = null;
         try {
           const ownFile = join(vault.root, cfg.tagDictionary!), file = isFile(ownFile) ? ownFile : findDictionary(vault.root);
           if (existsSync(file)) {
-            const vaultRaw = readObject(file, true) as RawDictionary;
-            const merged = joinTags(vaultRaw, own);
-            const issues = validate(merged, { names: 'obsidian', errorsOnly: true });
-            if (!isWellFormed(merged, issues) || issues.length) throw new Error(issues.map(item => item.message).join('; ') || 'invalid tag dictionary');
-            entries = merged;
+            const loaded = readObject(file, true) as RawDictionary;
+            const vaultIssues = validate(loaded, { names: 'obsidian', errorsOnly: true });
+            if (!isWellFormed(loaded, vaultIssues) || vaultIssues.length) {
+              throw new Error(vaultIssues.map(item => item.message).join('; ') || 'invalid tag dictionary');
+            }
+            vaultRaw = loaded;
           }
         } catch (error) {
           unavailable.push(`project: vault dictionary could not be used (${messageOf(error)}); searched with project dictionary only`);
+        }
+        if (vaultRaw !== null) {
+          const merged = joinTags(vaultRaw, own);
+          const issues = validate(merged, { names: 'obsidian', errorsOnly: true });
+          if (!isWellFormed(merged, issues) || issues.length) {
+            throw new ConfigError(issues.map(item => item.message).join('; ') || 'invalid tag dictionary');
+          }
+          entries = merged;
         }
       }
     } catch (error) {
