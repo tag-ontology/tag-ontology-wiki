@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { namesIn, place, WINDOWS, write } from './helpers.ts';
+import { git, namesIn, place, WINDOWS, write } from './helpers.ts';
 
 const TAGS = { rag: { description: 'RAG', broader: [] } }, NOTE = '---\ntags: [rag]\n---\nx\n';
 
@@ -282,5 +282,30 @@ test('folders in the settings are found by either form of their name', context =
   const loose = (text: string) => text.normalize('NFD');
   const { vault, ok } = setUp(context, { 'tow/config.json': { kind: 'vault', projects: loose('프로젝트'), projectArchive: loose('보관') }, 'tow/tag-dictionary.json': TAGS, '프로젝트/a.md': NOTE, '프로젝트/x/보관/b.md': NOTE });
   if (!existsSync(join(vault, loose('프로젝트')))) { context.skip('two names are two folders on this disk'); return; }
-  assert.match(ok('search', '--tags', 'rag'), /1 found[^]*프로젝트\/a\.md/);
+  const found = () => assert.match(ok('search', '--tags', 'rag'), /1 found[^]*프로젝트\/a\.md/);
+  found();
+  write(vault, { 'd.md': NOTE });
+  for (const [at, folder] of [loose('프로젝트'), '프로젝트'].entries()) ok('send', join(vault, 'd.md'), `${folder}/새${at}.md`, '--source', join(vault, 'd.md'));
+  // Git can hold the other form too.
+  git(vault, 'init', '-q');
+  git(vault, 'config', 'core.precomposeunicode', 'false');
+  git(vault, 'update-index', '--add', '--cacheinfo', `100644,${git(vault, 'hash-object', '-w', '프로젝트/a.md').trim()},${loose('프로젝트/a.md')}`);
+  found();
+});
+
+test('a note folder that is not there yet is made by its name in the settings', context => {
+  const { vault, ok, has } = setUp(context, { 'tow/config.json': { kind: 'vault', projects: '프로젝트' }, 'd.md': NOTE, 'tow/tag-dictionary.json': TAGS });
+  ok('send', join(vault, 'd.md'), '프로젝트/a.md'.normalize('NFD'), '--source', join(vault, 'd.md'), '--apply');
+  assert.equal(has('프로젝트/a.md'), true);
+});
+
+test('an older vault keeps its dictionary, named in the settings in another form', context => {
+  const loose = (text: string) => text.normalize('NFD');
+  for (const [set, disk] of [['사전', loose('사전')], [loose('사전'), '사전']]) {
+    const { vault, ok, file } = setUp(context, { '.tow/config.json': { kind: 'vault', tagDictionary: `.tow/${set}.json` }, [`.tow/${disk}.json`]: TAGS, '01_Projects/a.md': NOTE });
+    if (!existsSync(join(vault, `.tow/${set}.json`))) { context.skip('two names are two files on this disk'); return; }
+    ok('init', '--apply');
+    assert.equal(JSON.parse(file('tow/config.json')).tagDictionary, 'tow/사전.json');
+    assert.match(ok('search', '--tags', 'rag'), /1 found/);
+  }
 });

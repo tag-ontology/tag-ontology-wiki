@@ -1,6 +1,7 @@
 // `tow send`: a new vault note from a draft, never over an existing one.
-import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
+import { plainPath } from 'tag-ontology/vault';
 import { checkDraft } from './set.ts';
 import { ConfigError, isInside, messageOf, readConfig, type Vault } from './places.ts';
 
@@ -22,7 +23,9 @@ export function bodyOf(content: Buffer): Buffer {
 
 export function send(vault: Vault, draft: string, dest: string, source: string, transformed: boolean, apply: boolean): number {
   const cfg = readConfig(vault), folders = NOTE_FOLDERS.map(key => cfg[key]!);
-  const parts = dest.split(process.platform === 'win32' ? /[\\/]/ : '/').filter(part => part && part !== '.');
+  const parts = plainPath(vault.root, dest.split(process.platform === 'win32' ? /[\\/]/ : '/').filter(part => part && part !== '.').join('/')).split('/');
+  // A folder that isn't there yet gets its name from the settings.
+  if (!existsSync(join(vault.root, parts[0]!))) parts[0] = folders.find(name => name.normalize('NFC') === parts[0]!.normalize('NFC')) ?? parts[0]!;
   if (isAbsolute(dest) || parts.length < 2 || !folders.includes(parts[0]!) || !dest.endsWith('.md') || parts.some(part => part.startsWith('.'))) {
     throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(', ')}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
   }

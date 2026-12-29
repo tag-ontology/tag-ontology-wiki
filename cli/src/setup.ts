@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { serialize, type RawDictionary } from 'tag-ontology';
 import { categoriesIn } from './dictionaries.ts';
-import { createFile, PARA, replaceFile, settingsFile, userVault, VAULT_DEFAULTS, vaultLayout } from 'tag-ontology/vault';
+import { createFile, PARA, plainName, plainPath, replaceFile, settingsFile, userVault, VAULT_DEFAULTS, vaultLayout } from 'tag-ontology/vault';
 import { vaultScope } from './files.ts';
 import { bodyOf } from './send.ts';
 import { requireInside } from './set.ts';
@@ -204,12 +204,12 @@ function stopIfHidden(root: string, files: Map<string, File>, now: Config, confi
 
 // TOW 0.5.0 kept its files in .tow/, which Obsidian Sync leaves out.
 function copyDotFolder(root: string, settings: Json, files: Map<string, File>): void {
-  for (const [key, value] of Object.entries(settings)) if (typeof value === 'string') settings[key] = value.replace(/^\.tow(?=\/|$)/, 'tow');
+  for (const [key, value] of Object.entries(settings)) if (typeof value === 'string') settings[key] = plainPath(root, value).replace(/^\.tow(?=\/|$)/, 'tow');
   const visit = (folder: string): void => {
     for (const entry of readdirSync(join(root, folder), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
       // What macOS keeps beside each file on a USB disk.
       if (entry.name.startsWith('._')) continue;
-      const path = `${folder}/${entry.name}`;
+      const path = `${folder}/${plainName(join(root, folder), entry.name)}`;
       if (entry.isDirectory()) visit(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
       // A dictionary without entries has nothing to copy.

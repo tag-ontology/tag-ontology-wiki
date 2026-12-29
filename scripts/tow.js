@@ -17171,7 +17171,8 @@ function vaultFiles(root, cfg) {
   };
   const check = git(root, "rev-parse", "--is-inside-work-tree");
   if (check?.ok && check.out.trim() === "true") {
-    const listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...folders);
+    const where = folders.some((name) => /[^\x00-\x7f]/.test(name)) ? ["."] : folders;
+    const listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...where);
     if (listed?.ok) return [...new Set(names(root, listed.out).filter(visible))].sort(byCodeUnit2);
   }
   if (insideGit(root)) return null;
@@ -18083,7 +18084,7 @@ function searchEverywhere(request, vault, project) {
 }
 
 // src/send.ts
-import { closeSync as closeSync2, lstatSync as lstatSync6, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync9, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { closeSync as closeSync2, existsSync as existsSync10, lstatSync as lstatSync6, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync9, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { dirname as dirname7, isAbsolute as isAbsolute6, join as join16 } from "node:path";
 var NOTE_FOLDERS = ["projects", "areas", "resources", "inbox"];
 function bodyOf(content) {
@@ -18099,7 +18100,8 @@ function bodyOf(content) {
 }
 function send(vault, draft, dest, source, transformed, apply2) {
   const cfg = readConfig(vault), folders = NOTE_FOLDERS.map((key) => cfg[key]);
-  const parts3 = dest.split(process.platform === "win32" ? /[\\/]/ : "/").filter((part) => part && part !== ".");
+  const parts3 = plainPath(vault.root, dest.split(process.platform === "win32" ? /[\\/]/ : "/").filter((part) => part && part !== ".").join("/")).split("/");
+  if (!existsSync10(join16(vault.root, parts3[0]))) parts3[0] = folders.find((name) => name.normalize("NFC") === parts3[0].normalize("NFC")) ?? parts3[0];
   if (isAbsolute6(dest) || parts3.length < 2 || !folders.includes(parts3[0]) || !dest.endsWith(".md") || parts3.some((part) => part.startsWith("."))) {
     throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(", ")}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
   }
@@ -18333,11 +18335,11 @@ function stopIfHidden(root, files, now, config, raw, chosen2) {
   }
 }
 function copyDotFolder(root, settings, files) {
-  for (const [key, value] of Object.entries(settings)) if (typeof value === "string") settings[key] = value.replace(/^\.tow(?=\/|$)/, "tow");
+  for (const [key, value] of Object.entries(settings)) if (typeof value === "string") settings[key] = plainPath(root, value).replace(/^\.tow(?=\/|$)/, "tow");
   const visit2 = (folder2) => {
     for (const entry of readdirSync6(join17(root, folder2), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (entry.name.startsWith("._")) continue;
-      const path = `${folder2}/${entry.name}`;
+      const path = `${folder2}/${plainName(join17(root, folder2), entry.name)}`;
       if (entry.isDirectory()) visit2(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
       else if (path !== ".tow/config.json" && !(path.endsWith(".json") && !hasEntries(path, textIn(root, path)))) {

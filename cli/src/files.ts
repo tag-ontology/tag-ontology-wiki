@@ -44,7 +44,9 @@ export function vaultFiles(root: string, cfg: Config): string[] | null {
   };
   const check = git(root, 'rev-parse', '--is-inside-work-tree');
   if (check?.ok && check.out.trim() === 'true') {
-    const listed = git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...folders);
+    // Git can hold Korean or accented names in another form than the settings, so it is asked for all, and `visible` chooses.
+    const where = folders.some(name => /[^\x00-\x7f]/.test(name)) ? ['.'] : folders;
+    const listed = git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...where);
     if (listed?.ok) return [...new Set(names(root, listed.out).filter(visible))].sort(byCodeUnit);
   }
   if (insideGit(root)) return null;
