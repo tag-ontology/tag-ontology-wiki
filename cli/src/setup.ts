@@ -148,7 +148,11 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   if (sources.length) {
     console.log(`The old files stay as they are, and TOW ${apply ? 'no longer reads' : 'would no longer read'} them: ${sources.join(', ')}. They can be deleted once every device has the Tag Ontology plugin 0.10.1 or later${other === null ? '' : ', with its setting changed'}.`);
   }
-  if (!apply) console.log('Nothing was changed. Add --apply to do this.');
+  if (!apply) {
+    console.log(isInside(vault.root, cwd)
+      ? 'Nothing was changed. Add --apply to do this.'
+      : `Nothing was changed. Run this inside ${root} with --apply to do this.`);
+  }
   return 0;
 }
 

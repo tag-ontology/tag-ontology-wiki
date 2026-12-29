@@ -18,7 +18,7 @@ Run `tow` by its name, for example `tow config`; `tow help <command>` lists a co
 2. **Choose the place** from `tow config`: a note about the project goes below the `projects` folder, general knowledge below `resources`, something of an area below `areas`, and an unclear case into the `inbox`. `tow send` accepts only these four folders. When the user wants another one, offer to change the setting with `tow-setup`; don't write the note with file tools.
 3. **Draft the frontmatter** in the form the vault already uses, or none. Note where the text comes from: repository, path and commit. Look tags up with `tow search-tags <words>`, and use the dictionary's names. Mark new tags as new, with a description and a broader tag. When the source has frontmatter of its own, ask which properties to take over; it never goes into the text.
 4. **Propose one table**: source, place, file name, frontmatter, new tags. Wait for one answer. Write no file before it.
-5. **Send.** Register agreed new tags with `tow dict add <tag> --source vault --set description="…" --add broader=<tag> --apply`. Write the draft and the exact selected text to two scratch files outside the project's tracked files, then:
+5. **Send.** Register agreed new tags with `tow dict add <tag> --source vault --set description="…" --add broader=<tag> --apply`. Write the draft and the exact selected text to two scratch files outside the project's tracked files (start the selected text on the line right after the closing `---`, with no extra blank line, because `tow send` compares the bytes after `---` with `--source`), then:
 
    ```bash
    tow send <draft> "<folder>/<name>.md" --source <selected text>          # shows the plan

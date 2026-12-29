@@ -65,11 +65,11 @@ export function requireInside(vault: Vault, cwd: string, command: string): void 
   if (!isInside(vault.root, cwd)) throw new ConfigError(`${command} changes the vault; run it inside ${vault.root}`);
 }
 
-export function rulesOf(vault: Vault): Rules & { unchecked: string[] } {
+export function rulesOf(vault: Vault, { inside = true }: { inside?: boolean } = {}): Rules & { unchecked: string[] } {
   const cfg = readConfig(vault), tags = vaultTags(vault, cfg), categories = readCategories(vault, cfg);
   return {
-    tag: given => tags ? knownTag(tags, given) : freeTag(given),
-    category: value => categories ? knownCategory(categories, value) : value,
+    tag: given => tags ? knownTag(tags, given, inside ? undefined : '--source vault') : freeTag(given),
+    category: value => categories ? knownCategory(categories, value, inside ? undefined : vault.root) : value,
     unchecked: tags ? [] : ['tags'],
   };
 }
@@ -119,8 +119,8 @@ export function setInProject(project: Project, vault: RawDictionary | null, cwd:
 }
 
 // A note that is sent to the vault has only tags and categories that the vault knows, by their own names.
-export function checkDraft(vault: Vault, text: string): void {
-  const { frontmatter, error } = readFrontmatter(text), rules = rulesOf(vault);
+export function checkDraft(vault: Vault, text: string, cwd = process.cwd()): void {
+  const { frontmatter, error } = readFrontmatter(text), rules = rulesOf(vault, { inside: isInside(vault.root, cwd) });
   if (error) throw new ConfigError(`the draft's frontmatter can't be read: ${error}`);
   for (const [name, known] of [['tags', rules.tag], ['category', rules.category]] as const) {
     for (const item of itemsOf(frontmatter, name)) {

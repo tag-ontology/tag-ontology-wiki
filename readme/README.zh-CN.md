@@ -16,7 +16,7 @@
 
 让智能体使用**你自己的**标签和类别的插件。它维护一部标签词典，记录每个标签的别名和层级；从中推荐标签，借助它查找笔记，并在不改动正文一个字的前提下修改 frontmatter。可在 Obsidian vault 中使用，也可在任何编码项目中使用，支持 Claude Code、Codex 和 Google Antigravity。
 
-> **版本：** 0.9.1。
+> **版本：** 0.9.2。
 
 ## 为什么创建 TOW？
 
@@ -159,7 +159,7 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 智能体使用 `tow` 命令。通过 `tow-setup` 注册一次后，它始终运行已安装的插件，因此更新插件就会更新命令。`tow install` 还会把 TOW 安装到你的其他智能体，`tow update` 会更新所有智能体中的 TOW；在加上 `--apply` 之前，两者都只显示计划。不注册也可以用 `node <plugin>/scripts/tow.js` 完成同样的操作。`tow help` 列出所有命令。项目命令在项目中运行；指定 vault 时使用 `--root <vault>`。
 
-TOW 0.9.1 和 `tag-ontology` 0.9.1 均没有 `doctor` 命令。先运行：
+TOW 0.9.2 和 `tag-ontology` 0.9.1 均没有 `doctor` 命令。先运行：
 
 ```bash
 node --version

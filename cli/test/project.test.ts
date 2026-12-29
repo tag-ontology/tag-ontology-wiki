@@ -202,9 +202,35 @@ test('send does not follow a link out of the vault', { skip: WINDOWS }, context 
 });
 
 test('a project with broken settings is told so', context => {
-  const { project, no } = setUp(context);
+  const { project, tow, no } = setUp(context);
   write(project, { '.tow/config.json': '{"kind": "project",' });
   no(['project', 'files'], /can't read .*config\.json/);
+  write(project, { '.tow/config.json': { exclude: ['dist'] } });
+  no(['project', 'files'], /expected kind "project"/);
+  no(['set', 'a.md', '--add', 'tags=ai'], /expected kind "project"/);
+  no(['check'], /expected kind "project"/);
+  no(['dict', 'add', 'own', '--set', 'description=d'], /expected kind "project"/);
+  writeFileSync(join(project, '.tow/config.json'), '\ufeff{"kind": "project"}');
+  no(['project', 'files'], /byte order mark \(BOM\)/);
+  if (!WINDOWS) {
+    renameSync(join(project, '.tow/config.json'), join(project, '.tow/gone.json'));
+    symlinkSync(join(project, '.tow/missing.json'), join(project, '.tow/config.json'));
+    no(['project', 'files'], /broken link/);
+    no(['set', 'a.md', '--add', 'tags=ai'], /broken link/);
+    no(['check'], /broken link/);
+    no(['dict', 'add', 'own', '--set', 'description=d'], /broken link/);
+    assert.match(tow(project, ['search', '--body', 'x']).out, /not searched: project: .*broken link/);
+  }
+});
+
+test('project init with --root refuses a plain non-vault folder', context => {
+  const { at, project, tow } = setUp(context);
+  const plain = join(at, 'plain-dir');
+  mkdirSync(plain);
+  const { code, err } = tow(project, ['--root', plain, 'project', 'init', '--mode', 'local', '--apply']);
+  assert.equal(code, 2);
+  assert.match(err, /not a TOW vault yet/);
+  assert.equal(existsSync(join(project, '.tow/config.json')), false);
 });
 
 test('project init with --root refuses a broken vault', context => {
