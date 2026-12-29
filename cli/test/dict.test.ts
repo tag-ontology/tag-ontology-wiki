@@ -35,6 +35,8 @@ test('add shows the entry, and writes it with --apply', context => {
   assert.match(no(['dict', 'add', 'x']), /say what x means/);
   assert.match(no(['dict', 'add', 'x', '--set', 'description=x', '--add', 'broader=nope']), /nope is not in the tag dictionary/);
   assert.match(ok(['dict', 'show', '가상 문서']), /^hyde\n[^]*broader: rag/);
+  assert.match(ok(['dict', 'add', 'top-preview', '--set', 'description=Top']), /top-preview would be a top-level tag; --add broader=/);
+  assert.match(ok(['dict', 'add', 'top-applied', '--set', 'description=Top', '--apply']), /top-applied is a top-level tag; tow dict edit top-applied --add broader=/);
 });
 
 test('edit changes the named fields, and refuses a cycle', context => {
@@ -146,12 +148,27 @@ test('check reports what does not fit the dictionaries, and no fixed values', co
   assert.match(tow(vault, ['check', 'sub']).out, /in 1 note\(s\)/);
   assert.deepEqual((JSON.parse(tow(vault, ['check', '--json', 'ok.md']).out) as { broaderWithNarrower: unknown[] }).broaderWithNarrower, [{ path: 'ok.md', tag: 'ai', narrower: ['rag'] }]);
   assert.equal(tow(vault, ['check', 'no.md']).code, 2);
+  write(vault, { 'inline.md': '---\ntags: [rag]\n---\nBody has #Retrieval-Augmented-Generation and #draft.\n', 'both.md': '---\ntags: [Retrieval-Augmented-Generation, draft]\n---\nBody also has #Retrieval-Augmented-Generation and #draft.\n' });
+  const inline = tow(vault, ['check', 'inline.md']);
+  assert.equal(inline.code, 1);
+  assert.match(inline.out, /^not in the dictionary: draft, in inline\.md \(in text\)$/m);
+  assert.match(inline.out, /^alias: Retrieval-Augmented-Generation is rag in the dictionary, in inline\.md \(in text\)$/m);
+  assert.match(inline.out, /^Tags marked \(in text\) are #tags in note text, not frontmatter; tow set changes frontmatter only\.$/m);
+  const inlineJson = JSON.parse(tow(vault, ['check', '--json', 'inline.md']).out) as { unregistered: { tag: string; inText?: string[] }[]; aliases: { tag: string; inText?: boolean }[] };
+  assert.deepEqual(inlineJson.unregistered.find(item => item.tag === 'draft')?.inText, ['inline.md']);
+  assert.equal(inlineJson.aliases[0]?.inText, true);
+  const both = tow(vault, ['check', 'both.md']);
+  assert.equal(both.code, 1);
+  assert.doesNotMatch(both.out, /\(in text\)|Tags marked/);
+  const bothJson = JSON.parse(tow(vault, ['check', '--json', 'both.md']).out) as { unregistered: { tag: string; inText?: string[] }[]; aliases: { tag: string; inText?: boolean }[] };
+  assert.equal(bothJson.unregistered.find(item => item.tag === 'draft')?.inText, undefined);
+  assert.equal(bothJson.aliases[0]?.inText, undefined);
   rmSync(join(vault, 'tow/category-dictionary.json'));
   assert.doesNotMatch(tow(vault, ['check']).out, /category/);
 });
 
 test('a category is registered through dict too', context => {
-  const { vault, ok, no, file } = setUp(context);
+  const { vault, project, ok, no, file } = setUp(context);
   assert.match(no(['dict', 'category', 'ai/rag', 'x']), /there is no category dictionary/);
   write(vault, { 'tow/category-dictionary.json': {} });
   assert.match(ok(['dict', 'category', 'ai/rag', 'x']), /would add/);
@@ -162,6 +179,9 @@ test('a category is registered through dict too', context => {
   assert.match(no(['dict', 'category', '한글', 'x', '--apply']), /already in/);
   for (const wrong of ['a b', '/a', 'a/', 'a//b', '`a`']) assert.match(no(['dict', 'category', wrong, 'x', '--apply']), /is not a category/);
   assert.match(no(['dict', 'category', 'a']), /needs a value/);
+  assert.match(no(['dict', 'category', 'dev', 'Dev'], project), /run it inside/);
+  assert.match(no(['dict', 'category', 'dev', 'Dev', '--source', 'project']), /vault only/);
+  assert.match(ok(['dict', 'category', 'dev', 'Dev', '--source', 'vault']), /would add "dev": Dev/);
 });
 
 test('a rename that fails halfway puts everything back', { skip: WINDOWS || process.getuid?.() === 0 }, context => {

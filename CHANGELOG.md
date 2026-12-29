@@ -4,6 +4,19 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.9.2 — 2026-12-29
+
+### Fixed
+
+- **Broken project settings:** A `.tow/config.json` without `"kind": "project"` no longer tells you to run `tow project init`; it now reports `expected kind "project"`. Broken symlinks report `broken link`, and UTF-8 byte order marks report the BOM error directly.
+- **`tow project init` with a non-vault `--root`:** Refuses a plain folder that is not yet a TOW vault (`not a TOW vault yet`) instead of initializing a project against it.
+- **`tow check` for inline `#tag` text:** Marks unregistered tags and aliases that appear only in note text with `(in text)` (and `inText` in `--json`) and explains that `tow set` changes frontmatter only, so agents do not try to remove body `#tags` with `tow set`.
+- **Preview and `--apply` consistency:** Outside a vault, `tow init` preview now tells you to run `--apply` inside the vault; `tow dict category` requires running inside the vault on preview too (accepts `--source vault` and rejects `--source project`); `tow dict add` prints `would be` on preview and `is` on `--apply` for top-level tags.
+- **`tow send` error hints from a project:** Suggests `tow dict add … --source vault` for unknown tags and `tow dict category inside <vault>` for unknown categories when sending from outside the vault.
+- **Help and skill guidance:** Clarified project limits in `tow help check`, vault-only scope in `tow help dict`, the no-extra-blank-line rule after `---` in `tow-send-vault`, and `(in text)` findings in `tow-frontmatter`.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.9.1...v0.9.2)
+
 ## 0.9.1 — 2026-12-29
 
 Works in vaults and projects on USB disks and network drives. Contains `tag-ontology` 0.9.1.

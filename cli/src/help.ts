@@ -49,8 +49,8 @@ Reports, and changes nothing: tags and categories that are not in the dictionari
 twice, frontmatter that can't be read, and errors of the tag dictionary. Without names it reads the search scope.
 --json also lists broader tags beside narrower ones and tags on no note, to look at.
 
-In a project it reports documents that changed or moved since they were tagged, unknown tags, and tags that the vault
-renamed since. Exit code 1 means that something was found.
+In a project it takes no note paths and no --json: it checks every tagged document and reports documents that changed or
+moved since they were tagged, unknown tags, and tags that the vault renamed since. Exit code 1 means that something was found.
 `,
   dict: `Usage: tow dict <action> [--source vault|project] [--apply]
 
@@ -63,7 +63,7 @@ The tag dictionary of the vault, or of the project you are in. Shows what it wou
   merge <tag> <into>    Joins two tags, also in the notes. The old name and its aliases become aliases (--no-alias: not)
   remove <tag>          Its narrower tags move up; notes keep the tag
   import <project>      Inside the vault: add the tags that only that project has
-  category <value> "<description>"   Register a category, in the vault's category dictionary
+  category <value> "<description>"   Register a category in the vault's category dictionary (run inside the vault; no project categories)
 
 Renaming and merging reach every note folder of the vault, also the inbox, but not what Git ignores. They change all
 of it or nothing. The text of notes is never changed: a #tag in it is reported and left. From a project, add --source vault registers a

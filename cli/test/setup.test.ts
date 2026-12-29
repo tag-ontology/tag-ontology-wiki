@@ -44,6 +44,9 @@ test('init --scope vault keeps the folders, and dictionaries come only when aske
 test('init writes only from inside the vault, and to places of the settings', context => {
   const { at, vault, tow, no, ok, has } = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault', tagDictionary: 'meta/t.json', categoryDictionary: 'meta/c.json' } });
   assert.match(tow(at, ['--root', vault, 'init', '--apply']).err, /run it inside/);
+  const outsidePreview = tow(at, ['--root', vault, 'init', '--dictionaries']);
+  assert.equal(outsidePreview.code, 0, outsidePreview.err);
+  assert.ok(outsidePreview.out.includes(`Nothing was changed. Run this inside ${vault} with --apply to do this.`));
   ok('init', '--dictionaries', '--apply');
   assert.equal(has('meta/t.json') && has('meta/c.json') && !has('tow/tag-dictionary.json'), true);
   write(vault, { 'tow/config.json': { kind: 'vault', tagDictionary: 'x/one', categoryDictionary: 'x/one' } });

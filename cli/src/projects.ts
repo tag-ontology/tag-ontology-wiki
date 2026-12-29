@@ -24,6 +24,7 @@ documents.local.json
 
 export function initProject({ root, home }: Project, vault: Vault, mode: Mode, exclude: string[], apply: boolean): number {
   if (findVault({ cwd: root, home: root, env: {}, root })!.layout !== 'plain') throw new ConfigError(`this folder is a vault, not a project: ${root}`);
+  if (vault.layout === 'plain') throw new ConfigError(`not a TOW vault yet: ${vault.root}; tow --root <vault> init sets it up`);
   if (isSamePlace(root, homedir())) throw new ConfigError('the home folder can\'t be a project');
   if (home !== root) throw new ConfigError(`this worktree already uses ${join(home, '.tow')}`);
   const folder = vault.layout === 'tow' ? 'tow' : vault.layout === 'dot' ? '.tow' : null;

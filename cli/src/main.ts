@@ -150,7 +150,10 @@ function main(argv: string[]): number {
   if (command === 'dict') {
     const [action, ...rest] = args;
     if (action === 'category') {
-      const { values, positionals } = parse(command, rest, { apply: { type: 'boolean' } }, true);
+      const { values, positionals } = parse(command, rest, { apply: { type: 'boolean' }, source: { type: 'string' } }, true);
+      if (values.source !== undefined && values.source !== 'vault') {
+        throw new ConfigError('categories belong to the vault only; omit --source or use --source vault');
+      }
       return addCategory(resolveVault(process.cwd(), root), process.cwd(), positionals, values.apply ?? false);
     }
     if (action === undefined || !DICT_ACTIONS.includes(action)) throw new ConfigError(`dict needs one of ${DICT_ACTIONS.join(', ')}, category\ntow help dict explains them`);
