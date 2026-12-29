@@ -16501,31 +16501,40 @@ function requireReadable(folder2) {
     return;
   for (const [name, files] of Object.entries(VAULT_FILES)) {
     const file = join5(folder2, name, "config.json");
+    const hasVaultFile = () => files.some((item) => isFile(join5(folder2, name, item)));
     let text2 = "";
+    let utf8 = true;
     let raw;
     let parseError;
     try {
-      text2 = readFileSync5(file, "utf8");
+      const bytes2 = readFileSync5(file);
+      try {
+        text2 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes2);
+      } catch {
+        utf8 = false;
+        text2 = bytes2.toString("utf8");
+      }
       raw = JSON.parse(text2);
     } catch (error) {
       parseError = error;
     }
     if (parseError === void 0) {
       const kind = isRecord(raw) ? raw.kind : void 0;
-      if (kind === "vault" || name === ".tow" && kind === "project")
+      if (kind === "vault" || name === ".tow" && (kind === "project" || kind === "user"))
         continue;
-      if (!files.some((item) => existsSync3(join5(folder2, name, item))))
+      if (!hasVaultFile())
         continue;
-      throw new SettingsError(`${file} is there but can't be read as the settings of a vault: kind: must be "vault"; correct it first`);
+      const problem2 = isRecord(raw) ? 'kind: must be "vault"' : "must be a JSON object";
+      throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${problem2}; correct it first`);
     }
     const code = parseError instanceof Error && "code" in parseError ? parseError.code : "";
     if (code === "ENOTDIR" || code === "EISDIR" || code === "ENOENT" && !lstatSync3(file, { throwIfNoEntry: false }))
       continue;
     const closed = (code === "EACCES" || code === "EPERM") && !existsSync3(file);
     const plain = text2.replaceAll("\0", "");
-    if (!closed && !/"kind"\s*:\s*"vault"/.test(plain) && !files.some((item) => existsSync3(join5(folder2, name, item))))
+    if (!closed && !/"kind"\s*:\s*"vault"/.test(plain) && !hasVaultFile())
       continue;
-    const why = text2.startsWith("\uFEFF") ? "it starts with a byte order mark (BOM); save it as UTF-8 without one" : text2.includes("\0") ? "it is not UTF-8 text; save it as UTF-8 first" : `${messageOf(parseError)}; correct it first`;
+    const why = text2.startsWith("\uFEFF") ? "it starts with a byte order mark (BOM); save it as UTF-8 without one" : !utf8 || text2.includes("\0") ? "it is not UTF-8 text; save it as UTF-8 first" : `${messageOf(parseError)}; correct it first`;
     throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${why}`, { cause: parseError });
   }
 }
