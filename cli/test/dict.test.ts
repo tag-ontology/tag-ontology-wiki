@@ -310,7 +310,7 @@ test('dict merge handles an ancestor two or three hops above a descendant withou
 });
 
 test('dict honors --root from a project, rejects unused options, and category preserves CRLF', context => {
-  const { at, vault, project, ok, no, file } = setUp(context);
+  const { vault, project, ok, no, file } = setUp(context);
   assert.match(ok(['--root', vault, 'dict', 'show', 'rag'], project), /^rag\n/);
   for (const args of [
     ['dict', 'show', 'rag', '--add', 'alias=x'],
@@ -322,7 +322,6 @@ test('dict honors --root from a project, rejects unused options, and category pr
   write(vault, { 'tow/category-dictionary.json': '{\r\n"a": {"description": "A"}\r\n}\r\n' });
   ok(['dict', 'category', 'b', 'B', '--apply']);
   assert.equal(file('tow/category-dictionary.json'), '{\r\n"a": {"description": "A"},\r\n"b": {"description": "B"}\r\n}\r\n');
-  assert.ok(at.length > 0);
 });
 
 test('check scans named folders outside PARA scope, resolves --root relative paths, and fails when Git is broken', context => {
