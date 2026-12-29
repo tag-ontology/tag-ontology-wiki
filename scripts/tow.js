@@ -16492,19 +16492,28 @@ function vaultLayout(folder2) {
     return "legacy";
   }
 }
+var VAULT_FILES = {
+  tow: ["tag-dictionary.json", "tags.md", "category-dictionary.json", "categories.md"],
+  ".tow": ["category-dictionary.json", "categories.md"]
+};
 function requireReadable(folder2) {
-  if (kindOf(join5(folder2, "tow")) === "vault" || isProject(folder2))
+  if (kindOf(join5(folder2, "tow")) === "vault")
     return;
-  for (const name of ["tow/config.json", ".tow/config.json"]) {
-    const file = join5(folder2, name);
+  for (const [name, files] of Object.entries(VAULT_FILES)) {
+    const file = join5(folder2, name, "config.json");
     let text2 = "";
     try {
       text2 = readFileSync5(file, "utf8");
       JSON.parse(text2);
     } catch (error) {
-      if (lstatSync3(file, { throwIfNoEntry: false })?.isDirectory() !== false || name === ".tow/config.json" && !/"kind"\s*:\s*"vault"/.test(text2))
+      const code = error instanceof Error && "code" in error ? error.code : "";
+      if (code === "ENOTDIR" || code === "EISDIR" || code === "ENOENT" && !lstatSync3(file, { throwIfNoEntry: false }))
         continue;
-      throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${messageOf(error)}; correct it first`, { cause: error });
+      const closed = (code === "EACCES" || code === "EPERM") && !existsSync3(file);
+      if (!closed && !/"kind"\s*:\s*"vault"/.test(text2) && !files.some((item) => existsSync3(join5(folder2, name, item))))
+        continue;
+      const why = text2.startsWith("\uFEFF") ? "it starts with a byte order mark (BOM); save it as UTF-8 without one" : `${messageOf(error)}; correct it first`;
+      throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${why}`, { cause: error });
     }
   }
 }
