@@ -326,3 +326,21 @@ test('a vault with broken settings never gives way to the connected one', contex
   }
   assert.deepEqual([namesIn(join(other, '01_Projects')), readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8')], [['a.md'], before]);
 });
+
+test('connect and missing-kind vault settings stop at tow/config.json', context => {
+  const { at, home, tow, vault, no } = setUp(context, { 'tow/config.json': { scope: 'vault' }, 'tow/tag-dictionary.json': TAGS, 'n.md': NOTE });
+  const other = write(join(at, 'other'), { 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': TAGS, '01_Projects/a.md': NOTE });
+  write(home, { '.tow/config.json': { kind: 'user', vault: other } });
+  const before = readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8');
+  for (const args of [['send', 'n.md', '01_Projects/new.md', '--source', 'n.md', '--apply'], ['dict', 'add', 'neu', '--set', 'description=x', '--source', 'vault', '--apply']]) {
+    const { code, err } = tow(vault, args);
+    assert.equal(code, 2, args.join(' '));
+    assert.match(err, /kind: must be "vault"/);
+    no(/kind: must be "vault"/, ...args);
+  }
+  assert.deepEqual([namesIn(join(other, '01_Projects')), readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8')], [['a.md'], before]);
+  const broken = write(join(at, 'broken'), { 'tow/config.json': '{"kind": "vault",', 'tow/tag-dictionary.json': TAGS });
+  const conn = tow(at, ['connect', broken]);
+  assert.equal(conn.code, 2);
+  assert.match(conn.err, /tow[\\/]config\.json is there but can't be read/);
+});

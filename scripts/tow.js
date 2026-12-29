@@ -16502,19 +16502,31 @@ function requireReadable(folder2) {
   for (const [name, files] of Object.entries(VAULT_FILES)) {
     const file = join5(folder2, name, "config.json");
     let text2 = "";
+    let raw;
+    let parseError;
     try {
       text2 = readFileSync5(file, "utf8");
-      JSON.parse(text2);
+      raw = JSON.parse(text2);
     } catch (error) {
-      const code = error instanceof Error && "code" in error ? error.code : "";
-      if (code === "ENOTDIR" || code === "EISDIR" || code === "ENOENT" && !lstatSync3(file, { throwIfNoEntry: false }))
-        continue;
-      const closed = (code === "EACCES" || code === "EPERM") && !existsSync3(file);
-      if (!closed && !/"kind"\s*:\s*"vault"/.test(text2) && !files.some((item) => existsSync3(join5(folder2, name, item))))
-        continue;
-      const why = text2.startsWith("\uFEFF") ? "it starts with a byte order mark (BOM); save it as UTF-8 without one" : `${messageOf(error)}; correct it first`;
-      throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${why}`, { cause: error });
+      parseError = error;
     }
+    if (parseError === void 0) {
+      const kind = isRecord(raw) ? raw.kind : void 0;
+      if (kind === "vault" || name === ".tow" && kind === "project")
+        continue;
+      if (!files.some((item) => existsSync3(join5(folder2, name, item))))
+        continue;
+      throw new SettingsError(`${file} is there but can't be read as the settings of a vault: kind: must be "vault"; correct it first`);
+    }
+    const code = parseError instanceof Error && "code" in parseError ? parseError.code : "";
+    if (code === "ENOTDIR" || code === "EISDIR" || code === "ENOENT" && !lstatSync3(file, { throwIfNoEntry: false }))
+      continue;
+    const closed = (code === "EACCES" || code === "EPERM") && !existsSync3(file);
+    const plain = text2.replaceAll("\0", "");
+    if (!closed && !/"kind"\s*:\s*"vault"/.test(plain) && !files.some((item) => existsSync3(join5(folder2, name, item))))
+      continue;
+    const why = text2.startsWith("\uFEFF") ? "it starts with a byte order mark (BOM); save it as UTF-8 without one" : text2.includes("\0") ? "it is not UTF-8 text; save it as UTF-8 first" : `${messageOf(parseError)}; correct it first`;
+    throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${why}`, { cause: parseError });
   }
 }
 var settingsFile = (layout) => ({ tow: "tow/config.json", dot: ".tow/config.json", legacy: "tow.json", plain: null })[layout];
@@ -17444,7 +17456,7 @@ documents.local.json
 `
 };
 function initProject({ root, home }, vault, mode, exclude, apply2) {
-  if (vaultLayout(root) !== "plain") throw new ConfigError(`this folder is a vault, not a project: ${root}`);
+  if (findVault({ cwd: root, home: root, env: {}, root }).layout !== "plain") throw new ConfigError(`this folder is a vault, not a project: ${root}`);
   if (isSamePlace(root, homedir3())) throw new ConfigError("the home folder can't be a project");
   if (home !== root) throw new ConfigError(`this worktree already uses ${join11(home, ".tow")}`);
   const folder2 = vault.layout === "tow" ? "tow" : vault.layout === "dot" ? ".tow" : null;
@@ -18209,7 +18221,9 @@ function connect(given, cwd, apply2) {
     return 0;
   }
   const root = expanded(given, cwd);
-  if (vaultLayout(root) === "plain") throw new ConfigError(`not a TOW vault yet: ${root}; tow --root <vault> init sets it up`);
+  if (!isFolder(root) || findVault({ cwd: root, home: root, env: {}, root }).layout === "plain") {
+    throw new ConfigError(`not a TOW vault yet: ${root}; tow --root <vault> init sets it up`);
+  }
   if (apply2) {
     const file = join17(homedir4(), ".tow", "config.json");
     mkdirSync4(dirname8(file), { recursive: true });

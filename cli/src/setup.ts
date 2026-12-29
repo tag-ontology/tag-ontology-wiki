@@ -4,11 +4,11 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { serialize, type RawDictionary } from 'tag-ontology';
 import { categoriesIn } from './dictionaries.ts';
-import { createFile, PARA, plainName, plainPath, replaceFile, settingsFile, userVault, VAULT_DEFAULTS, vaultLayout } from 'tag-ontology/vault';
+import { createFile, findVault, PARA, plainName, plainPath, replaceFile, settingsFile, userVault, VAULT_DEFAULTS } from 'tag-ontology/vault';
 import { vaultScope } from './files.ts';
 import { bodyOf } from './send.ts';
 import { requireInside } from './set.ts';
-import { ConfigError, expanded, isFile, isInside, isProject, messageOf, parseVaultSettings, readConfig, readObject, readText, realPlace, type Config, type Json, type Vault } from './places.ts';
+import { ConfigError, expanded, isFile, isFolder, isInside, isProject, messageOf, parseVaultSettings, readConfig, readObject, readText, realPlace, type Config, type Json, type Vault } from './places.ts';
 
 export function connect(given: string | undefined, cwd: string, apply: boolean): number {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault(homedir());
@@ -17,7 +17,9 @@ export function connect(given: string | undefined, cwd: string, apply: boolean):
     return 0;
   }
   const root = expanded(given, cwd);
-  if (vaultLayout(root) === 'plain') throw new ConfigError(`not a TOW vault yet: ${root}; tow --root <vault> init sets it up`);
+  if (!isFolder(root) || findVault({ cwd: root, home: root, env: {}, root })!.layout === 'plain') {
+    throw new ConfigError(`not a TOW vault yet: ${root}; tow --root <vault> init sets it up`);
+  }
   if (apply) {
     const file = join(homedir(), '.tow', 'config.json');
     mkdirSync(dirname(file), { recursive: true });

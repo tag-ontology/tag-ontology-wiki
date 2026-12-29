@@ -206,3 +206,12 @@ test('a project with broken settings is told so', context => {
   write(project, { '.tow/config.json': '{"kind": "project",' });
   no(['project', 'files'], /can't read .*config\.json/);
 });
+
+test('project init with --root refuses a broken vault', context => {
+  const { at, vault, tow } = setUp(context);
+  const broken = write(join(at, 'broken-vault'), { 'tow/config.json': '{"kind": "vault",', 'tow/tag-dictionary.json': TAGS });
+  const { code, err } = tow(broken, ['--root', vault, 'project', 'init', '--mode', 'local', '--apply']);
+  assert.equal(code, 2);
+  assert.match(err, /tow[\\/]config\.json is there but can't be read/);
+  assert.equal(existsSync(join(broken, '.tow/config.json')), false);
+});

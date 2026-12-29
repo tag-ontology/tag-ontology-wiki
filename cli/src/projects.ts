@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { serialize, validate, type RawDictionary } from 'tag-ontology';
 import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags, readEntries } from './dictionaries.ts';
-import { createFile, hasFile, isStoredPath, replaceFile, vaultLayout } from 'tag-ontology/vault';
+import { createFile, findVault, hasFile, isStoredPath, replaceFile } from 'tag-ontology/vault';
 import { gitTop, isIgnored, trackedFiles, visibleNotes } from './files.ts';
 import { ConfigError, isFile, isInside, isSamePlace, messageOf, readText, requireProject, type Project, type Vault } from './places.ts';
 
@@ -23,7 +23,7 @@ documents.local.json
 };
 
 export function initProject({ root, home }: Project, vault: Vault, mode: Mode, exclude: string[], apply: boolean): number {
-  if (vaultLayout(root) !== 'plain') throw new ConfigError(`this folder is a vault, not a project: ${root}`);
+  if (findVault({ cwd: root, home: root, env: {}, root })!.layout !== 'plain') throw new ConfigError(`this folder is a vault, not a project: ${root}`);
   if (isSamePlace(root, homedir())) throw new ConfigError('the home folder can\'t be a project');
   if (home !== root) throw new ConfigError(`this worktree already uses ${join(home, '.tow')}`);
   const folder = vault.layout === 'tow' ? 'tow' : vault.layout === 'dot' ? '.tow' : null;
