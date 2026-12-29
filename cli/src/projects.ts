@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { serialize, validate, type RawDictionary } from 'tag-ontology';
 import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags, readEntries } from './dictionaries.ts';
 import { createFile, findVault, hasFile, isStoredPath, replaceFile } from 'tag-ontology/vault';
-import { gitTop, isIgnored, trackedFiles, visibleNotes } from './files.ts';
-import { ConfigError, isFile, isInside, isSamePlace, messageOf, readText, requireProject, type Project, type Vault } from './places.ts';
+import { gitTop, isIgnored, plainFiles, projectFiles, projectIgnored, trackedFiles } from './files.ts';
+import { ConfigError, isFile, isInside, isSamePlace, messageOf, readText, realPlace, requireProject, type Project, type Vault } from './places.ts';
 
 export type Mode = 'local' | 'shared';
 
@@ -93,6 +93,7 @@ export function tagDocuments(project: Project, vault: RawDictionary | null, docu
     for (const entries of next) delete entries[path];
     if (!tags.length) continue;
     if (!hasFile(root, path)) throw new ConfigError(`there is no document with exactly this name: ${path}`);
+    if (realPlace(join(root, path)) !== join(realPlace(root), path)) throw new ConfigError(`${path} is or goes through a link`);
     // In a shared project, the tags of a document that is not in Git stay out of Git too.
     next[shared && !trackedFiles(root, path).length ? 1 : 0]![path] = { tags, sha256: digest(root, path) };
   }
@@ -137,18 +138,20 @@ export function projectFindings(project: Project, vault: RawDictionary | null): 
   const reports: { path: string; findings: string[]; lost?: string }[] = [];
   for (const [index, name] of DOCUMENTS.entries()) {
     for (const [path, entry] of Object.entries(readEntries(project, name))) {
-      if (typeof entry?.sha256 !== 'string' || !isDocument(root, path)) continue;
-      const exists = hasFile(root, path), findings: string[] = [];
+      if (!isDocument(root, path)) continue;
+      const exists = hasFile(root, path), sha256 = typeof entry?.sha256 === 'string' ? entry.sha256 : undefined, findings: string[] = [];
       if (shared && index === 0 && exists && !trackedFiles(root, path).length) findings.push(`local-entry-in-shared ${path}`);
       if (!exists) findings.push(`missing ${path}`);
-      else if (digest(root, path) !== entry.sha256) findings.push(`stale ${path}`);
-      reports.push({ path, findings, ...exists ? {} : { lost: entry.sha256 } });
+      else if (sha256 !== undefined && digest(root, path) !== sha256) findings.push(`stale ${path}`);
+      reports.push({ path, findings, ...!exists && sha256 !== undefined ? { lost: sha256 } : {} });
       for (const tag of tagsOf(entry)) if (!Object.hasOwn(own, tag) && !Object.hasOwn(vault ?? {}, tag)) findings.push(`unknown-tag ${path} ${tag}`);
     }
   }
   if (reports.some(report => report.lost !== undefined)) {
+    const { tracked, other } = projectFiles(project), ignored = projectIgnored(root);
+    const { files } = plainFiles(root, [...tracked, ...other.filter(path => !ignored.has(path))]);
     const found = new Map<string, string[]>();
-    for (const path of visibleNotes(root)) { const hash = digest(root, path); found.set(hash, [...found.get(hash) ?? [], path]); }
+    for (const path of files) { const hash = digest(root, path); found.set(hash, [...found.get(hash) ?? [], path]); }
     for (const { path, findings, lost } of reports) for (const other of found.get(lost ?? '') ?? []) if (other !== path) findings.push(`  moved? ${other}`);
   }
   return reports.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).flatMap(report => report.findings);

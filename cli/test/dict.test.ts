@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fs, { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -271,4 +271,82 @@ test('a project follows a vault rename that only changes the case', context => {
   assert.deepEqual(tags(project), { rag: { description: 'r', broader: [], aliases: ['our-name'] } });
   assert.deepEqual((JSON.parse(file('.tow/documents.json', project)) as Record<string, { tags: string[] }>)['docs/a.md']?.tags, ['rag']);
   assert.equal(tow(project, ['check'], { TOW_VAULT: vault }).code, 0);
+});
+
+test('dict edit resolves vault tags in a project without copying on remove, and dict import accepts worktrees and subdirectories', context => {
+  const { at, vault, project, tags, ok, no } = setUp(context);
+  ok(['dict', 'add', 'ours', '--set', 'description=ours', '--apply'], project);
+  assert.match(no(['dict', 'edit', 'ours', '--remove', 'broader=retrieval'], project), /ours has no broader retrieval/);
+  assert.equal(tags(project).retrieval, undefined);
+  ok(['dict', 'edit', 'ours', '--add', 'broader=search', '--apply'], project);
+  assert.deepEqual([tags(project).ours?.broader, Boolean(tags(project).search)], [['search'], true]);
+
+  git(project, 'add', 'docs');
+  git(project, 'commit', '-qm', 'init');
+  const tree = join(at, 'tree');
+  git(project, 'worktree', 'add', '-q', '--detach', tree);
+  ok(['dict', 'add', 'from-tree', '--set', 'description=t', '--apply'], tree);
+  ok(['dict', 'import', tree, '--apply'], vault);
+  assert.equal(tags()['from-tree']?.description, 't');
+  ok(['dict', 'add', 'from-sub', '--set', 'description=s', '--apply'], project);
+  ok(['dict', 'import', join(project, 'docs'), '--apply'], vault);
+  assert.equal(tags()['from-sub']?.description, 's');
+});
+
+test('dict merge handles an ancestor two or three hops above a descendant without a cycle', context => {
+  const { vault, tags, ok } = setUp(context);
+  ok(['dict', 'merge', 'ai', 'chunking', '--apply']);
+  assert.deepEqual([tags().ai, tags().rag?.broader, tags().chunking?.broader], [undefined, [], ['rag']]);
+  write(vault, {
+    'tow/tag-dictionary.json': {
+      r0: { description: '0', broader: [] },
+      r1: { description: '1', broader: ['r0'] },
+      r2: { description: '2', broader: ['r1'] },
+      r3: { description: '3', broader: ['r2'] },
+    },
+  });
+  ok(['dict', 'merge', 'r0', 'r3', '--apply']);
+  assert.deepEqual([tags().r0, tags().r1?.broader, tags().r2?.broader, tags().r3?.broader], [undefined, [], ['r1'], ['r2']]);
+});
+
+test('dict honors --root from a project, rejects unused options, and category preserves CRLF', context => {
+  const { vault, project, ok, no, file } = setUp(context);
+  assert.match(ok(['--root', vault, 'dict', 'show', 'rag'], project), /^rag\n/);
+  for (const args of [
+    ['dict', 'show', 'rag', '--add', 'alias=x'],
+    ['dict', 'remove', 'rag', '--no-alias'],
+    ['dict', 'show', 'rag', '--apply'],
+    ['dict', 'rename', 'rag', 'gg', '--set', 'description=x'],
+  ]) assert.match(no(args), /does not take|--no-alias is only/);
+
+  write(vault, { 'tow/category-dictionary.json': '{\r\n"a": {"description": "A"}\r\n}\r\n' });
+  ok(['dict', 'category', 'b', 'B', '--apply']);
+  assert.equal(file('tow/category-dictionary.json'), '{\r\n"a": {"description": "A"},\r\n"b": {"description": "B"}\r\n}\r\n');
+});
+
+test('check scans named folders outside PARA scope, resolves --root relative paths, and fails when Git is broken', context => {
+  const { at, vault, tow } = setUp(context);
+  write(vault, {
+    'tow/config.json': { kind: 'vault' },
+    '00_Inbox/in.md': '---\ntags: [unknown-tag]\n---\n',
+    '03_Resources/a.md': '---\ntags: [rag]\n---\n',
+  });
+  const inbox = tow(vault, ['check', '00_Inbox']);
+  assert.equal(inbox.code, 1);
+  assert.match(inbox.out, /not in the dictionary: unknown-tag.*00_Inbox\/in\.md/);
+
+  const outside = join(at, 'elsewhere');
+  mkdirSync(outside);
+  const rel = tow(outside, ['--root', vault, 'check', '03_Resources/a.md']);
+  assert.equal(rel.code, 0, rel.err);
+  assert.match(rel.out, /No problems in 1 note\(s\)/);
+  const escape = tow(outside, ['--root', vault, 'check', '../outside.md']);
+  assert.equal(escape.code, 2);
+  assert.match(escape.err, /\.\.\/outside\.md is outside the vault/);
+
+  git(vault, 'init', '-q');
+  write(vault, { '.git/config': '[broken' });
+  const broken = tow(vault, ['check', '03_Resources']);
+  assert.equal(broken.code, 2);
+  assert.match(broken.err, /git is missing or refused/);
 });

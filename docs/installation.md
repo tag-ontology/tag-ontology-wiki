@@ -55,7 +55,7 @@ Run the relevant command in your terminal:
 | Codex | `codex plugin list --json` | Use `$` or `/skills` and select `tow-query` |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-Confirm `tow`, version `0.9.2`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
+Confirm `tow`, version `0.9.3`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
 
 ## Configure the vault
 
@@ -171,7 +171,7 @@ tow --root "/absolute/path/to/vault" config
 tow --root "/absolute/path/to/vault" check
 ```
 
-`tow --version` prints `0.9.2`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
+`tow --version` prints `0.9.3`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
 
 | Check | Meaning |
 | --- | --- |
@@ -232,7 +232,7 @@ After updating, start a new host session and [confirm the plugin loaded](#confir
 | Missing dictionary / unexpected search results | Check vault targeting and scope; missing optional dictionaries do not block search. Preview selected dictionary setup with `tow init --dictionaries` |
 | `search scope is empty` warning or error | The default `para` scope found no PARA folder. Keep your layout with `"scope": "vault"` (`tow init --scope vault`, or the config file), or preview the PARA folders with `tow init` |
 | `tow` not found, or it names a missing program | See [Troubleshooting](troubleshooting.md#tow-is-not-found) |
-| `send destination must be … under a configured note folder` | `tow send` writes only under the folders named by `projects`, `areas`, `resources` and `inbox`, also with `"scope": "vault"`. To send into your own folder, set one of those keys to its name in the vault config |
+| `send needs a new .md path` | In a PARA vault, `tow send` writes only under `projects`, `areas`, `resources`, and `inbox`. In a `"scope": "vault"` vault, it accepts any non-hidden `.md` path outside `tow/` |
 | Host quota or permission denial | Resolve it in the host; keep approval scoped to the intended vault and command |
 
 The examples were checked with Claude Code 2.1.310, Codex CLI 0.159.2, and Antigravity CLI 1.4.12 on macOS. See [evaluation](evaluation.md) for synthetic-vault results and limits. Installation command references: [Claude Code](https://code.claude.com/docs/en/plugins/publish), [Codex](https://developers.openai.com/plugins/build/plugins), [Antigravity](https://antigravity.google/docs/plugins).

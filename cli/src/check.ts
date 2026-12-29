@@ -28,18 +28,27 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
   if (!given.length && !vaultScope(vault.root, cfg).length) {
     throw new ConfigError('the search scope is empty (no PARA folders), so no note was read; name notes or folders, or read every folder: ' + scopeFix(vault));
   }
-  const paths = vaultFiles(vault.root, cfg);
-  if (paths === null && !given.length) throw new ConfigError(GIT_UNAVAILABLE);
-  const wanted = given.map(path => pathFrom(vault.root, cwd, path));
-  // A folder means the notes of the search scope below it; a note is read because it was named.
-  const chosen = !given.length ? paths! : wanted.flatMap(path => {
-    if (path.startsWith('..')) throw new ConfigError(`${path} is outside the vault`);
-    if (!path.endsWith('.md') && !isFolder(join(vault.root, path))) throw new ConfigError(`${path} is not a note or a folder of the vault`);
-    return path.endsWith('.md') ? [path] : (paths ?? []).filter(item => path === '' || item.startsWith(`${path}/`));
-  });
+  const paths = given.length ? null : vaultFiles(vault.root, cfg);
+  if (!given.length && paths === null) throw new ConfigError(GIT_UNAVAILABLE);
+  const wanted = given.map(raw => ({ raw, path: pathFrom(vault.root, cwd, raw) }));
+  for (const { raw, path } of wanted) {
+    if (path.startsWith('..')) throw new ConfigError(`${raw} is outside the vault`);
+    if (!path.endsWith('.md') && !isFolder(join(vault.root, path))) throw new ConfigError(`${raw} is not a note or a folder of the vault`);
+  }
+  // A named folder scans non-ignored notes below it even outside the PARA search scope; a named note is read as given.
+  let chosen: string[];
+  if (!given.length) chosen = plainFiles(vault.root, paths!).files;
+  else {
+    const hasFolder = wanted.some(({ path }) => !path.endsWith('.md'));
+    const allPaths = hasFolder ? vaultFiles(vault.root, { ...cfg, scope: 'vault' }) : [];
+    if (allPaths === null) throw new ConfigError(GIT_UNAVAILABLE);
+    const expanded = wanted.flatMap(({ path }) => path.endsWith('.md') ? [] : allPaths.filter(item => path === '' || item.startsWith(`${path}/`)));
+    const direct = wanted.filter(({ path }) => path.endsWith('.md')).map(({ path }) => path);
+    chosen = [...new Set([...direct, ...expanded.length ? plainFiles(vault.root, expanded).files : []])];
+  }
   let read;
   try {
-    read = readNotes(vault.root, { paths: given.length ? chosen : plainFiles(vault.root, chosen).files });
+    read = readNotes(vault.root, { paths: chosen });
   } catch (error) {
     if (error instanceof PathError) throw new ConfigError(error.message);
     throw error;

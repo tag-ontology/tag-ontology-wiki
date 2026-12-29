@@ -246,3 +246,41 @@ test('searching writes nothing, and works where nothing can be written', { skip:
   assert.deepEqual((JSON.parse(stdout) as Result).sources.map(item => item.total), [1, 1]);
   assert.deepEqual(files(), before);
 });
+
+test('alias-tagged notes match canonical tag, broader tag, and =tag without ghost tags', context => {
+  const { vault, json } = setUp(context);
+  write(vault, {
+    'tow/tag-dictionary.json': {
+      ai: { description: 'AI', broader: [] },
+      rag: { description: 'RAG', aliases: ['retrieval-augmented-generation'], broader: ['ai'] },
+    },
+    'projects/alias.md': '---\ntags: [retrieval-augmented-generation]\n---\nword\n',
+  });
+  for (const query of ['rag', '=rag', 'ai']) {
+    assert.deepEqual(paths(json(vault, ['search', '--tags', query])), ['projects/alias.md'], query);
+  }
+  const tags = json(vault, ['search-tags']).sources[0]?.tags ?? [];
+  assert.equal(tags.find(item => item.tag === 'rag')?.documents, 1);
+  assert.equal(tags.find(item => item.tag === 'retrieval-augmented-generation'), undefined);
+});
+
+test('project search falls back to project dictionary when vault dictionary is broken or conflicts', context => {
+  const { at, vault, json } = setUp(context);
+  const folder = project(at, {
+    'tracked.md': 'word',
+    '.tow/tag-dictionary.json': { ranking: { description: 'k', broader: [] } },
+    '.tow/documents.json': { 'tracked.md': { tags: ['ranking'] } },
+  });
+  git(folder, 'init', '-q');
+  git(folder, 'add', 'tracked.md');
+
+  writeFileSync(join(vault, 'tow/tag-dictionary.json'), '{broken');
+  const broken = json(folder, ['--root', vault, 'search', '--tags', 'ranking', '--source', 'project']);
+  assert.deepEqual(paths(broken, 'project'), ['tracked.md']);
+  assert.match(broken.unavailable[0] ?? '', /^project: vault dictionary could not be used .*searched with project dictionary only$/);
+
+  write(vault, { 'tow/tag-dictionary.json': { a: { description: 'a', broader: ['b'] }, b: { description: 'b', broader: ['a'] } } });
+  const conflict = json(folder, ['--root', vault, 'search', '--tags', 'ranking', '--source', 'project']);
+  assert.deepEqual(paths(conflict, 'project'), ['tracked.md']);
+  assert.match(conflict.unavailable[0] ?? '', /^project: vault dictionary could not be used .*cycle/i);
+});

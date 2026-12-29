@@ -9,28 +9,42 @@ const NOTE_FOLDERS = ['projects', 'areas', 'resources', 'inbox'] as const;
 
 // The bytes after a leading frontmatter block, without reading the YAML or the Markdown.
 export function bodyOf(content: Buffer): Buffer {
+  const stripped = content.length >= 3 && content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf ? content.subarray(3) : content;
   // latin1 gives one character for each byte, so places in the text are places in the file.
-  const text = content.toString('latin1'), lines = text.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g)!;
-  const isMark = (line: string) => line.replace(/[\r\n]+$/, '') === '---';
-  if (!isMark(lines[0]!.replace(/^\xef\xbb\xbf/, ''))) return content;
+  const text = stripped.toString('latin1'), lines = text.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g)!;
+  const isOpen = (line: string) => /^---(?:\r\n|\r|\n)$/.test(line);
+  const isClose = (line: string) => line.replace(/[\r\n]+$/, '') === '---';
+  if (!isOpen(lines[0]!)) return stripped;
   let at = lines[0]!.length;
   for (const line of lines.slice(1)) {
     at += line.length;
-    if (isMark(line)) return content.subarray(at);
+    if (isClose(line)) return stripped.subarray(at);
   }
   throw new ConfigError("can't compare the text: the frontmatter has no closing --- line");
 }
 
 export function send(vault: Vault, draft: string, dest: string, source: string, transformed: boolean, apply: boolean): number {
   const cfg = readConfig(vault), folders = NOTE_FOLDERS.map(key => cfg[key]!);
-  const parts = plainPath(vault.root, dest.split(process.platform === 'win32' ? /[\\/]/ : '/').filter(part => part && part !== '.').join('/')).split('/');
-  // A folder that isn't there yet gets its name from the settings.
-  if (!existsSync(join(vault.root, parts[0]!))) parts[0] = folders.find(name => name.normalize('NFC') === parts[0]!.normalize('NFC')) ?? parts[0]!;
-  if (isAbsolute(dest) || parts.length < 2 || !folders.includes(parts[0]!) || !dest.endsWith('.md') || parts.some(part => part.startsWith('.'))) {
-    throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(', ')}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
+  const parts = plainPath(vault.root, dest.split(process.platform === 'win32' ? /[\\/]/ : '/').filter(part => part && part !== '.').join('/')).split('/').filter(Boolean);
+  let target: string, contained: () => boolean;
+  if (cfg.scope === 'vault') {
+    if (isAbsolute(dest) || !parts.length || !dest.endsWith('.md') || parts[0] === 'tow' || parts.some(part => part === '..' || part.startsWith('.'))) {
+      throw new ConfigError('send needs a new .md path inside the vault, outside tow/ and hidden folders');
+    }
+    target = join(vault.root, ...parts);
+    contained = () => parts.length >= 2
+      ? isInside(vault.root, join(vault.root, parts[0]!)) && isInside(join(vault.root, parts[0]!), target)
+      : isInside(vault.root, target);
+  } else {
+    // A folder that isn't there yet gets its name from the settings.
+    if (parts.length && !existsSync(join(vault.root, parts[0]!))) parts[0] = folders.find(name => name.normalize('NFC') === parts[0]!.normalize('NFC')) ?? parts[0]!;
+    if (isAbsolute(dest) || parts.length < 2 || !folders.includes(parts[0]!) || !dest.endsWith('.md') || parts.some(part => part.startsWith('.'))) {
+      throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(', ')}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
+    }
+    target = join(vault.root, ...parts);
+    const folder = join(vault.root, parts[0]!);
+    contained = () => isInside(vault.root, folder) && isInside(folder, target);
   }
-  const target = join(vault.root, ...parts), folder = join(vault.root, parts[0]!);
-  const contained = () => isInside(vault.root, folder) && isInside(folder, target);
   if (!contained()) throw new ConfigError(`${dest} leads out of its note folder`);
 
   const read = (path: string): Buffer => {

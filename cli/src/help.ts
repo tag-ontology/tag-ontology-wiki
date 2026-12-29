@@ -50,7 +50,8 @@ twice, frontmatter that can't be read, and errors of the tag dictionary. Without
 --json also lists broader tags beside narrower ones and tags on no note, to look at.
 
 In a project it takes no note paths and no --json: it checks every tagged document and reports documents that changed or
-moved since they were tagged, unknown tags, and tags that the vault renamed since. Exit code 1 means that something was found.
+moved since they were tagged, unknown tags, and tags that the vault renamed since. In a vault, naming a folder checks
+non-ignored notes below it even outside the PARA search scope. Exit code 1 means that something was found.
 `,
   dict: `Usage: tow dict <action> [--source vault|project] [--apply]
 
@@ -75,7 +76,7 @@ Finds notes in the vault and the current project that meet every condition. Read
 
 Conditions, at least one:
   --body <words>        Words in the title and text, best matches first; '"a phrase"' as written
-  --tags <condition>    Tags with AND, OR, NOT and ( ). A tag brings its aliases and narrower tags; =tag is that tag alone
+  --tags <condition>    Tags with AND, OR, NOT and ( ). A tag brings its aliases and narrower tags; =tag is that tag and its aliases without narrower tags
   --about <words>       Words in the title and description
   --title <words>       Words the title or file name must have
   --where <name=value>  Any frontmatter property, or name!=value; also finds values below it (dev finds dev/git); repeatable
@@ -115,7 +116,8 @@ Tag documents with tow set, and look for changed ones with tow check.
   send: `Usage: tow send <draft> <path in the vault> --source <file> [--transformed] [--apply]
 
 Creates a new note in the vault from a draft with frontmatter. Shows what it would do until you add --apply, and never
-writes over a note. The path starts with a note folder of the vault, such as 03_Resources/RAG.md.
+writes over a note. In a PARA vault, the path starts with a note folder such as 03_Resources/RAG.md; in a scope: "vault"
+vault, any non-hidden .md path outside tow/ is allowed.
 
   --source <file>  The original. The draft's text must be the same, byte for byte
   --transformed    Allow another text, when the user asked for a change

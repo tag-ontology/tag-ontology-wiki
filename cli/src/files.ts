@@ -32,7 +32,13 @@ function walk(root: string, enter: (path: string) => boolean): string[] {
   return found;
 }
 
-export const visibleNotes = (root: string): string[] => walk(root, () => true).sort(byCodeUnit);
+// Paths that Git ignores in a project; empty when the project is not in Git.
+export function projectIgnored(root: string): Set<string> {
+  if (gitTop(root) === null) return new Set();
+  const listed = git(root, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard');
+  if (!listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
+  return new Set(names(root, listed.out));
+}
 
 // null when Git's ignore rules can't be known, so that no private note is read.
 export function vaultFiles(root: string, cfg: Config): string[] | null {
@@ -128,10 +134,7 @@ export function trackedFiles(root: string, path: string): string[] {
 
 // `tow project files`: names only, with their Git status, so that the user can choose what may be read.
 export function listProject(project: Project): number {
-  const { tracked, other } = projectFiles(project), inGit = gitTop(project.root) !== null;
-  const listed = inGit ? git(project.root, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard') : null;
-  if (inGit && !listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
-  const ignored = new Set(names(project.root, listed?.out ?? ''));
+  const { tracked, other } = projectFiles(project), ignored = projectIgnored(project.root);
   for (const path of tracked) console.log(`tracked ${path}`);
   for (const path of other) if (!ignored.has(path)) console.log(`untracked ${path}`);
   for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);

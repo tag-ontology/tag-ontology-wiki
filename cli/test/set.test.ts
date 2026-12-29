@@ -192,3 +192,37 @@ test('sending to the vault checks tags and categories by its dictionaries', cont
   writeFileSync(join(vault, 'tow/tag-dictionary.json'), '{');
   assert.match(send('tags: [rag]', 'o').err, /has errors/);
 });
+
+test('scalarText keeps ambiguous scalars quoted while keeping real numbers and booleans plain', () => {
+  for (const value of ['1 # hi', 'true # ok', '.nan', '.inf', '0x10']) {
+    const out = setProperty('---\ntitle: t\n---\n', 'note', { scalar: value });
+    assert.equal(readFrontmatter(out).frontmatter?.note, value, value);
+    assert.equal(typeof readFrontmatter(out).frontmatter?.note, 'string', value);
+  }
+  for (const [value, expected] of [['7', 7], ['-3.5', -3.5], ['true', true], ['false', false]] as const) {
+    const out = setProperty('---\ntitle: t\n---\n', 'note', { scalar: value });
+    assert.equal(readFrontmatter(out).frontmatter?.note, expected, value);
+  }
+});
+
+test('set canonicalizes tag casing and stray #, writes scalar undefined/null, and honors --root', context => {
+  const { at, vault, note, read, set, tow } = setUp(context);
+  note('---\ntags:\n  - "RAG"\n  - "#rag"\n---\nbody\n');
+  assert.equal(set(['a.md', '--add', 'tags=rag', '--apply']).code, 0);
+  assert.equal(read(), '---\ntags:\n  - "rag"\n---\nbody\n');
+
+  note('---\ntags: ["RAG"]\nempty:\n---\nbody\n');
+  assert.equal(set(['a.md', '--set', 'tags=rag', '--set', 'status=undefined', '--set', 'empty=null', '--apply']).code, 0);
+  assert.equal(read(), '---\ntags: ["rag"]\nempty: "null"\nstatus: undefined\n---\nbody\n');
+
+  const project = write(join(at, 'project'), { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': TAGS, '.tow/documents.json': {}, 'a.md': 'text\n' });
+  git(project, 'init', '-q');
+  git(project, 'add', 'a.md');
+  write(project, { '.tow/documents.json': { 'a.md': { tags: ['RAG'] } } });
+  assert.equal(tow(project, ['set', 'a.md', '--add', 'tags=rag', '--apply']).code, 0);
+  assert.deepEqual((JSON.parse(readFileSync(join(project, '.tow/documents.json'), 'utf8')) as Record<string, { tags: string[] }>)['a.md']?.tags, ['rag']);
+
+  const routed = tow(project, ['--root', vault, 'set', 'a.md', '--add', 'tags=llm', '--apply']);
+  assert.equal(routed.code, 2);
+  assert.match(routed.err, /run it inside/);
+});

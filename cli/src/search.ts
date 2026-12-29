@@ -95,10 +95,22 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
       const chosen = other.filter(path => tagged.has(path));
       paths = [...tracked, ...chosen];
       left = other.length - chosen.length;
-      entries = joinTags(
-        (vault && cfg ? readObject(join(vault.root, cfg.tagDictionary!), true) : {}) as RawDictionary,
-        readObject(join(place.home, PROJECT_DICTIONARY), true) as RawDictionary,
-      );
+      const own = readObject(join(place.home, PROJECT_DICTIONARY), true) as RawDictionary;
+      entries = own;
+      if (vault && cfg) {
+        try {
+          const ownFile = join(vault.root, cfg.tagDictionary!), file = isFile(ownFile) ? ownFile : findDictionary(vault.root);
+          if (existsSync(file)) {
+            const vaultRaw = readObject(file, true) as RawDictionary;
+            const merged = joinTags(vaultRaw, own);
+            const issues = validate(merged, { names: 'obsidian', errorsOnly: true });
+            if (!isWellFormed(merged, issues) || issues.length) throw new Error(issues.map(item => item.message).join('; ') || 'invalid tag dictionary');
+            entries = merged;
+          }
+        } catch (error) {
+          unavailable.push(`project: vault dictionary could not be used (${messageOf(error)}); searched with project dictionary only`);
+        }
+      }
     } catch (error) {
       unavailable.push(`project: ${messageOf(error)}`);
       return;
