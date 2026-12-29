@@ -304,7 +304,7 @@ test('an older vault keeps its dictionary, named in the settings in another form
   for (const [set, disk] of [['사전', loose('사전')], [loose('사전'), '사전']]) {
     const { vault, ok, file } = setUp(context, { '.tow/config.json': { kind: 'vault', tagDictionary: `.tow/${set}.json` }, [`.tow/${disk}.json`]: TAGS, '01_Projects/a.md': NOTE });
     if (!existsSync(join(vault, `.tow/${set}.json`))) { context.skip('two names are two files on this disk'); return; }
-    ok('init', '--apply');
+    assert.doesNotMatch(ok('init', '--apply'), /does not read/);
     assert.equal(JSON.parse(file('tow/config.json')).tagDictionary, 'tow/사전.json');
     assert.match(ok('search', '--tags', 'rag'), /1 found/);
   }
