@@ -1,6 +1,6 @@
 // Which vault and project a command is about. How they are found and what their settings are is the core's.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, statSync } from 'node:fs';
+import { lstatSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
@@ -21,6 +21,9 @@ const isRecord = (value: unknown): value is Json => typeof value === 'object' &&
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const missing = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 export const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+const hasEntry = (path: string): boolean => {
+  try { return lstatSync(path, { throwIfNoEntry: false }) !== undefined; } catch { return false; }
+};
 export const isFolder = (path: string): boolean => {
   try { return statSync(path).isDirectory(); } catch { return false; }
 };
@@ -105,8 +108,8 @@ export function resolveProject(cwd: string, vault: string | null): { project: Pr
   }
   if (own !== undefined) return { project: { root: own, home: own }, registered: true };
   const root = top ?? current;
-  // A config of an unknown kind is reported by the search, not taken for a missing one.
-  return { project: { root, home: root }, registered: existsSync(join(root, '.tow', 'config.json')) };
+  // A config of an unknown kind (or a broken link) is reported by the command, not taken for a missing one.
+  return { project: { root, home: root }, registered: hasEntry(join(root, '.tow', 'config.json')) };
 }
 
 export function requireProject({ home }: Project): void {

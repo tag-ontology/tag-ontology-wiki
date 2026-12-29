@@ -202,7 +202,7 @@ test('send does not follow a link out of the vault', { skip: WINDOWS }, context 
 });
 
 test('a project with broken settings is told so', context => {
-  const { project, no } = setUp(context);
+  const { project, tow, no } = setUp(context);
   write(project, { '.tow/config.json': '{"kind": "project",' });
   no(['project', 'files'], /can't read .*config\.json/);
   write(project, { '.tow/config.json': { exclude: ['dist'] } });
@@ -216,6 +216,10 @@ test('a project with broken settings is told so', context => {
     renameSync(join(project, '.tow/config.json'), join(project, '.tow/gone.json'));
     symlinkSync(join(project, '.tow/missing.json'), join(project, '.tow/config.json'));
     no(['project', 'files'], /broken link/);
+    no(['set', 'a.md', '--add', 'tags=ai'], /broken link/);
+    no(['check'], /broken link/);
+    no(['dict', 'add', 'own', '--set', 'description=d'], /broken link/);
+    assert.match(tow(project, ['search', '--body', 'x']).out, /not searched: project: .*broken link/);
   }
 });
 

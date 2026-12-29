@@ -88,7 +88,7 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
     for (const line of lines) console.log(oneLine(line, 400));
     if (!has) console.log('The vault has no tag dictionary, so tags were not compared with one.');
     else if (!usable) console.log('Tags were not compared with the dictionary because it has errors.');
-    if (result.unregistered.some(item => 'inText' in item) || result.aliases.some(item => 'inText' in item)) {
+    if (result.unregistered.some(item => item.notes.slice(0, 3).some(path => inTextOnly(path, item.tag))) || result.aliases.some(item => 'inText' in item)) {
       console.log('Tags marked (in text) are #tags in note text, not frontmatter; tow set changes frontmatter only.');
     }
     const more = [result.broaderWithNarrower.length && `${result.broaderWithNarrower.length} pair(s) of a broader and a narrower tag on one note`, result.unused?.length && `${result.unused.length} tag(s) on no note`].filter(Boolean);

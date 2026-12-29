@@ -179,8 +179,9 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     }]);
   }
   if (topLevel !== undefined) {
+    const where = target.name === 'vault' && !isInside(vault!.root, cwd) ? ` inside ${vault!.root}` : '';
     console.log(apply
-      ? `${topLevel} is a top-level tag; tow dict edit ${topLevel} --add broader=… puts it below another.`
+      ? `${topLevel} is a top-level tag; tow dict edit ${topLevel} --add broader=…${where} puts it below another.`
       : `${topLevel} would be a top-level tag; --add broader=… puts it below another.`);
   }
   console.log(apply ? 'Done.' : 'Nothing was changed. Add --apply to do this.');

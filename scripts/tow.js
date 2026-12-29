@@ -9313,13 +9313,13 @@ var inDocs = (path, docs) => !docs.length || docs.map((doc) => doc.replace(/\/+$
 
 // src/agents.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { accessSync, chmodSync as chmodSync2, constants, existsSync as existsSync5, lstatSync as lstatSync5, mkdirSync, readdirSync as readdirSync4, readFileSync as readFileSync6, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { accessSync, chmodSync as chmodSync2, constants, existsSync as existsSync4, lstatSync as lstatSync5, mkdirSync, readdirSync as readdirSync4, readFileSync as readFileSync6, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { delimiter, join as join7 } from "node:path";
 
 // src/places.ts
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync4, lstatSync as lstatSync4, statSync as statSync5 } from "node:fs";
+import { lstatSync as lstatSync4, statSync as statSync5 } from "node:fs";
 import { homedir } from "node:os";
 import { basename as basename3, dirname as dirname5, isAbsolute as isAbsolute5, join as join6, relative as relative4, resolve as resolve5 } from "node:path";
 var ConfigError = class extends VaultError {
@@ -9330,6 +9330,13 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 var messageOf2 = (error) => error instanceof Error ? error.message : String(error);
 var missing = (error) => error instanceof Error && "code" in error && error.code === "ENOENT";
 var isFile2 = (path) => statSync5(path, { throwIfNoEntry: false })?.isFile() ?? false;
+var hasEntry = (path) => {
+  try {
+    return lstatSync4(path, { throwIfNoEntry: false }) !== void 0;
+  } catch {
+    return false;
+  }
+};
 var isFolder = (path) => {
   try {
     return statSync5(path).isDirectory();
@@ -9395,7 +9402,7 @@ function resolveProject(cwd, vault) {
   }
   if (own !== void 0) return { project: { root: own, home: own }, registered: true };
   const root = top ?? current2;
-  return { project: { root, home: root }, registered: existsSync4(join6(root, ".tow", "config.json")) };
+  return { project: { root, home: root }, registered: hasEntry(join6(root, ".tow", "config.json")) };
 }
 function requireProject({ home }) {
   if (!isProject(home)) {
@@ -9465,7 +9472,7 @@ var compareVersions = (a, b) => {
   const [x, y] = [parts2(a), parts2(b)];
   return x[0] - y[0] || (x[1] ?? 0) - (y[1] ?? 0) || (x[2] ?? 0) - (y[2] ?? 0);
 };
-var installed = (agent) => agent.folders().filter((folder2) => !existsSync5(join7(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
+var installed = (agent) => agent.folders().filter((folder2) => !existsSync4(join7(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
 var searchPath = () => (process.env.PATH ?? "").split(delimiter).filter(Boolean);
 var runs = (file) => {
   try {
@@ -9794,7 +9801,7 @@ Removes the tow command that tow install registered, and says how to remove the 
 };
 
 // src/check.ts
-import { existsSync as existsSync8 } from "node:fs";
+import { existsSync as existsSync7 } from "node:fs";
 import { join as join14 } from "node:path";
 
 // src/dictionaries.ts
@@ -9883,16 +9890,16 @@ function knownCategory(categories, value, vaultRoot) {
 }
 
 // src/dict.ts
-import { accessSync as accessSync3, constants as constants3, existsSync as existsSync7, readFileSync as readFileSync9 } from "node:fs";
+import { accessSync as accessSync3, constants as constants3, existsSync as existsSync6, readFileSync as readFileSync9 } from "node:fs";
 import { join as join13 } from "node:path";
 
 // src/files.ts
-import { accessSync as accessSync2, constants as constants2, existsSync as existsSync6, readdirSync as readdirSync5, realpathSync as realpathSync2, statSync as statSync6 } from "node:fs";
+import { accessSync as accessSync2, constants as constants2, existsSync as existsSync5, readdirSync as readdirSync5, realpathSync as realpathSync2, statSync as statSync6 } from "node:fs";
 import { dirname as dirname6, join as join9 } from "node:path";
 var GIT_UNAVAILABLE = "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched";
 var byCodeUnit2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 var names = (root, out) => out.split("\0").filter(Boolean).map((path) => plainPath(root, path));
-var insideGit = (folder2) => existsSync6(join9(folder2, ".git")) || dirname6(folder2) !== folder2 && insideGit(dirname6(folder2));
+var insideGit = (folder2) => existsSync5(join9(folder2, ".git")) || dirname6(folder2) !== folder2 && insideGit(dirname6(folder2));
 var vaultScope = (root, cfg) => cfg.scope === "para" ? PARA.map((key) => cfg[key]).filter((name) => isFolder(join9(root, name))) : ["."];
 function walk(root, enter) {
   const found = [];
@@ -10439,7 +10446,7 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   if (target.name === "vault" && !["add", "show"].includes(command) && !isInside(vault.root, cwd)) {
     throw new ConfigError(`dict ${command} changes the vault; run it inside ${vault.root}`);
   }
-  if (!existsSync7(target.file)) throw new ConfigError(`there is no tag dictionary at ${target.file}; tow-setup creates one`);
+  if (!existsSync6(target.file)) throw new ConfigError(`there is no tag dictionary at ${target.file}; tow-setup creates one`);
   const now = readTags(target.file), { hash } = readDictionary(target.file);
   const known = (given) => {
     const found = nameOf(now, given.replace(/^#/, ""));
@@ -10538,7 +10545,8 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
     }]);
   }
   if (topLevel !== void 0) {
-    console.log(apply2 ? `${topLevel} is a top-level tag; tow dict edit ${topLevel} --add broader=… puts it below another.` : `${topLevel} would be a top-level tag; --add broader=… puts it below another.`);
+    const where = target.name === "vault" && !isInside(vault.root, cwd) ? ` inside ${vault.root}` : "";
+    console.log(apply2 ? `${topLevel} is a top-level tag; tow dict edit ${topLevel} --add broader=…${where} puts it below another.` : `${topLevel} would be a top-level tag; --add broader=… puts it below another.`);
   }
   console.log(apply2 ? "Done." : "Nothing was changed. Add --apply to do this.");
   return 0;
@@ -10626,7 +10634,7 @@ function addCategory(vault, cwd, words, apply2) {
   requireInside2(vault, cwd, "dict category");
   if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
   if (!file.endsWith(".json")) throw new ConfigError("the category dictionary is a Markdown file of an older TOW; tow init makes the new one from it");
-  if (!existsSync7(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);
+  if (!existsSync6(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);
   const before = readText(file), entries = readObject(file);
   if (Object.hasOwn(entries, value)) throw new ConfigError(`${value} is already in the category dictionary`);
   if (apply2) {
@@ -10707,7 +10715,7 @@ function checkVault(vault, cwd, given, json) {
     if (error instanceof PathError) throw new ConfigError(error.message);
     throw error;
   }
-  const has = existsSync8(file), { raw, issues } = has ? readDictionary(file) : { raw: {}, issues: [] };
+  const has = existsSync7(file), { raw, issues } = has ? readDictionary(file) : { raw: {}, issues: [] };
   const dictionary = issues.length ? issues : validate(raw, { names: "kebab" });
   const usable = has && isWellFormed(raw, dictionary) && !dictionary.some((item) => item.severity === "error");
   const tags = usable ? usage(raw, read.notes.map(({ path, tags: tags2, bodyTags }) => ({ path, tags: [...tags2, ...bodyTags] }))) : null;
@@ -10757,7 +10765,7 @@ function checkVault(vault, cwd, given, json) {
     for (const line of lines2) console.log(oneLine(line, 400));
     if (!has) console.log("The vault has no tag dictionary, so tags were not compared with one.");
     else if (!usable) console.log("Tags were not compared with the dictionary because it has errors.");
-    if (result.unregistered.some((item) => "inText" in item) || result.aliases.some((item) => "inText" in item)) {
+    if (result.unregistered.some((item) => item.notes.slice(0, 3).some((path) => inTextOnly(path, item.tag))) || result.aliases.some((item) => "inText" in item)) {
       console.log("Tags marked (in text) are #tags in note text, not frontmatter; tow set changes frontmatter only.");
     }
     const more = [result.broaderWithNarrower.length && `${result.broaderWithNarrower.length} pair(s) of a broader and a narrower tag on one note`, result.unused?.length && `${result.unused.length} tag(s) on no note`].filter(Boolean);
@@ -10768,7 +10776,7 @@ function checkVault(vault, cwd, given, json) {
 }
 
 // src/search.ts
-import { existsSync as existsSync9 } from "node:fs";
+import { existsSync as existsSync8 } from "node:fs";
 import { join as join15 } from "node:path";
 function searchIn(place, { conditions, words, limit, offset }) {
   const { raw, issues } = place.dictionary;
@@ -10810,7 +10818,7 @@ function searchEverywhere(request, vault, project) {
       else search2("vault", vault.root, paths, () => {
         const own = join15(vault.root, cfg.tagDictionary), file = isFile2(own) ? own : findDictionary(vault.root);
         return {
-          dictionary: existsSync9(file) ? readDictionary(file) : { raw: {}, issues: [] },
+          dictionary: existsSync8(file) ? readDictionary(file) : { raw: {}, issues: [] },
           // The Markdown form of the category dictionary is not a note.
           exclude: cfg.categoryDictionary.endsWith(".md") ? [cfg.categoryDictionary] : []
         };
@@ -10849,7 +10857,7 @@ function searchEverywhere(request, vault, project) {
 }
 
 // src/send.ts
-import { closeSync as closeSync2, existsSync as existsSync10, lstatSync as lstatSync8, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync10, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { closeSync as closeSync2, existsSync as existsSync9, lstatSync as lstatSync8, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync10, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { dirname as dirname7, isAbsolute as isAbsolute6, join as join16 } from "node:path";
 var NOTE_FOLDERS = ["projects", "areas", "resources", "inbox"];
 function bodyOf(content) {
@@ -10866,7 +10874,7 @@ function bodyOf(content) {
 function send(vault, draft, dest, source, transformed, apply2) {
   const cfg = readConfig(vault), folders = NOTE_FOLDERS.map((key) => cfg[key]);
   const parts3 = plainPath(vault.root, dest.split(process.platform === "win32" ? /[\\/]/ : "/").filter((part) => part && part !== ".").join("/")).split("/");
-  if (!existsSync10(join16(vault.root, parts3[0]))) parts3[0] = folders.find((name) => name.normalize("NFC") === parts3[0].normalize("NFC")) ?? parts3[0];
+  if (!existsSync9(join16(vault.root, parts3[0]))) parts3[0] = folders.find((name) => name.normalize("NFC") === parts3[0].normalize("NFC")) ?? parts3[0];
   if (isAbsolute6(dest) || parts3.length < 2 || !folders.includes(parts3[0]) || !dest.endsWith(".md") || parts3.some((part) => part.startsWith("."))) {
     throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(", ")}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
   }
