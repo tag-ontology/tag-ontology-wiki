@@ -58,7 +58,11 @@ export const AGENTS: Record<string, Agent> = {
 };
 
 function versionOf(folder: string): string | null {
-  try { return String((JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8')) as { version: unknown }).version); } catch { return null; }
+  try {
+    const manifest = JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8')) as { name?: unknown; version: unknown };
+    if (manifest.name !== undefined && manifest.name !== 'tow') return null;
+    return String(manifest.version);
+  } catch { return null; }
 }
 const parts = (version: string): number[] => version.split('.').map(part => parseInt(part, 10) || 0);
 export const compareVersions = (a: string, b: string): number => {
@@ -69,7 +73,7 @@ const installed = (agent: Agent): string | null => agent.folders()
   .filter(folder => !existsSync(join(folder, '.orphaned_at')))
   .map(versionOf).filter(version => version !== null).sort(compareVersions).at(-1) ?? null;
 
-const searchPath = (): string[] => (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+const searchPath = (): string[] => (process.env.PATH ?? '').split(delimiter).filter(folder => folder && isAbsolute(folder));
 // As a shell looks: it passes over folders it can't enter and files it can't run.
 const runs = (file: string): boolean => {
   try { accessSync(file, constants.X_OK); return isFile(file); } catch { return false; }

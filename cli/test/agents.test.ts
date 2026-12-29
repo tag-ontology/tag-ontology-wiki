@@ -65,6 +65,14 @@ test("another program's tow elsewhere in PATH is not hidden, and one whose disk 
     }
     assert.equal(existsSync(launcher), false);
   }
+  // Relative PATH entries (such as ".") are ignored so CWD executables are never treated as installed tow.
+  write(at, { [WINDOWS ? 'tow.cmd' : 'tow']: 'other' });
+  if (!WINDOWS) chmodSync(join(at, 'tow'), 0o755);
+  const relPath = `.${delimiter}${PATH}`;
+  const ignored = tow(['install', '--agents', 'none'], { PATH: relPath, Path: relPath });
+  assert.equal(ignored.code, 0, ignored.out + ignored.err);
+  assert.match(ignored.out, /would register/);
+  assert.doesNotMatch(ignored.out, /tow already runs/);
   if (WINDOWS) return;
   mkdirSync(bin, { recursive: true });
   symlinkSync(join(at, 'missing', 'tow'), launcher);

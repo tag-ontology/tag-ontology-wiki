@@ -8,6 +8,7 @@ import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags, readEntries } fr
 import { createFile, findVault, hasFile, isStoredPath, replaceFile } from 'tag-ontology/vault';
 import { gitTop, isAnyIgnored, isIgnored, plainFiles, projectFiles, projectIgnored, trackedFiles, trackedSet } from './files.ts';
 import { ConfigError, isFile, isInside, isSamePlace, messageOf, readText, realPlace, requireProject, type Project, type Vault } from './places.ts';
+import { oneLine, pathText } from './text.ts';
 
 export type Mode = 'local' | 'shared';
 
@@ -142,9 +143,11 @@ export function tagDocuments(project: Project, vault: RawDictionary | null, docu
 
 function difference(name: string, before: object, after: object): string[] {
   const old = new Map(Object.entries(before)), now = new Map(Object.entries(after));
+  const safe = (key: string) => name === PROJECT_DICTIONARY ? oneLine(key, 200) : pathText(key);
   return [...new Set([...old.keys(), ...now.keys()])].sort().flatMap(key => {
     const [was, is] = [old.get(key), now.get(key)].map(value => JSON.stringify(value));
-    return was === is ? [] : [is === undefined ? `remove ${key} from ${shownName(name)}` : `${was === undefined ? 'add' : 'update'} ${key} ${was === undefined ? 'to' : 'in'} ${shownName(name)}`];
+    const shown = safe(key);
+    return was === is ? [] : [is === undefined ? `remove ${shown} from ${shownName(name)}` : `${was === undefined ? 'add' : 'update'} ${shown} ${was === undefined ? 'to' : 'in'} ${shownName(name)}`];
   });
 }
 

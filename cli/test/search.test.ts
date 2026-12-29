@@ -323,6 +323,13 @@ test('output sanitization blocks spoofing, format chars, and help flag hijacking
   assert.equal(projRes.sources.length, 0);
   assert.doesNotMatch(projRes.unavailable.join('\n'), /vault dictionary could not be used/);
   assert.match(projRes.unavailable.join('\n'), /^project: /);
+
+  // Even when the vault dictionary is also broken, an invalid project dictionary reports the project error first.
+  const brokenVault = write(join(at, 'broken-vault'), { 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': '{broken' });
+  const bothBroken = json(brokenProject, ['--root', brokenVault, 'search', '--tags', 'bad', '--source', 'project']);
+  assert.equal(bothBroken.sources.length, 0);
+  assert.doesNotMatch(bothBroken.unavailable.join('\n'), /vault dictionary could not be used/);
+  assert.match(bothBroken.unavailable.join('\n'), /^project: /);
 });
 
 test('nested wildcard exclude globs finish quickly without catastrophic backtracking', context => {

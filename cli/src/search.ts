@@ -96,6 +96,11 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
       paths = [...tracked, ...chosen];
       left = other.length - chosen.length;
       const own = readObject(join(place.home, PROJECT_DICTIONARY), true) as RawDictionary;
+      const ownIssues = validate(own, { names: 'obsidian', errorsOnly: true });
+      const ownFatal = ownIssues.filter(item => item.code !== 'unknown-reference');
+      if (!isWellFormed(own, ownIssues) || ownFatal.length) {
+        throw new ConfigError(ownFatal.map(item => item.message).join('; ') || ownIssues.map(item => item.message).join('; ') || 'invalid tag dictionary');
+      }
       entries = own;
       if (vault && cfg) {
         let vaultRaw: RawDictionary | null = null;

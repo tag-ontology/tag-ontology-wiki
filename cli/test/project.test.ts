@@ -346,4 +346,18 @@ test('send and project init block frontmatter smuggling, invalid UTF-8 drafts, c
     assert.equal(projInit.code, 2);
     assert.match(projInit.err, /symbolic link/);
   }
+
+  // Project tag preview and apply escape Unicode format characters in document names.
+  const tagChar = '\u{E0041}', tricky = `bad${tagChar}.md`;
+  const cleanProj = join(at, 'clean-proj');
+  write(cleanProj, { [tricky]: 'body\n' });
+  assert.equal(tow(cleanProj, ['--root', vault, 'project', 'init', '--mode', 'local', '--apply']).code, 0);
+  const preview = tow(cleanProj, ['set', tricky, '--add', 'tags=rag'], { TOW_VAULT: vault });
+  assert.equal(preview.code, 0, preview.err);
+  assert.ok(preview.out.includes('\\udb40\\udc41'), preview.out);
+  assert.ok(!preview.out.includes(tagChar), 'raw format char leaked in preview');
+  const applied = tow(cleanProj, ['set', tricky, '--add', 'tags=rag', '--apply'], { TOW_VAULT: vault });
+  assert.equal(applied.code, 0, applied.err);
+  assert.ok(applied.out.includes('\\udb40\\udc41'), applied.out);
+  assert.ok(!applied.out.includes(tagChar), 'raw format char leaked in apply');
 });

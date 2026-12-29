@@ -9572,7 +9572,9 @@ var AGENTS = {
 };
 function versionOf(folder2) {
   try {
-    return String(JSON.parse(readFileSync6(join7(folder2, "plugin.json"), "utf8")).version);
+    const manifest = JSON.parse(readFileSync6(join7(folder2, "plugin.json"), "utf8"));
+    if (manifest.name !== void 0 && manifest.name !== "tow") return null;
+    return String(manifest.version);
   } catch {
     return null;
   }
@@ -9583,7 +9585,7 @@ var compareVersions = (a, b) => {
   return (x[0] ?? 0) - (y[0] ?? 0) || (x[1] ?? 0) - (y[1] ?? 0) || (x[2] ?? 0) - (y[2] ?? 0);
 };
 var installed = (agent) => agent.folders().filter((folder2) => !existsSync4(join7(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
-var searchPath = () => (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+var searchPath = () => (process.env.PATH ?? "").split(delimiter).filter((folder2) => folder2 && isAbsolute6(folder2));
 var runs = (file) => {
   try {
     accessSync(file, constants.X_OK);
@@ -10483,9 +10485,11 @@ function tagDocuments(project, vault, documents, apply2) {
 }
 function difference(name, before, after) {
   const old = new Map(Object.entries(before)), now = new Map(Object.entries(after));
+  const safe = (key) => name === PROJECT_DICTIONARY ? oneLine(key, 200) : pathText(key);
   return [.../* @__PURE__ */ new Set([...old.keys(), ...now.keys()])].sort().flatMap((key) => {
     const [was, is] = [old.get(key), now.get(key)].map((value) => JSON.stringify(value));
-    return was === is ? [] : [is === void 0 ? `remove ${key} from ${shownName(name)}` : `${was === void 0 ? "add" : "update"} ${key} ${was === void 0 ? "to" : "in"} ${shownName(name)}`];
+    const shown2 = safe(key);
+    return was === is ? [] : [is === void 0 ? `remove ${shown2} from ${shownName(name)}` : `${was === void 0 ? "add" : "update"} ${shown2} ${was === void 0 ? "to" : "in"} ${shownName(name)}`];
   });
 }
 function projectFindings(project, vault) {
@@ -11137,6 +11141,11 @@ function searchEverywhere(request, vault, project) {
       paths = [...tracked, ...chosen2];
       left = other.length - chosen2.length;
       const own = readObject(join15(place.home, PROJECT_DICTIONARY), true);
+      const ownIssues = validate(own, { names: "obsidian", errorsOnly: true });
+      const ownFatal = ownIssues.filter((item) => item.code !== "unknown-reference");
+      if (!isWellFormed(own, ownIssues) || ownFatal.length) {
+        throw new ConfigError(ownFatal.map((item) => item.message).join("; ") || ownIssues.map((item) => item.message).join("; ") || "invalid tag dictionary");
+      }
       entries = own;
       if (vault && cfg) {
         let vaultRaw = null;
