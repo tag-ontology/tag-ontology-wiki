@@ -62,7 +62,7 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
   const scope = vault && cfg ? vaultScope(vault.root, cfg) : [];
   if (source !== 'project') {
     if (!vault || !cfg) unavailable.push('vault: no vault is connected, so only this project was searched; tow-setup connects one');
-    else if (!scope.length) unavailable.push('vault: search scope is empty (no PARA folders); no vault notes were searched');
+    else if (!scope.length) unavailable.push('vault: search scope is empty (no PARA folders); no vault notes were searched; ' + (vault.layout === 'tow' ? 'tow-setup sets the scope' : 'preview tow init --scope vault to search every folder'));
     else {
       const paths = vaultFiles(vault.root, cfg);
       if (paths === null) unavailable.push(GIT_UNAVAILABLE);

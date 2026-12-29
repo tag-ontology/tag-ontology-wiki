@@ -6,7 +6,7 @@ TOW adds five skills to Claude Code, Codex, and Google Antigravity. They work in
 
 ## Install in your host
 
-Have Git, Node.js 22.18+ and Python 3.10+ available to the host. Search, installation and updates need only Node.js; the other `tow` commands also need Python. The plugin holds everything else, so no command downloads anything except `tow install` and `tow update`. TOW uses the host's model, account, file permissions, and privacy settings; it has no separate service or API key.
+Have Git and Node.js 22.18+ available to the host. The plugin holds everything else, so no command downloads anything except `tow install` and `tow update`. TOW uses the host's model, account, file permissions, and privacy settings; it has no separate service or API key.
 
 **Claude Code — run inside a Claude Code session:**
 
@@ -55,11 +55,11 @@ Run the relevant command in your terminal:
 | Codex | `codex plugin list --json` | Use `$` or `/skills` and select `tow-query` |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-Confirm `tow`, version `0.8.0`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
+Confirm `tow`, version `0.9.0`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
 
 ## Configure the vault
 
-TOW reads `<vault>/tow/config.json` with `"kind": "vault"`. Existing `<vault>/.tow/config.json` and legacy vaults remain readable until migrated. Without a config file, the effective legacy-compatible defaults are:
+TOW reads `<vault>/tow/config.json` with `"kind": "vault"`. Existing `<vault>/.tow/config.json` and legacy vaults remain readable. Without a config file, the effective legacy-compatible defaults are:
 
 ```json
 {
@@ -78,7 +78,7 @@ TOW reads `<vault>/tow/config.json` with `"kind": "vault"`. Existing `<vault>/.t
 }
 ```
 
-A legacy `tow.json` is merged over these same defaults. `tow config` prints effective settings without a `kind` field. A `tow/config.json` vault uses `tow/tag-dictionary.json` and `tow/category-dictionary.json` defaults; older `.tow/config.json` vaults use `.tow/tag-dictionary.json` and `.tow/category-dictionary.json`. Legacy 0.4.x vaults remain readable from root `tow.json` and their root dictionaries until migrated. Only override values that differ in your vault. For example, a vault with `Projects`, `Areas`, `Resources`, `Archives`, project history in `superseded`, and dictionaries in `meta/` can use:
+A legacy `tow.json` is merged over these same defaults. `tow config` prints effective settings without a `kind` field. A `tow/config.json` vault uses `tow/tag-dictionary.json` and `tow/category-dictionary.json` defaults; older `.tow/config.json` vaults use `.tow/tag-dictionary.json` and `.tow/category-dictionary.json`. Legacy 0.4.x vaults remain readable from root `tow.json` and their root dictionaries. Only override values that differ in your vault. For example, a vault with `Projects`, `Areas`, `Resources`, `Archives`, project history in `superseded`, and dictionaries in `meta/` can use:
 
 ```json
 {
@@ -103,7 +103,7 @@ The four PARA folder names identify direct children of the vault root. `projectA
 
 `scope` sets what pathless searches and checks read. `para` (the default) reads only the four PARA folders. `vault` reads every note folder, including inbox/support/history. Use it for your own layout; this does not adopt the TOW schema. Private/ignored scope must still be filtered before scans.
 
-Vault files in visible `tow/` sync with Obsidian Sync and appear in Obsidian's file browser. If you prefer to hide TOW manuals and dictionaries from search and graph, optionally add `tow/` to Obsidian's “Excluded files” setting. Existing `.tow/` and legacy vaults remain usable; update the Tag Ontology plugin to 0.10.1 or later on every device before running `tow migrate` to move them to `tow/`. The plugin has its own “Dictionary path” setting; align it with TOW's configured `tagDictionary`. Plugin 0.10.1 and later automatically detect `tow/tag-dictionary.json` and older defaults, but a custom path must be configured in both places. If you add or rename tags in the plugin's sidebar, turn on its “Kebab-case tag names” setting (0.11.0 or later) so new names follow the `--names kebab` rule TOW checks.
+Vault files in visible `tow/` sync with Obsidian Sync and appear in Obsidian's file browser. If you prefer to hide TOW manuals and dictionaries from search and graph, optionally add `tow/` to Obsidian's “Excluded files” setting. Existing `.tow/` and legacy vaults remain usable; update the Tag Ontology plugin to 0.10.1 or later on every device before `tow init` makes the files in `tow/` from them. The plugin has its own “Dictionary path” setting; align it with TOW's configured `tagDictionary`. Plugin 0.10.1 and later automatically detect `tow/tag-dictionary.json` and older defaults, but a custom path must be configured in both places. If you add or rename tags in the plugin's sidebar, turn on its “Kebab-case tag names” setting (0.11.0 or later) so new names follow the `--names kebab` rule TOW checks.
 
 ### Start a new or existing vault
 
@@ -153,7 +153,12 @@ Skills and TOW do not provide an OS-level access boundary. Their guarantees cove
 
 ## Move vault files to `tow/`
 
-Vaults using `.tow/` or legacy 0.4.x root files remain readable without moving. Before migrating, update the Tag Ontology Obsidian plugin to **0.10.1 or later on every device** so it finds `tow/tag-dictionary.json`. Preview with `tow --root <vault> migrate`; after reviewing the complete plan, apply with `tow --root <vault> migrate --apply`. Migration copies/converts files into visible `tow/`, appends root `Tag-Dictionary.md` and Markdown category rule-document text into `tow/tags.md` and `tow/categories.md`, and keeps the old files. From then on TOW reads and writes only `tow/`: the kept originals (root `Tag-Dictionary.json`, `.tow/`) no longer change, so edit and point the plugin at `tow/tag-dictionary.json`. If the vault has no PARA folders (for example, one used only with the Tag Ontology plugin), the preview warns that the migrated search scope is empty; choose `migrate --scope vault` to record `"scope": "vault"` in the new `tow/config.json`, or create the PARA folders with `init` afterwards. `--scope` applies to a root-file vault whose `tow.json` does not already set it; in a `.tow/` or `tow/` vault, edit `scope` in its config file. After removal, update notes that link to those original Markdown files. Only after the user confirms the plugin is 0.10.1 or later on every device, removal is a separate approved operation: preview `migrate --remove-legacy`, then apply only after verifying the copies. This includes `.tow/` originals and any legacy root files.
+A vault whose files are in `.tow/` or at its root (from TOW 0.4 or 0.5, or the Tag Ontology plugin before 0.10) stays readable as it is. To move on, first update the Tag Ontology Obsidian plugin to **0.10.1 or later on every device**, so that it finds `tow/tag-dictionary.json`. Then preview `tow --root <vault> init`, and run it again in the vault with `--apply`.
+
+- It makes the files in `tow/` from the old ones: settings, dictionaries, and the rules you wrote in `Tag-Dictionary.md` and `Category-Dictionary.md`.
+- The old files stay as they are, but TOW no longer reads them. `init` names those that you can delete; update notes that link to them.
+- Without PARA folders, choose how to search: `--scope vault` for every folder of your own, or `--scope para` to create the PARA folders.
+- When `tow/` already holds another version of a dictionary, nothing is written: keep one of the two first.
 
 ## Check the setup
 
@@ -161,13 +166,12 @@ These commands only read. A missing optional dictionary is not an installation f
 
 ```bash
 node --version
-python3 --version
 tow --version
 tow --root "/absolute/path/to/vault" config
 tow --root "/absolute/path/to/vault" check
 ```
 
-`tow --version` prints `0.8.0`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
+`tow --version` prints `0.9.0`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
 
 | Check | Meaning |
 | --- | --- |
@@ -178,7 +182,7 @@ tow --root "/absolute/path/to/vault" check
 
 ## Update
 
-Run these commands in your terminal. They update the installed plugin; they do not migrate your vault or run a TOW editing workflow.
+Run these commands in your terminal. They update the installed plugin; they do not change your vault or run a TOW editing workflow.
 
 ### Every agent at once
 
@@ -226,7 +230,7 @@ After updating, start a new host session and [confirm the plugin loaded](#confir
 | Host has no plugin command | Check the host's help/version and use a client with plugin support |
 | Skill does not appear | Confirm TOW is enabled, start a new session, and explicitly select it |
 | Missing dictionary / unexpected search results | Check vault targeting and scope; missing optional dictionaries do not block search. Preview selected dictionary setup with `tow init --dictionaries` |
-| `search scope is empty` warning or error | The default `para` scope found no PARA folder. Keep your layout with `"scope": "vault"` (`init --scope vault`, `migrate --scope vault`, or the config file), or preview the PARA folders with `tow init` |
+| `search scope is empty` warning or error | The default `para` scope found no PARA folder. Keep your layout with `"scope": "vault"` (`tow init --scope vault`, or the config file), or preview the PARA folders with `tow init` |
 | `tow` not found, or it names a missing program | See [Troubleshooting](troubleshooting.md#tow-is-not-found) |
 | `send destination must be … under a configured note folder` | `tow send` writes only under the folders named by `projects`, `areas`, `resources` and `inbox`, also with `"scope": "vault"`. To send into your own folder, set one of those keys to its name in the vault config |
 | Host quota or permission denial | Resolve it in the host; keep approval scoped to the intended vault and command |

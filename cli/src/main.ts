@@ -1,5 +1,4 @@
-// The tow command: scripts/tow.js in the plugin. Commands that are not here yet run in scripts/tow.py.
-import { spawnSync } from 'node:child_process';
+// The tow command: scripts/tow.js in the plugin.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,12 +6,16 @@ import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { SearchError, type Conditions } from 'tag-ontology';
 import { manage, unregister } from './agents.ts';
 import { COMMAND_HELP, HELP } from './help.ts';
-import { checkVault } from './check.ts';
-import { changedInVault, dict, targetOf, type Request as DictRequest } from './dict.ts';
-import { projectTags, vaultTags } from './dictionaries.ts';
+import { checkProject, checkVault } from './check.ts';
+import { addCategory, dict, targetOf, type Request as DictRequest } from './dict.ts';
+import { vaultTags } from './dictionaries.ts';
+import { listProject } from './files.ts';
 import { ConfigError, isFile, isInside, messageOf, NoVaultError, readConfig, real, resolveProject, resolveVault, type Vault } from './places.ts';
+import { initProject } from './projects.ts';
 import { searchEverywhere, type Request } from './search.ts';
-import { checkDraft, changeOf, setInProject, setInVault, type Change } from './set.ts';
+import { send } from './send.ts';
+import { changeOf, setInProject, setInVault, type Change } from './set.ts';
+import { connect, init, showConfig } from './setup.ts';
 import { lines } from './text.ts';
 
 const plugin = ((): string => {
@@ -21,7 +24,12 @@ const plugin = ((): string => {
   }
   throw new Error('plugin.json is missing; reinstall the TOW plugin');
 })();
-const PYTHON_COMMANDS = ['connect', 'config', 'init', 'migrate', 'lint', 'category', 'project', 'send', 'verify-body', 'lookup', 'find', 'ontology'];
+// Names from before 0.8.0, and what does their work now.
+const FORMER: Record<string, string> = {
+  lint: 'tow check', find: 'tow search --where category=… (or type=…, status=…)', lookup: 'tow search --tags …', category: 'tow dict category …',
+  'verify-body': 'tow set, which compares the text of the note itself', ontology: 'tow dict and tow check', migrate: 'tow init',
+  'project tag': 'tow set <document> --add tags=…', 'project status': 'tow check', 'project concepts': 'tow dict import <project>',
+};
 
 const OPTIONS = {
   tags: { type: 'string' }, about: { type: 'string' }, title: { type: 'string' }, path: { type: 'string' }, body: { type: 'string' },
@@ -91,14 +99,16 @@ function places(root: string | undefined): { vault: Vault | null; project: Retur
   return { vault, project: resolveProject(cwd, vault?.root ?? null) };
 }
 
-function python(args: string[], input?: string): number {
-  const names = process.platform === 'win32' ? [['py', '-3'], ['python']] : [['python3'], ['python']];
-  for (const [name, ...before] of names) {
-    const result = spawnSync(name!, [...before, join(plugin, 'scripts', 'tow.py'), ...args], { stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'], ...input === undefined ? {} : { input }, env: { ...process.env, PYTHONUTF8: '1' } });
-    if (!result.error) return result.status ?? 1;
-    if (!('code' in result.error) || result.error.code !== 'ENOENT') throw result.error;
-  }
-  throw new ConfigError('this command still needs Python 3.10 or newer, and none was found');
+function here(vault: Vault | null): NonNullable<ReturnType<typeof resolveProject>> {
+  const found = resolveProject(process.cwd(), vault?.root ?? null);
+  if (!found) throw new ConfigError('this command is for a project; run it outside the vault');
+  return found;
+}
+
+function unknown([command = '', action = '']: string[]): never {
+  const name = command === 'project' ? `project ${action}`.trim() : command, now = Object.hasOwn(FORMER, name) ? FORMER[name] : undefined;
+  if (now !== undefined) throw new ConfigError(`tow ${name} is gone since 0.9.0; use ${now}`);
+  throw new ConfigError(command === 'project' ? 'project needs init or files\ntow help project explains them' : `unknown command: ${name}; tow help lists them`);
 }
 
 function main(argv: string[]): number {
@@ -116,15 +126,13 @@ function main(argv: string[]): number {
     console.log((JSON.parse(readFileSync(join(plugin, 'plugin.json'), 'utf8')) as { version: string }).version);
     return 0;
   }
+  if (command === 'help' && Object.hasOwn(FORMER, args.join(' '))) return unknown(args);
   const asked = command === 'help' ? args[0]! : args.some(arg => arg === '--help' || arg === '-h') ? command : undefined;
   if (asked !== undefined && Object.hasOwn(COMMAND_HELP, asked)) {
     process.stdout.write(COMMAND_HELP[asked]!);
     return 0;
   }
-  if (command === 'help') {
-    if (!PYTHON_COMMANDS.includes(asked!)) throw new ConfigError(`unknown command: ${asked}; tow help lists them`);
-    return python([asked!, ...args.slice(1), '--help']);
-  }
+  if (command === 'help') return unknown([asked!, ...args.slice(1)]);
   if (command === 'search' || command === 'search-tags') return search(command, args, root);
   if (command === 'install' || command === 'update') {
     const { values } = parse(command, args, { apply: { type: 'boolean' }, agents: { type: 'string' } });
@@ -136,11 +144,14 @@ function main(argv: string[]): number {
     if (!positionals.length || !changes.length) throw new ConfigError('set needs notes and at least one of --add, --remove, --set\ntow help set explains it');
     if (vault && (isInside(real(cwd), vault.root) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply);
     if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
-    return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, documents => python([...root === undefined ? [] : ['--root', root], 'project', 'tag', '-', ...apply ? ['--apply'] : []], documents));
+    return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, apply);
   }
   if (command === 'dict') {
     const [action, ...rest] = args;
-    if (action === 'category') return python([...argv.slice(0, at), 'category', 'add', ...rest]);
+    if (action === 'category') {
+      const { values, positionals } = parse(command, rest, { apply: { type: 'boolean' } }, true);
+      return addCategory(resolveVault(process.cwd(), root), process.cwd(), positionals, values.apply ?? false);
+    }
     if (action === undefined || !DICT_ACTIONS.includes(action)) throw new ConfigError(`dict needs one of ${DICT_ACTIONS.join(', ')}, category\ntow help dict explains them`);
     const { values, positionals } = parse(command, rest, { ...CHANGES, source: { type: 'string' }, 'no-alias': { type: 'boolean' } }, true);
     const { vault, project } = places(root), cwd = process.cwd();
@@ -153,20 +164,37 @@ function main(argv: string[]): number {
     if (vault && (root !== undefined || isInside(real(cwd), vault.root) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
     if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
     if (positionals.length || values.json) throw new ConfigError('in a project, check takes no notes and no --json: it checks every tagged document');
-    const code = python(['project', 'status']), tags = vault && vaultTags(vault, readConfig(vault));
-    const { renamed, differ } = tags ? changedInVault(tags, projectTags(project.project)) : { renamed: [], differ: [] };
-    for (const line of renamed) console.log(line);
-    if (differ.length) console.log(`The project and the vault describe these differently, which can be intended: ${differ.join(', ')}`);
-    return code || (renamed.length ? 1 : 0);
+    return checkProject(project.project, vault && vaultTags(vault, readConfig(vault)));
   }
   if (command === 'send') {
-    // Read as strictly as here, so that the draft that is checked is the one that is sent.
-    const [draft] = asked ? [] : parse(command, args, { source: { type: 'string' }, transformed: { type: 'boolean' }, apply: { type: 'boolean' } }, true).positionals;
-    if (draft !== undefined) checkDraft(resolveVault(process.cwd(), root), draft);
+    const { values: { source, transformed = false, apply = false }, positionals: [draft, dest, ...more] } = parse(command, args, { source: { type: 'string' }, transformed: { type: 'boolean' }, apply: { type: 'boolean' } }, true);
+    if (dest === undefined || more.length || source === undefined) throw new ConfigError('send needs a draft, a new path in the vault and --source\ntow help send explains it');
+    return send(resolveVault(process.cwd(), root), draft!, dest, source, transformed, apply);
+  }
+  if (command === 'project') {
+    const [action, ...rest] = args;
+    if (action === 'files') {
+      if (rest.length) throw new ConfigError('project files takes nothing else');
+      return listProject(here(null).project);
+    }
+    if (action !== 'init') return unknown([command, ...args]);
+    const { values: { mode, exclude = [], apply = false } } = parse(command, rest, { mode: { type: 'string' }, exclude: { type: 'string', multiple: true }, apply: { type: 'boolean' } });
+    if (mode !== 'local' && mode !== 'shared') throw new ConfigError('--mode must be local or shared\ntow help project explains them');
+    const vault = resolveVault(process.cwd(), root);
+    return initProject(here(vault).project, vault, mode, exclude, apply);
+  }
+  if (command === 'connect') {
+    const { values, positionals } = parse(command, args, { apply: { type: 'boolean' } }, true);
+    if (positionals.length > 1) throw new ConfigError('connect takes one vault folder');
+    return connect(positionals[0], process.cwd(), values.apply ?? false);
+  }
+  if (command === 'config') { parse(command, args, {}); return showConfig(resolveVault(process.cwd(), root)); }
+  if (command === 'init') {
+    const { values: { scope, dictionaries = false, apply = false } } = parse(command, args, { scope: { type: 'string' }, dictionaries: { type: 'boolean' }, apply: { type: 'boolean' } });
+    return init(resolveVault(process.cwd(), root), process.cwd(), plugin, { ...scope === undefined ? {} : { scope }, dictionaries, apply });
   }
   if (command === 'uninstall') return unregister(plugin, parse(command, args, { apply: { type: 'boolean' } }).values.apply ?? false);
-  if (PYTHON_COMMANDS.includes(command)) return python(argv);
-  throw new ConfigError(`unknown command: ${command}; tow help lists them`);
+  return unknown([command, ...args]);
 }
 
 try {

@@ -10,25 +10,23 @@ Use synthetic notes or redact examples before sharing them. Do not attach privat
 
 ## Development setup
 
-You need Git, Python 3.10+, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Node.js 22.18+ with npm.
+You need Git and Node.js 22.18+ with npm.
 
-Fork and clone the repository, then create a branch for your change. From the checkout root:
+Fork and clone the repository, then create a branch for your change. Then:
 
 ```bash
-uv sync --locked
-uv run ruff check
-uv run ruff format --check
-uv run pyright
-uv run pytest
+cd cli
+npm ci
+npm run build
+npm run check
+npm test
 ```
 
-These are the checks used by [CI](.github/workflows/ci.yml). For changes to the `tow` command, also run `npm ci`, `npm run build`, `npm run check` and `npm test` in `cli/`, and commit the built files in `scripts/`. `scripts/tow.py` uses only the Python standard library; keep runtime dependencies out of documentation-only changes.
+These are the checks used by [CI](.github/workflows/ci.yml). They cover the `tow` command, the skills, the guides and the release archives. Commit `scripts/tow.js` together with the change in `cli/` that built it.
 
-### Integration tests
+The core version is pinned in `cli/package.json`. Tests make synthetic vaults in temporary directories; do not use a personal vault as a test fixture.
 
-`tests/test_cli_integration.py` runs `scripts/tow.js` with the core command that the plugin ships. To run them with another build of the core, set `TOW_TAG_ONTOLOGY`, for example `TOW_TAG_ONTOLOGY="node /absolute/path/to/cli.js" uv run pytest`. The core version is pinned in `cli/package.json`. Tests copy the [synthetic fixture vault](tests/fixtures/vault) into temporary directories; do not use a personal vault as a test fixture.
-
-Python checks do not establish that an agent follows a skill correctly. For changes to skill instructions, describe the synthetic scenario, selected files, approval, observed changes, and preservation checks. Mark unavailable host/runtime coverage explicitly. See [evaluation](docs/evaluation.md) and [preservation evaluation](docs/preservation-evaluation.md) for existing scenarios and their limits.
+These checks do not establish that an agent follows a skill correctly. For changes to skill instructions, describe the synthetic scenario, selected files, approval, observed changes, and preservation checks. Mark unavailable host/runtime coverage explicitly. See [evaluation](docs/evaluation.md) and [preservation evaluation](docs/preservation-evaluation.md) for existing scenarios and their limits.
 
 ## Repository map
 
@@ -37,9 +35,9 @@ Python checks do not establish that an agent follows a skill correctly. For chan
 | `skills/` | Shared agent instructions and their references/assets |
 | `docs/methodology.md` | Canonical conventions, scope rules, and installed helper resolution |
 | `docs/installation.md` | Human-facing installation, settings, and troubleshooting guide |
-| `cli/` | TypeScript source and tests of the `tow` command |
-| `scripts/` | What the plugin runs: `tow.js` (built from `cli/`), `tow.py` and its modules |
-| `tests/` | Unit, packaging, documentation, and opt-in CLI integration checks |
+| `cli/` | TypeScript source of the `tow` command, and the tests of the whole plugin |
+| `scripts/` | What the plugin runs: `tow.js` (built from `cli/`), the launcher and starter files |
+| `tests/fixtures/` | Synthetic vaults for the evaluations with agents |
 | `readme/` | Human-facing README translations |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | Host manifests and marketplaces |
 
@@ -51,7 +49,7 @@ Keep their paths and relative links stable. Moving them, adding a language direc
 
 `README.md` is the source for reader translations in `readme/README.<language>.md`. The maintained editions are Korean (`ko`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Spanish (`es`), and French (`fr`). The detailed guides also have a Korean edition in `docs/ko/`, for readers only; other editions link to the English guides.
 
-Translate the complete README and keep code commands, CLI flags, skill names, version requirements, and preservation/approval limits aligned with English. Translate example requests, but keep executable commands unchanged. Fix relative links for the `readme/` location and retain the language navigation. When changing shared README instructions, update every affected edition and run `uv run pytest tests/test_documentation.py`.
+Translate the complete README and keep code commands, CLI flags, skill names, version requirements, and preservation/approval limits aligned with English. Translate example requests, but keep executable commands unchanged. Fix relative links for the `readme/` location and retain the language navigation. When changing shared README instructions, update every affected edition and run `npm test` in `cli/`.
 
 Local planning/research under `docs/superpowers/` is ignored. Do not add it or private workspace material to a contribution.
 
@@ -63,7 +61,7 @@ Local planning/research under `docs/superpowers/` is ignored. Do not add it or p
 - List the checks actually run and any skipped or unavailable coverage. AI-assisted contributions carry the same responsibility for correctness and verification.
 - Preserve existing vault content, custom schemas, scoped reads, and explicit approval boundaries. A cleanup request must not silently authorize rewriting note bodies.
 
-For release changes, keep versions consistent across the Python project and host manifests, and document the required host update steps. A documentation PR does not authorize a release, marketplace submission, or publication.
+For release changes, keep versions consistent across the host manifests, and document the required host update steps. A documentation PR does not authorize a release, marketplace submission, or publication.
 
 When a release changes `tow search` or `tow-query`, run these requests on at least two hosts before tagging, and record counts in `docs/evaluation.md`:
 

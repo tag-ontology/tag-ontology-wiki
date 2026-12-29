@@ -36,11 +36,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: astral-sh/setup-uv@v10.3.3
       - name: Test what the release will hold
         run: |
-          uv sync --locked
-          uv run pytest
           cd cli
           npm ci
           npm run check
@@ -65,7 +62,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           REF: ${{ inputs.ref || github.sha }}
         run: |
-          python3 .github/scripts/release_assets.py --version "$VERSION" --ref "$REF" --out "$RUNNER_TEMP/dist"
+          node .github/scripts/release-assets.mjs "$VERSION" "$RUNNER_TEMP/dist" "$REF"
           git rev-parse "$REF^{commit}" > "$RUNNER_TEMP/target"
       - name: Create draft release
         env:
@@ -77,26 +74,13 @@ jobs:
           if [ -n "$NOTES" ]; then
             printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           else
-            python3 - <<'PY'
-          import os, re
-          from pathlib import Path
-
-          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
-          version = os.environ["VERSION"]
-          prefixes = (f"## {version}", f"## v{version}")
-          parts = re.split(r"\r?\n(?=## )", text)
-          section = next(
-              (
-                  p for p in parts
-                  if any(p.startswith(f"{pref} — ") or p.startswith(f"{pref}\n") or p.startswith(f"{pref}\r\n") for pref in prefixes)
-              ),
-              "",
-          )
-          body = section[section.index("\n") + 1:].strip() if "\n" in section else ""
-          if not body:
-              raise SystemExit(f"::error::No release notes provided and no ## {version} section found in CHANGELOG.md")
-          Path(os.environ["RUNNER_TEMP"], "notes.md").write_text(body + "\n", encoding="utf-8")
-          PY
+            node -e '
+              const { VERSION, RUNNER_TEMP } = process.env, fs = require("node:fs");
+              const section = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n(?=## )/).find(part => part.startsWith(`## ${VERSION} — `));
+              const notes = section?.slice(section.indexOf("\n") + 1).trim();
+              if (!notes) { console.error(`::error::CHANGELOG.md has no notes for ${VERSION}`); process.exit(1); }
+              fs.writeFileSync(`${RUNNER_TEMP}/notes.md`, `${notes}\n`);
+            '
           fi
           gh release create "v$VERSION" "$RUNNER_TEMP"/dist/* --draft \
             --target "$(cat "$RUNNER_TEMP/target")" --title "$TITLE" --notes-file "$RUNNER_TEMP/notes.md"

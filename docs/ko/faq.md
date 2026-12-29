@@ -14,7 +14,7 @@
 
 ## `tow-edit`, `tow-ingest`, `tow-link`, `tow-merge`, `tow-review`와 서식 검사는 어디로 갔나요?
 
-TOW 0.8.0은 태그, 카테고리, frontmatter에 집중합니다. 글을 쓰고 합치는 일은 에이전트가 따로 스킬 없이 하고, 노트 이동과 깨진 링크 찾기는 [Obsidian CLI](https://obsidian.md/help/cli)가, 서식은 린터가 합니다. 예전 스킬은 [0.7.0](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0/skills)에 있으니 필요하면 개인 스킬로 복사해 쓰세요.
+TOW는 0.8.0부터 태그, 카테고리, frontmatter에 집중합니다. 글을 쓰고 합치는 일은 에이전트가 따로 스킬 없이 하고, 노트 이동과 깨진 링크 찾기는 [Obsidian CLI](https://obsidian.md/help/cli)가, 서식은 린터가 합니다. 예전 스킬은 [0.7.0](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0/skills)에 있으니 필요하면 개인 스킬로 복사해 쓰세요.
 
 ## TOW가 내 볼트를 외부 호스팅 서버로 전송하나요?
 

@@ -9,7 +9,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: TOW version, agent host and version, operating system, and relevant Python/Node versions.
+      description: TOW version, agent host and version, operating system, and Node.js version.
     validations:
       required: true
   - type: textarea

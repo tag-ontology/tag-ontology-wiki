@@ -14,7 +14,7 @@ Yes, as always. TOW isn't involved in it. Only the request that starts the tag o
 
 ## Where did `tow-edit`, `tow-ingest`, `tow-link`, `tow-merge`, `tow-review` and the format checks go?
 
-TOW 0.8.0 keeps to tags, categories and frontmatter. Agents write and merge text without a special skill, the [Obsidian CLI](https://obsidian.md/help/cli) moves notes and lists broken links, and linters format. The old skills are in [0.7.0](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0/skills) if you want to keep a copy as your own.
+Since 0.8.0, TOW keeps to tags, categories and frontmatter. Agents write and merge text without a special skill, the [Obsidian CLI](https://obsidian.md/help/cli) moves notes and lists broken links, and linters format. The old skills are in [0.7.0](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0/skills) if you want to keep a copy as your own.
 
 ## Does TOW send my vault to a hosted server?
 

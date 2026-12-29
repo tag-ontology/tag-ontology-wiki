@@ -16,7 +16,7 @@
 
 Un plugin pour que votre agent utilise **vos** tags et vos catégories. Il tient un seul dictionnaire de tags, avec leurs autres noms et leur hiérarchie, propose des tags à partir de lui, retrouve les notes grâce à lui et modifie le frontmatter sans toucher un mot de la note. Il fonctionne dans votre coffre Obsidian et depuis n'importe quel projet de développement, dans Claude Code, Codex et Google Antigravity.
 
-> **Version :** 0.8.0.
+> **Version :** 0.9.0.
 
 ## Pourquoi TOW ?
 
@@ -81,7 +81,6 @@ Ce n'est pas un verrou absolu : un agent qui ignore ses instructions peut encore
 - Git, pour l'installation depuis GitHub
 - Node.js 22.18 ou version ultérieure
 - Obsidian CLI est facultative ; la recherche native exige son activation et l'accès au coffre cible dans l'application en cours d'exécution. La recherche de fichiers reste disponible sans elle
-- Python 3.10 ou version ultérieure, pour les commandes autres que la recherche, l'installation et la mise à jour (bibliothèque standard uniquement)
 
 Les compétences lisent les fichiers du coffre compris dans le périmètre que vous définissez et n'appliquent que les changements que vous approuvez. L'environnement de votre agent traite le contenu des notes ouvertes selon ses propres paramètres de modèle et de confidentialité. TOW n'a pas de backend hébergé ; rien n'est téléchargé lors de l'exécution d'une commande et l'environnement contrôle l'accès aux fichiers.
 
@@ -155,16 +154,15 @@ coffre connecté, lis les notes correspondantes avant de les résumer, et indiqu
 chemins, les raisons des correspondances et le nombre de résultats. Ne modifie aucun fichier.
 ```
 
-La recherche est possible sans enregistrer le projet ni disposer de dictionnaires ; l'étiquetage du projet nécessite des métadonnées `.tow/`. La connexion personnelle est enregistrée dans `$TOW_VAULT` ou `~/.tow/config.json`, jamais dans les fichiers du projet. Si le répertoire courant se trouve dans un coffre, celui-ci est prioritaire sur la connexion personnelle ; utilisez `--root` pour choisir explicitement. Depuis un coffre, les requêtes ne recherchent que dans ce coffre. Pour organiser le coffre, sélectionnez `tow-setup` ; il vous demandera si vous souhaitez PARA et préservera la structure et le schéma existants. La nouvelle configuration du coffre se trouve dans `tow/config.json` ; les anciens coffres `.tow/` et 0.4.x restent lisibles avant leur migration vers `tow/`. La migration reporte les documents de règles Markdown hérités dans `tow/tags.md` / `tow/categories.md` ; mettez à jour les liens vers les anciens fichiers si vous les supprimez. Consultez le [guide de configuration](../docs/installation.md#configure-the-vault) et les [instructions de connexion d'un projet](../docs/installation.md#connect-a-vault-to-a-project).
+La recherche est possible sans enregistrer le projet ni disposer de dictionnaires ; l'étiquetage du projet nécessite des métadonnées `.tow/`. La connexion personnelle est enregistrée dans `$TOW_VAULT` ou `~/.tow/config.json`, jamais dans les fichiers du projet. Si le répertoire courant se trouve dans un coffre, celui-ci est prioritaire sur la connexion personnelle ; utilisez `--root` pour choisir explicitement. Depuis un coffre, les requêtes ne recherchent que dans ce coffre. Pour organiser le coffre, sélectionnez `tow-setup` ; il vous demandera si vous souhaitez PARA et préservera la structure et le schéma existants. La nouvelle configuration du coffre se trouve dans `tow/config.json` ; les anciens coffres `.tow/` et 0.4.x restent lisibles, et `tow init` crée les fichiers de `tow/` à partir des leurs. Consultez le [guide de configuration](../docs/installation.md#configure-the-vault) et les [instructions de connexion d'un projet](../docs/installation.md#connect-a-vault-to-a-project).
 
 ## CLI et vérifications de configuration
 
 Les agents exécutent `tow`. `tow-setup` l'enregistre une fois ; il exécute ensuite toujours le plugin installé, si bien que mettre à jour le plugin met à jour la commande. `tow install` installe aussi TOW dans vos autres agents et `tow update` le met à jour dans tous ; les deux affichent leur plan tant que vous n'ajoutez pas `--apply`. Sans enregistrement, `node <plugin>/scripts/tow.js` fait la même chose. `tow help` liste les commandes. Exécutez les commandes de projet depuis le projet ; pour désigner un coffre, utilisez `--root <vault>`.
 
-Ni TOW 0.8.0 ni `tag-ontology` 0.8.0 ne possèdent de commande `doctor`. Commencez par :
+Ni TOW 0.9.0 ni `tag-ontology` 0.8.0 ne possèdent de commande `doctor`. Commencez par :
 
 ```bash
-python3 --version
 node --version
 tow --version
 ```

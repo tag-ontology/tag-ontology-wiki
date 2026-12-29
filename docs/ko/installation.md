@@ -6,7 +6,7 @@ TOW는 Claude Code, Codex, Google Antigravity에 다섯 개의 스킬을 추가�
 
 ## 호스트에 설치하기
 
-호스트에서 Git, Node.js 22.18 이상, Python 3.10 이상을 사용할 수 있어야 합니다. 검색, 설치, 업데이트에는 Node.js만 필요하고, 나머지 `tow` 명령에는 Python도 필요합니다. 그 밖에 필요한 것은 플러그인에 모두 들어 있어서 `tow install`과 `tow update`를 뺀 명령은 아무것도 내려받지 않습니다. TOW는 호스트의 모델, 계정, 파일 권한 및 개인정보 설정을 그대로 사용하며 별도의 서비스나 API 키가 필요하지 않습니다.
+호스트에서 Git과 Node.js 22.18 이상을 사용할 수 있어야 합니다. 그 밖에 필요한 것은 플러그인에 모두 들어 있어서 `tow install`과 `tow update`를 뺀 명령은 아무것도 내려받지 않습니다. TOW는 호스트의 모델, 계정, 파일 권한 및 개인정보 설정을 그대로 사용하며 별도의 서비스나 API 키가 필요하지 않습니다.
 
 **Claude Code — Claude Code 세션 안에서 실행하세요:**
 
@@ -55,11 +55,11 @@ Windows에서는 Git Bash, PowerShell, cmd에서 `tow`를 쓸 수 있습니다. 
 | Codex | `codex plugin list --json` | `$` 또는 `/skills`에서 `tow-query` 선택 |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-표시되는 항목에서 `tow`, 버전 `0.8.0`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, `tow-send-vault`가 있는지 확인합니다. Claude의 `plugin details`는 구성 요소를 보여 주고, `claude plugin list --json`은 설치 경로와 활성화 상태도 알려 줍니다. Codex의 설치 결과에는 `installedPath`가 있고, 플러그인 목록이 스킬 목록은 아닙니다. Antigravity의 목록에는 `path`와 찾은 스킬이 있습니다.
+표시되는 항목에서 `tow`, 버전 `0.9.0`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, `tow-send-vault`가 있는지 확인합니다. Claude의 `plugin details`는 구성 요소를 보여 주고, `claude plugin list --json`은 설치 경로와 활성화 상태도 알려 줍니다. Codex의 설치 결과에는 `installedPath`가 있고, 플러그인 목록이 스킬 목록은 아닙니다. Antigravity의 목록에는 `path`와 찾은 스킬이 있습니다.
 
 ## 볼트 설정하기
 
-TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다. 기존 `<vault>/.tow/config.json` 및 레거시 볼트도 마이그레이션하기 전까지 계속 읽을 수 있습니다. 설정 파일이 없을 때 적용되는 레거시 호환 기본값은 다음과 같습니다:
+TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다. 기존 `<vault>/.tow/config.json` 및 레거시 볼트도 계속 읽을 수 있습니다. 설정 파일이 없을 때 적용되는 레거시 호환 기본값은 다음과 같습니다:
 
 ```json
 {
@@ -78,7 +78,7 @@ TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다.
 }
 ```
 
-레거시 `tow.json`은 위와 동일한 기본값 위에 병합됩니다. `tow config`는 `kind` 필드를 제외한 유효 설정을 출력합니다. `tow/config.json` 볼트는 기본적으로 `tow/tag-dictionary.json`과 `tow/category-dictionary.json`을 사용하며, 이전 `.tow/config.json` 볼트는 `.tow/tag-dictionary.json`과 `.tow/category-dictionary.json`을 사용합니다. 레거시 0.4.x 볼트는 마이그레이션하기 전까지 루트의 `tow.json`과 루트 사전 파일에서 계속 읽을 수 있습니다. 내 볼트에서 다른 값만 덮어쓰면 됩니다. 예를 들어 `Projects`, `Areas`, `Resources`, `Archives` 폴더와 `superseded` 프로젝트 이력 폴더, `meta/` 아래 사전 파일을 사용하는 볼트는 다음과 같이 설정할 수 있습니다:
+레거시 `tow.json`은 위와 동일한 기본값 위에 병합됩니다. `tow config`는 `kind` 필드를 제외한 유효 설정을 출력합니다. `tow/config.json` 볼트는 기본적으로 `tow/tag-dictionary.json`과 `tow/category-dictionary.json`을 사용하며, 이전 `.tow/config.json` 볼트는 `.tow/tag-dictionary.json`과 `.tow/category-dictionary.json`을 사용합니다. 레거시 0.4.x 볼트는 루트의 `tow.json`과 루트 사전 파일에서 계속 읽을 수 있습니다. 내 볼트에서 다른 값만 덮어쓰면 됩니다. 예를 들어 `Projects`, `Areas`, `Resources`, `Archives` 폴더와 `superseded` 프로젝트 이력 폴더, `meta/` 아래 사전 파일을 사용하는 볼트는 다음과 같이 설정할 수 있습니다:
 
 ```json
 {
@@ -103,7 +103,7 @@ TOW는 `"kind": "vault"`가 포함된 `<vault>/tow/config.json`을 읽습니다.
 
 `scope`는 경로를 지정하지 않은 검색과 검사가 읽는 범위를 정합니다. 기본값인 `para`는 네 개의 PARA 폴더만 읽습니다. `vault`는 인박스·보조 폴더·이력 폴더를 포함한 모든 노트 폴더를 읽습니다. 자신만의 폴더 구조를 유지할 때 사용하며, 이를 설정한다고 해서 TOW 스키마가 강제로 적용되지는 않습니다. 비공개·무시 대상 범위는 스캔 전에 여전히 필터링되어야 합니다.
 
-보이는 `tow/` 폴더의 볼트 파일은 Obsidian Sync로 동기화되며 Obsidian 파일 탐색기에도 표시됩니다. 검색과 그래프에서 TOW 매뉴얼과 사전을 숨기고 싶다면 Obsidian의 "Excluded files" 설정에 `tow/`를 선택적으로 추가할 수 있습니다. 기존 `.tow/` 및 레거시 볼트도 계속 사용할 수 있으며, `tow migrate`로 `tow/`로 옮기기 전에 모든 기기에서 Tag Ontology 플러그인을 0.10.1 이상으로 업데이트하세요. 플러그인에는 별도의 "Dictionary path" 설정이 있으므로 TOW에 설정한 `tagDictionary`와 일치시켜야 합니다. 플러그인 0.10.1 이상은 `tow/tag-dictionary.json`과 기존 기본 경로를 자동으로 감지하지만, 사용자 지정 경로는 양쪽 모두에 설정해야 합니다. 플러그인 사이드바에서 태그를 추가하거나 이름을 바꾼다면 "Kebab-case tag names" 설정(0.11.0 이상)을 켜서 새 이름이 TOW가 검사하는 `--names kebab` 규칙을 따르도록 하세요.
+보이는 `tow/` 폴더의 볼트 파일은 Obsidian Sync로 동기화되며 Obsidian 파일 탐색기에도 표시됩니다. 검색과 그래프에서 TOW 매뉴얼과 사전을 숨기고 싶다면 Obsidian의 "Excluded files" 설정에 `tow/`를 선택적으로 추가할 수 있습니다. 기존 `.tow/` 및 레거시 볼트도 계속 사용할 수 있으며, `tow init`으로 `tow/`에 새 파일을 만들기 전에 모든 기기에서 Tag Ontology 플러그인을 0.10.1 이상으로 업데이트하세요. 플러그인에는 별도의 "Dictionary path" 설정이 있으므로 TOW에 설정한 `tagDictionary`와 일치시켜야 합니다. 플러그인 0.10.1 이상은 `tow/tag-dictionary.json`과 기존 기본 경로를 자동으로 감지하지만, 사용자 지정 경로는 양쪽 모두에 설정해야 합니다. 플러그인 사이드바에서 태그를 추가하거나 이름을 바꾼다면 "Kebab-case tag names" 설정(0.11.0 이상)을 켜서 새 이름이 TOW가 검사하는 `--names kebab` 규칙을 따르도록 하세요.
 
 ### 새 볼트 또는 기존 볼트 시작하기
 
@@ -153,7 +153,12 @@ tow connect
 
 ## 볼트 파일을 `tow/`로 옮기기
 
-`.tow/` 또는 레거시 0.4.x 루트 파일을 사용하는 볼트는 옮기지 않아도 계속 읽을 수 있습니다. 마이그레이션하기 전에 `tow/tag-dictionary.json`을 인식할 수 있도록 **모든 기기에서 Tag Ontology Obsidian 플러그인을 0.10.1 이상으로 업데이트하세요**. `tow --root <vault> migrate`로 계획을 미리 보고, 전체 계획을 검토한 뒤 `tow --root <vault> migrate --apply`로 적용합니다. 마이그레이션은 파일을 보이는 `tow/`로 복사·변환하고, 루트의 `Tag-Dictionary.md`와 Markdown 카테고리 규칙 문서 본문을 `tow/tags.md`와 `tow/categories.md`에 덧붙이며, 기존 파일은 그대로 유지합니다. 그 시점부터 TOW는 `tow/`만 읽고 쓰므로 남아 있는 원본(루트 `Tag-Dictionary.json`, `.tow/`)은 더 이상 갱신되지 않습니다. 따라서 이후에는 `tow/tag-dictionary.json`을 편집하고 플러그인도 이 경로를 가리키도록 설정하세요. 볼트에 PARA 폴더가 없다면(예: Tag Ontology 플러그인만 사용하던 볼트) 마이그레이션 후 검색 범위가 비어 있다고 미리 보기에서 경고합니다. 이 경우 `migrate --scope vault`를 선택해 새 `tow/config.json`에 `"scope": "vault"`를 기록하거나, 이후 `init`으로 PARA 폴더를 생성하세요. `--scope`는 `tow.json`에 아직 `scope`가 없는 루트 파일 볼트에 적용되며, `.tow/` 또는 `tow/` 볼트에서는 해당 설정 파일의 `scope`를 직접 편집합니다. 기존 파일을 제거한 뒤에는 원래 Markdown 파일을 가리키던 노트 링크를 업데이트하세요. 모든 기기에서 플러그인이 0.10.1 이상임을 사용자가 확인한 뒤에만 별도의 승인 작업으로 기존 파일 제거를 진행합니다. `migrate --remove-legacy`로 미리 보고 복사본을 검증한 뒤에만 적용하세요. 여기에는 `.tow/` 원본과 모든 레거시 루트 파일이 포함됩니다.
+파일이 `.tow/`나 볼트 맨 위에 있는 볼트(TOW 0.4·0.5, 또는 0.10 전의 Tag Ontology 플러그인)도 그대로 읽을 수 있습니다. 새 위치로 옮기려면 먼저 **모든 기기에서 Tag Ontology Obsidian 플러그인을 0.10.1 이상으로 업데이트하세요**. 그래야 플러그인이 `tow/tag-dictionary.json`을 찾습니다. 그런 다음 `tow --root <vault> init`으로 미리 보고, 볼트 안에서 `--apply`를 붙여 다시 실행합니다.
+
+- 옛 파일로 `tow/`의 파일을 만듭니다. 설정과 사전, 그리고 `Tag-Dictionary.md`와 `Category-Dictionary.md`에 직접 쓴 규칙을 가져옵니다.
+- 옛 파일은 그대로 남지만 TOW는 더 이상 읽지 않습니다. 지워도 되는 파일은 `init`이 알려 줍니다. 그 파일을 가리키는 노트 링크는 고쳐 주세요.
+- PARA 폴더가 없으면 검색 방식을 고릅니다. 지금 폴더를 모두 검색하려면 `--scope vault`, PARA 폴더를 만들려면 `--scope para`를 씁니다.
+- `tow/`에 내용이 다른 사전이 이미 있으면 아무것도 쓰지 않습니다. 둘 중 하나만 남긴 뒤 다시 실행하세요.
 
 ## 설정 점검하기
 
@@ -161,13 +166,12 @@ tow connect
 
 ```bash
 node --version
-python3 --version
 tow --version
 tow --root "/absolute/path/to/vault" config
 tow --root "/absolute/path/to/vault" check
 ```
 
-`tow --version`은 `0.8.0`을 출력합니다. `tow`를 찾을 수 없으면 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
+`tow --version`은 `0.9.0`을 출력합니다. `tow`를 찾을 수 없으면 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
 
 | 점검 | 의미 |
 | --- | --- |
@@ -178,7 +182,7 @@ tow --root "/absolute/path/to/vault" check
 
 ## 업데이트
 
-터미널에서 아래 명령을 실행하세요. 설치된 플러그인만 업데이트하며, 볼트 마이그레이션이나 TOW 편집 워크플로를 실행하지는 않습니다.
+터미널에서 아래 명령을 실행하세요. 설치된 플러그인만 업데이트하며, 볼트를 바꾸거나 TOW 편집 워크플로를 실행하지는 않습니다.
 
 ### 모든 에이전트를 한 번에
 
@@ -226,7 +230,7 @@ agy plugin list --json
 | 호스트에 플러그인 명령이 없음 | 호스트의 도움말과 버전을 확인하고 플러그인을 지원하는 클라이언트를 사용하세요. |
 | 스킬이 표시되지 않음 | TOW가 활성화되어 있는지 확인하고, 새 세션을 시작한 뒤 명시적으로 스킬을 선택하세요. |
 | 사전 누락 / 예상과 다른 검색 결과 | 볼트 지정 경로와 검색 범위를 확인하세요. 선택적 사전이 없어도 검색은 막히지 않습니다. 선택한 사전 초기화는 `tow init --dictionaries`로 미리 볼 수 있습니다. |
-| `search scope is empty` 경고 또는 오류 | 기본 `para` 범위에서 PARA 폴더를 찾지 못했습니다. 기존 레이아웃을 유지하려면 `"scope": "vault"`(`init --scope vault`, `migrate --scope vault` 또는 설정 파일)를 사용하고, PARA 폴더를 만들려면 `tow init`으로 미리 보세요. |
+| `search scope is empty` 경고 또는 오류 | 기본 `para` 범위에서 PARA 폴더를 찾지 못했습니다. 기존 레이아웃을 유지하려면 `"scope": "vault"`(`tow init --scope vault` 또는 설정 파일)를 사용하고, PARA 폴더를 만들려면 `tow init`으로 미리 보세요. |
 | `tow`를 찾을 수 없거나 없는 프로그램을 알려 줌 | [문제 해결](troubleshooting.md#tow-명령을-찾을-수-없음)을 참고하세요. |
 | `send destination must be … under a configured note folder` | `tow send`는 `"scope": "vault"`일 때도 `projects`, `areas`, `resources`, `inbox`로 지정된 폴더 아래에만 쓸 수 있습니다. 원하는 폴더로 보내려면 볼트 설정에서 이 키 중 하나를 해당 폴더 이름으로 지정하세요. |
 | 호스트 할당량 초과 또는 권한 거부 | 호스트에서 해결하되, 승인은 의도한 볼트와 명령 범위로만 제한해 유지하세요. |

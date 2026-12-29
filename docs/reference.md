@@ -22,12 +22,20 @@ The skills an agent chooses from, the commands they run, and where files are. Wh
 | `tow dict show/add/edit/rename/merge/remove/import/category` | Look at and change the dictionaries |
 | `tow project init/files` | Register a project; list its documents by Git status |
 | `tow send <draft> <place> --source <text>` | Create a vault note |
-| `tow connect`, `tow config`, `tow init`, `tow migrate` | The vault's connection, settings and files |
+| `tow connect`, `tow config`, `tow init` | The vault's connection, settings and files; `init` also takes over those of an older vault |
 | `tow install`, `tow update`, `tow uninstall` | The `tow` command and TOW in every agent |
 
 Commands that write show their plan until you add `--apply`. `tow help <command>` explains one. Exit codes: 0 found or done, 1 nothing found or a problem reported, 2 wrong usage or settings.
 
-`lint`, `find`, `lookup`, `verify-body`, `category add`, `project tag` and `ontology` are the names from before 0.8.0. They still work and will go in 0.9.0: use `check`, `search`, `set` and `dict`.
+The names from before 0.8.0 are gone since 0.9.0. Each says what to use when you run it:
+
+| Before | Now |
+| --- | --- |
+| `lint`, `project status` | `check` |
+| `find`, `lookup` | `search` |
+| `project tag`, `verify-body` | `set` |
+| `ontology`, `category add`, `project concepts` | `dict` |
+| `migrate` | `init` |
 
 ## Architecture & the `tow` Command
 
@@ -39,10 +47,10 @@ tow                       search, vault convention checks, projects, installatio
 your Obsidian vault & coding projects
 ```
 
-- **`tow`:** `scripts/tow.js`, one file for Node.js 22.18+. `tow help` lists the commands and `tow help <command>` its options. Search, installation and updates run there; the other commands still run in `scripts/tow.py` with the Python 3.10+ standard library.
+- **`tow`:** `scripts/tow.js`, one file for Node.js 22.18+. `tow help` lists the commands and `tow help <command>` its options.
 - **Registration:** `tow install --apply` puts a small launcher in `~/.local/bin` (`tow`, on Windows also `tow.cmd`). It runs the newest TOW plugin of Claude Code, Codex or Antigravity. `TOW_HOME=<folder>` makes it run another copy of TOW. `tow uninstall --apply` removes it.
 - **Agents:** `tow install` and `tow update` run each agent's official plugin commands and show them first; `--agents claude,codex,antigravity` or `none` chooses.
-- **Core:** `tag-ontology` 0.8.0 is inside the plugin. `TOW_TAG_ONTOLOGY` makes the Python commands run another build of it.
+- **Core:** `tag-ontology` 0.8.0 is inside the plugin.
 
 ## Key Files & Storage Locations
 

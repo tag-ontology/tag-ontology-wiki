@@ -16,7 +16,7 @@
 
 Un plugin para que tu agente use **tus** etiquetas y categorías. Mantiene un único diccionario de etiquetas con sus otros nombres y su jerarquía, sugiere etiquetas a partir de él, encuentra notas gracias a él y cambia el frontmatter sin tocar una palabra de la nota. Funciona en tu bóveda de Obsidian y desde cualquier proyecto de programación, en Claude Code, Codex y Google Antigravity.
 
-> **Versión:** 0.8.0.
+> **Versión:** 0.9.0.
 
 ## ¿Por qué TOW?
 
@@ -81,7 +81,6 @@ No es un cerrojo absoluto: un agente que ignore sus instrucciones todavía puede
 - Git, para la instalación desde GitHub
 - Node.js 22.18 o posterior
 - Obsidian CLI es opcional; la búsqueda nativa requiere que esté habilitada y que la bóveda de destino sea accesible en la aplicación en ejecución. La búsqueda en archivos sigue disponible sin ella
-- Python 3.10 o posterior, para los comandos que no sean de búsqueda, instalación o actualización (solo biblioteca estándar)
 
 Las habilidades leen los archivos de la bóveda cuyo alcance delimites y aplican solo los cambios que apruebes. El entorno de tu agente procesa el contenido de las notas abiertas según sus propios ajustes de modelo y privacidad. TOW no tiene backend alojado; no se descarga nada al ejecutar un comando y el entorno controla el acceso a los archivos.
 
@@ -155,16 +154,15 @@ bóveda conectada, lee las notas coincidentes antes de resumirlas y devuelve ori
 motivos de coincidencia y cantidad. No modifiques archivos.
 ```
 
-Puedes buscar sin registrar el proyecto ni tener diccionarios; para etiquetar el proyecto se necesitan metadatos `.tow/`. La conexión personal se guarda en `$TOW_VAULT` o `~/.tow/config.json`, nunca en los archivos del proyecto. Si el directorio actual está dentro de una bóveda, esa bóveda tiene prioridad sobre la conexión personal; usa `--root` para elegirla explícitamente. Las consultas desde una bóveda solo buscan en ella. Para organizar la bóveda, selecciona `tow-setup`; preguntará si quieres PARA y conservará la estructura y el esquema existentes. La nueva configuración de la bóveda se guarda en `tow/config.json`; las bóvedas antiguas `.tow/` y 0.4.x siguen siendo legibles hasta migrarlas a `tow/`. La migración lleva los documentos de reglas Markdown heredados a `tow/tags.md` / `tow/categories.md`; actualiza los enlaces a los archivos antiguos si los eliminas. Consulta la [guía de configuración](../docs/installation.md#configure-the-vault) y las [instrucciones de conexión del proyecto](../docs/installation.md#connect-a-vault-to-a-project).
+Puedes buscar sin registrar el proyecto ni tener diccionarios; para etiquetar el proyecto se necesitan metadatos `.tow/`. La conexión personal se guarda en `$TOW_VAULT` o `~/.tow/config.json`, nunca en los archivos del proyecto. Si el directorio actual está dentro de una bóveda, esa bóveda tiene prioridad sobre la conexión personal; usa `--root` para elegirla explícitamente. Las consultas desde una bóveda solo buscan en ella. Para organizar la bóveda, selecciona `tow-setup`; preguntará si quieres PARA y conservará la estructura y el esquema existentes. La nueva configuración de la bóveda se guarda en `tow/config.json`; las bóvedas antiguas `.tow/` y 0.4.x siguen siendo legibles, y `tow init` crea los archivos de `tow/` a partir de los suyos. Consulta la [guía de configuración](../docs/installation.md#configure-the-vault) y las [instrucciones de conexión del proyecto](../docs/installation.md#connect-a-vault-to-a-project).
 
 ## CLI y comprobaciones de configuración
 
 Los agentes ejecutan `tow`. `tow-setup` lo registra una vez y, a partir de entonces, siempre ejecuta el plugin instalado, así que al actualizar el plugin se actualiza el comando. `tow install` también instala TOW en tus otros agentes y `tow update` lo actualiza en todos; ambos muestran su plan hasta que añades `--apply`. Sin registrarlo, `node <plugin>/scripts/tow.js` hace lo mismo. `tow help` muestra los comandos. Ejecuta los comandos de proyecto desde el proyecto; para indicar una bóveda, usa `--root <vault>`.
 
-Ni TOW 0.8.0 ni `tag-ontology` 0.8.0 tienen un comando `doctor`. Empieza con:
+Ni TOW 0.9.0 ni `tag-ontology` 0.8.0 tienen un comando `doctor`. Empieza con:
 
 ```bash
-python3 --version
 node --version
 tow --version
 ```

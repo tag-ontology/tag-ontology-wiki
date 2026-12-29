@@ -6,33 +6,17 @@ on:
   pull_request:
 
 jobs:
+  # Types, that scripts/tow.js is what cli/ builds, and the tests of the commands, skills, guides and archives.
   check:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.10", "3.14"]
+        node: ["22.18.0", "24"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
-      - uses: astral-sh/setup-uv@v10.3.3
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv sync --locked
-      - run: uv run ruff check
-      - run: uv run ruff format --check
-      - run: uv run pyright
-      - run: uv run pytest
-
-  # The tow command: its types, that the committed files are what the source builds, and its tests.
-  integration:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
+          node-version: ${{ matrix.node }}
       - run: npm ci
         working-directory: cli
       - run: npm run check
