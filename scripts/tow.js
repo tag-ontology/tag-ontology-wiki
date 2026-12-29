@@ -10968,7 +10968,7 @@ var olderNames = (root) => [
   "Tag-Dictionary.json",
   "Tag-Dictionary.md",
   "Category-Dictionary.md",
-  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join17(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => relative5(root, join17(entry.parentPath, entry.name)).split(sep3).join("/")).sort()
+  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join17(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => plainPath(root, relative5(root, join17(entry.parentPath, entry.name)).split(sep3).join("/"))).sort()
 ];
 var olderFiles = (root) => olderNames(root).filter((path) => {
   if (!lstatSync7(join17(root, path), { throwIfNoEntry: false })) return false;

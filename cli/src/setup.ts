@@ -165,7 +165,7 @@ const hasEntries = (path: string, text: string): boolean =>
 // The files of an older TOW or plugin. A project's .tow/ is its own, also in a folder that becomes a vault.
 const olderNames = (root: string): string[] => ['tow.json', 'Tag-Dictionary.json', 'Tag-Dictionary.md', 'Category-Dictionary.md',
   ...isProject(root) || !isFolderAt(root, '.tow') ? [] : (readdirSync(join(root, '.tow'), { recursive: true, withFileTypes: true }))
-    .filter(entry => !entry.isDirectory() && !entry.name.startsWith('.')).map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')).sort()];
+    .filter(entry => !entry.isDirectory() && !entry.name.startsWith('.')).map(entry => plainPath(root, relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))).sort()];
 
 // Those that are there, also when they can't be read. An empty dictionary is the plugin's first one.
 const olderFiles = (root: string): string[] => olderNames(root).filter(path => {
