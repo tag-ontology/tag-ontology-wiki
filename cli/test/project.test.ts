@@ -200,3 +200,9 @@ test('send does not follow a link out of the vault', { skip: WINDOWS }, context 
   no(['send', 's.md', '02_Areas/x.md', '--source', 's.md', '--apply'], /leads out/);
   assert.deepEqual(namesIn(out), []);
 });
+
+test('a project with broken settings is told so', context => {
+  const { project, no } = setUp(context);
+  write(project, { '.tow/config.json': '{"kind": "project",' });
+  no(['project', 'files'], /can't read .*config\.json/);
+});

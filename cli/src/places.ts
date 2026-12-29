@@ -105,7 +105,11 @@ export function resolveProject(cwd: string, vault: string | null): { project: Pr
 }
 
 export function requireProject({ home }: Project): void {
-  if (!isProject(home)) throw new ConfigError(`not a TOW project; run tow project init first: ${home}`);
+  if (!isProject(home)) {
+    // Settings that are there but broken are named, since tow project init would not repair them.
+    readObject(join(home, '.tow', 'config.json'), true);
+    throw new ConfigError(`not a TOW project; run tow project init first: ${home}`);
+  }
   const folder = join(home, '.tow');
   if (!isFolder(folder) || realPlace(folder) !== folder) throw new ConfigError(`project .tow must be a folder inside the project: ${home}`);
 }

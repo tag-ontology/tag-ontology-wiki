@@ -309,3 +309,20 @@ test('an older vault keeps its dictionary, named in the settings in another form
     assert.match(ok('search', '--tags', 'rag'), /1 found/);
   }
 });
+
+test('a vault with broken settings never gives way to the connected one', context => {
+  const { at, home, tow, vault, no } = setUp(context, { 'tow/tag-dictionary.json': TAGS, 'n.md': NOTE });
+  const other = write(join(at, 'other'), { 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': TAGS, '01_Projects/a.md': NOTE });
+  write(home, { '.tow/config.json': { kind: 'user', vault: other } });
+  const before = readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8');
+  for (const [settings, message] of [[Buffer.from('{"kind": "vault", "inbox": "\xb0\xa1"}', 'latin1'), /not UTF-8 text/], [Buffer.from('{"kind": "vault",'), /tow.config\.json is there but can't be read/]] as const) {
+    writeFileSync(join(vault, 'tow/config.json'), settings);
+    for (const args of [['send', 'n.md', '01_Projects/new.md', '--source', 'n.md', '--apply'], ['dict', 'add', 'neu', '--set', 'description=x', '--source', 'vault', '--apply'], ['search', '--tags', 'rag']]) {
+      const { code, err } = tow(vault, args);
+      assert.equal(code, 2, args.join(' '));
+      assert.match(err, message);
+      no(message, ...args);
+    }
+  }
+  assert.deepEqual([namesIn(join(other, '01_Projects')), readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8')], [['a.md'], before]);
+});
