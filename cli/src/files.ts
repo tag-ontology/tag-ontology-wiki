@@ -40,7 +40,7 @@ export function vaultFiles(root: string, cfg: Config): string[] | null {
   const visible = (path: string): boolean => {
     const parts = path.split('/');
     return path.endsWith('.md') && parts[0] !== 'tow' && !parts.some(part => part.startsWith('.'))
-      && (!para || folders.includes(parts[0]!) && !parts.slice(1, -1).includes(cfg.projectArchive!));
+      && (!para || folders.includes(parts[0]!) && !parts.slice(1, -1).some(part => part.normalize('NFC') === cfg.projectArchive.normalize('NFC')));
   };
   const check = git(root, 'rev-parse', '--is-inside-work-tree');
   if (check?.ok && check.out.trim() === 'true') {
@@ -121,7 +121,11 @@ export function trackedFiles(root: string, path: string): string[] {
   if (gitTop(root) === null) return [];
   const result = git(root, '--literal-pathspecs', 'ls-files', '-z', '--', path, path.normalize('NFD'));
   if (!result?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(result)}`);
-  return names(root, result.out);
+  const found = names(root, result.out);
+  // Git can also hold a name with parts in different forms. It is then found only by reading all of them.
+  if (found.length || !/[^\x00-\x7f]/.test(path)) return found;
+  const all = git(root, 'ls-files', '-z');
+  return all?.ok ? names(root, all.out).filter(item => item === path) : [];
 }
 
 // `tow project files`: names only, with their Git status, so that the user can choose what may be read.

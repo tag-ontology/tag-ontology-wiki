@@ -16094,7 +16094,10 @@ function replaceFile(file, content) {
   try {
     writeFileSync(temporary, content, { flag: "wx", ...mode === void 0 ? {} : { mode } });
     if (mode !== void 0)
-      chmodSync(temporary, mode);
+      try {
+        chmodSync(temporary, mode);
+      } catch {
+      }
     renameSync(temporary, file);
   } catch (error) {
     rmSync(temporary, { force: true });
@@ -16495,7 +16498,7 @@ function readVaultSettings(root, layout = vaultLayout(root)) {
   if (file === null || layout === "legacy" && !existsSync3(join5(root, file)))
     return { ...defaults };
   try {
-    return parseVaultSettings(JSON.parse(readText(join5(root, file))), defaults);
+    return Object.fromEntries(Object.entries(parseVaultSettings(JSON.parse(readText(join5(root, file))), defaults)).map(([key, value]) => [key, plainPath(root, value)]));
   } catch (error) {
     throw new SettingsError(`${file}: ${messageOf(error)}`, { cause: error });
   }
@@ -17164,7 +17167,7 @@ function vaultFiles(root, cfg) {
   const folders = vaultScope(root, cfg), para = cfg.scope === "para";
   const visible = (path) => {
     const parts3 = path.split("/");
-    return path.endsWith(".md") && parts3[0] !== "tow" && !parts3.some((part) => part.startsWith(".")) && (!para || folders.includes(parts3[0]) && !parts3.slice(1, -1).includes(cfg.projectArchive));
+    return path.endsWith(".md") && parts3[0] !== "tow" && !parts3.some((part) => part.startsWith(".")) && (!para || folders.includes(parts3[0]) && !parts3.slice(1, -1).some((part) => part.normalize("NFC") === cfg.projectArchive.normalize("NFC")));
   };
   const check = git(root, "rev-parse", "--is-inside-work-tree");
   if (check?.ok && check.out.trim() === "true") {
@@ -17226,7 +17229,10 @@ function trackedFiles(root, path) {
   if (gitTop(root) === null) return [];
   const result = git(root, "--literal-pathspecs", "ls-files", "-z", "--", path, path.normalize("NFD"));
   if (!result?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(result)}`);
-  return names(root, result.out);
+  const found = names(root, result.out);
+  if (found.length || !/[^\x00-\x7f]/.test(path)) return found;
+  const all2 = git(root, "ls-files", "-z");
+  return all2?.ok ? names(root, all2.out).filter((item) => item === path) : [];
 }
 function listProject(project) {
   const { tracked, other } = projectFiles(project), inGit = gitTop(project.root) !== null;
@@ -18057,7 +18063,7 @@ function searchEverywhere(request, vault, project) {
     try {
       const { tracked, other } = projectFiles(place);
       overlays = DOCUMENTS.map((name) => join15(place.home, name)).filter(isFile2);
-      const tagged = new Set(overlays.flatMap((file) => Object.keys(readObject(file))));
+      const tagged = new Set(DOCUMENTS.flatMap((name) => Object.keys(readEntries(place, name))));
       const chosen2 = other.filter((path) => tagged.has(path));
       paths = [...tracked, ...chosen2];
       left = other.length - chosen2.length;
@@ -18330,6 +18336,7 @@ function copyDotFolder(root, settings, files) {
   for (const [key, value] of Object.entries(settings)) if (typeof value === "string") settings[key] = value.replace(/^\.tow(?=\/|$)/, "tow");
   const visit2 = (folder2) => {
     for (const entry of readdirSync6(join17(root, folder2), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
+      if (entry.name.startsWith("._")) continue;
       const path = `${folder2}/${entry.name}`;
       if (entry.isDirectory()) visit2(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);

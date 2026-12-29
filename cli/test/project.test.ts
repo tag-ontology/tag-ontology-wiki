@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { git, place, WINDOWS, write } from './helpers.ts';
+import { git, namesIn, place, WINDOWS, write } from './helpers.ts';
 
 const TAGS = {
   ai: { description: 'AI', broader: [] }, llm: { description: 'LLM', broader: ['ai'] },
@@ -34,7 +34,7 @@ test('init previews, then creates .tow/ with the rules of the vault, and keeps i
   ok(['project', 'init', '--mode', 'local', '--exclude', 'node_modules', '--exclude', 'old/**', '--apply'], join(project, 'docs'));
   assert.equal(readFileSync(join(project, '.tow/config.json'), 'utf8'), '{\n  "kind": "project",\n  "exclude": [\n    "node_modules",\n    "old/**"\n  ]\n}\n');
   assert.equal(readFileSync(join(project, '.tow/tags.md'), 'utf8'), 'my rules\r\n');
-  assert.deepEqual(readdirSync(join(project, '.tow')).sort(), ['.gitignore', 'config.json', 'documents.json', 'tag-dictionary.json', 'tags.md']);
+  assert.deepEqual(namesIn(join(project, '.tow')), ['.gitignore', 'config.json', 'documents.json', 'tag-dictionary.json', 'tags.md']);
   assert.doesNotMatch(git(project, 'status', '--short', '-uall'), /\.tow/);
   no(['project', 'init', '--mode', 'local', '--apply'], /already exists/);
 });
@@ -66,7 +66,7 @@ test('init refuses what is not a project, and leaves nothing behind when it fail
   write(project, { '.gitignore': '!.tow/\n!.tow/**\n', '.tow/old.txt': 'x' });
   git(project, 'add', '-f', '.tow');
   no(args, /has files in Git/);
-  assert.deepEqual(readdirSync(join(project, '.tow')), ['old.txt']);
+  assert.deepEqual(namesIn(join(project, '.tow')), ['old.txt']);
   const other = write(join(at, 'plain'), { 'a.md': 'x' });
   ok(args, other);
   assert.match(ok(['project', 'files'], other), /^untracked a\.md\n$/);
@@ -104,6 +104,10 @@ test('a Korean name is one document, in either form', context => {
   write(project, { '.tow/config.json': { kind: 'project', docs: [loose('docs')], exclude: [loose('개인')] }, '개인/x.md': 'x', 'docs/개인.md': 'x', '.tow/documents.json': { [loose('docs/한글.md')]: { tags: ['ai'], sha256: 'x' } } });
   if (!existsSync(join(project, loose('docs/한글.md')))) { context.skip('two names are two files on this disk'); return; }
   assert.equal(ok(['project', 'files']), 'tracked docs/한글.md\nuntracked docs/개인.md\n');
+  // A document outside Git, tagged by the other form of its name, is found by its tag.
+  write(project, { '.tow/tag-dictionary.json': TAGS, '.tow/documents.local.json': { [loose('docs/개인.md')]: { tags: ['rag'], sha256: 'x' } } });
+  for (const where of [[], ['--path', 'docs'], ['--path', loose('docs/개인.md')]]) assert.match(ok(['search', '--source', 'project', '--tags', 'rag', ...where]), /docs\/개인\.md/);
+  write(project, { '.tow/documents.local.json': {}, '.tow/tag-dictionary.json': {} });
   ok(['set', loose('docs/한글.md'), '--add', 'tags=llm', '--apply']);
   assert.deepEqual(Object.entries(json('documents.json')).map(([path, { tags }]) => [path, tags]), [['docs/한글.md', ['ai', 'llm']]]);
   ok(['set', 'docs/한글.md', '--remove', 'tags=ai', '--remove', 'tags=llm', '--apply']);
@@ -194,5 +198,5 @@ test('send does not follow a link out of the vault', { skip: WINDOWS }, context 
   symlinkSync(out, join(vault, '02_Areas'));
   write(project, { 's.md': 'x\n' });
   no(['send', 's.md', '02_Areas/x.md', '--source', 's.md', '--apply'], /leads out/);
-  assert.deepEqual(readdirSync(out), []);
+  assert.deepEqual(namesIn(out), []);
 });

@@ -207,6 +207,8 @@ function copyDotFolder(root: string, settings: Json, files: Map<string, File>): 
   for (const [key, value] of Object.entries(settings)) if (typeof value === 'string') settings[key] = value.replace(/^\.tow(?=\/|$)/, 'tow');
   const visit = (folder: string): void => {
     for (const entry of readdirSync(join(root, folder), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
+      // What macOS keeps beside each file on a USB disk.
+      if (entry.name.startsWith('._')) continue;
       const path = `${folder}/${entry.name}`;
       if (entry.isDirectory()) visit(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
