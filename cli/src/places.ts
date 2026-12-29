@@ -36,8 +36,13 @@ export function pathFrom(root: string, cwd: string, given: string): string {
   if (path.startsWith('..') || isAbsolute(path)) {
     // The same place by another name of a folder above it.
     const full = resolve(cwd, given), folder = pathWithin(root, dirname(full));
-    if (folder === null) return '..';
-    path = folder ? `${folder}/${basename(full)}` : basename(full);
+    if (folder !== null) path = folder ? `${folder}/${basename(full)}` : basename(full);
+    else if (!isAbsolute(given) && base === null) {
+      // Outside `root` (e.g. `tow --root <vault> check 03_Resources/a.md`): resolve relative to `root` without escaping it.
+      const fromRoot = posixPath(relative(root, resolve(root, given)));
+      if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) return '..';
+      path = fromRoot;
+    } else return '..';
   }
   return plainPath(root, path);
 }

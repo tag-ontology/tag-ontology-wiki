@@ -50,7 +50,7 @@ your Obsidian vault & coding projects
 - **`tow`:** `scripts/tow.js` 파일 하나이며 Node.js 22.18 이상에서 실행됩니다. `tow help`는 명령 목록을, `tow help <명령>`은 옵션을 보여 줍니다.
 - **등록:** `tow install --apply`는 `~/.local/bin`에 작은 실행 파일을 둡니다(`tow`, Windows에서는 `tow.cmd`도). 이 파일은 Claude Code, Codex, Antigravity에 설치된 TOW 가운데 가장 새로운 것을 실행합니다. `TOW_HOME=<폴더>`로 다른 사본을 실행할 수 있습니다. `tow uninstall --apply`로 지웁니다.
 - **에이전트:** `tow install`과 `tow update`는 각 에이전트의 공식 플러그인 명령을 실행하며, 먼저 보여 줍니다. `--agents claude,codex,antigravity` 또는 `none`으로 고릅니다.
-- **코어:** `tag-ontology` 0.9.1이 플러그인에 들어 있습니다.
+- **코어:** `tag-ontology` 0.9.2가 플러그인에 들어 있습니다.
 
 ## 주요 파일 및 저장 위치
 

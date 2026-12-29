@@ -143,7 +143,7 @@ function main(argv: string[]): number {
     const { positionals, values: { apply = false } } = parse(command, args, CHANGES, true);
     const { vault, project } = places(root), cwd = process.cwd(), changes = changesIn(command, args);
     if (!positionals.length || !changes.length) throw new ConfigError('set needs notes and at least one of --add, --remove, --set\ntow help set explains it');
-    if (vault && (isInside(vault.root, cwd) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply);
+    if (vault && (root !== undefined || isInside(vault.root, cwd) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply);
     if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
     return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, apply);
   }

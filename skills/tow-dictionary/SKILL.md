@@ -43,7 +43,7 @@ Run `tow` by its name, for example `tow config`; `tow help <command>` lists a co
 
 5. **Report** what changed. Name the notes that have the old `#tag` in their text: they are listed and left, because the text is the user's.
 
-To look for tidying, use `tow check --json`: `broaderWithNarrower` lists notes that have a tag and a narrower one, `unused` lists tags on no note. Both are only places to look. A broader tag stays when the note explains it too, and an unused tag can be meant for later.
+In a vault, to look for tidying, use `tow check --json` (in a project, run plain `tow check` without `--json` or paths): `broaderWithNarrower` lists notes that have a tag and a narrower one, `unused` lists tags on no note. Both are only places to look. A broader tag stays when the note explains it too, and an unused tag can be meant for later.
 
 ## Vault and project
 

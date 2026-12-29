@@ -3,7 +3,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { noteWrite, readFrontmatter } from 'tag-ontology/vault';
-import { isAlias, isMap, isScalar, isSeq, parse, parseDocument, stringify, visit, type Node, type Scalar } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq, parseDocument, stringify, visit, type Node, type Scalar } from 'yaml';
 import { ConfigError } from './places.ts';
 
 // The new items of a list: an old item by its place, which keeps its characters, or new text.
@@ -28,10 +28,8 @@ function quoted(value: string, type: Scalar['type']): string {
 function scalarText(value: string, old: Scalar | undefined): { text: string; value: unknown } {
   const type = old?.type;
   if (type !== 'QUOTE_DOUBLE' && type !== 'QUOTE_SINGLE') {
-    try {
-      const read: unknown = parse(value);
-      if (typeof read === 'number' || typeof read === 'boolean') return { text: value, value: read };
-    } catch { /* Not YAML on its own: text to quote. */ }
+    if (/^(?:true|false)$/i.test(value)) return { text: value, value: value.toLowerCase() === 'true' };
+    if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)) return { text: value, value: Number(value) };
   }
   return { text: quoted(value, type), value };
 }

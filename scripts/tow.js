@@ -1,5 +1,5 @@
 // Built from cli/ by `npm run build`; do not edit. Tag Ontology Wiki (TOW), Apache-2.0: see LICENSE and NOTICE.
-// Contains tag-ontology 0.9.1 (Apache-2.0, Copyright 2026 NamhyeonKo) and yaml 2.9.1:
+// Contains tag-ontology 0.9.2 (Apache-2.0, Copyright 2026 NamhyeonKo) and yaml 2.9.1:
 // Copyright Eemeli Aro <eemeli@gmail.com>
 //
 // Permission to use, copy, modify, and/or distribute this software for any purpose
@@ -7277,7 +7277,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse5(src, reviver, options) {
+    function parse4(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7318,7 +7318,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse5;
+    exports.parse = parse4;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify2;
@@ -7506,6 +7506,7 @@ var DICTIONARY_LOCATIONS = ["tow/tag-dictionary.json", ".tow/tag-dictionary.json
 // node_modules/tag-ontology/dist/core/guards.js
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isStringList = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
+var fold = (text2) => text2.normalize("NFC").toLowerCase();
 
 // node_modules/tag-ontology/dist/core/validate.js
 var SEVERITY = {
@@ -7619,7 +7620,7 @@ function validate(raw, options = {}) {
   }
   const holders = /* @__PURE__ */ new Map();
   const claim = (name, at) => {
-    const key = name.toLowerCase(), first = holders.get(key);
+    const key = fold(name), first = holders.get(key);
     if (first === void 0)
       holders.set(key, at.tag);
     else
@@ -7710,12 +7711,12 @@ var Ontology = class {
     this.order = queue;
     this.placed = new Set(this.roots.flatMap((root) => [root, ...this.descendants(root)]));
     const paths = /* @__PURE__ */ new Map();
-    const byLower = new Map([...this.entries.keys()].map((key) => [key.toLowerCase(), key]));
+    const byLower = new Map([...this.entries.keys()].map((key) => [fold(key), key]));
     for (const note of notes) {
       if (!isIncludedNote(note.path))
         continue;
       for (const raw2 of note.tags) {
-        const tag = byLower.get(raw2.toLowerCase()) ?? raw2;
+        const tag = byLower.get(fold(raw2)) ?? raw2;
         if (!paths.has(tag))
           paths.set(tag, /* @__PURE__ */ new Set());
         paths.get(tag).add(note.path);
@@ -7758,12 +7759,12 @@ var Ontology = class {
   }
   // Type-ahead ranking: key prefix, key substring, alias prefix, alias substring; one row per tag.
   suggest(query, limit = 10) {
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     if (!q)
       return [];
     const ranked = [];
     for (const [tag, entry] of this.entries) {
-      const key = tag.toLowerCase();
+      const key = fold(tag);
       if (key.startsWith(q)) {
         ranked.push({ rank: 0, suggestion: { tag } });
         continue;
@@ -7772,8 +7773,8 @@ var Ontology = class {
         ranked.push({ rank: 1, suggestion: { tag } });
         continue;
       }
-      const prefix = entry.aliases.find((a) => a.toLowerCase().startsWith(q));
-      const alias = prefix ?? entry.aliases.find((a) => a.toLowerCase().includes(q));
+      const prefix = entry.aliases.find((a) => fold(a).startsWith(q));
+      const alias = prefix ?? entry.aliases.find((a) => fold(a).includes(q));
       if (alias)
         ranked.push({ rank: prefix ? 2 : 3, suggestion: { tag, alias } });
     }
@@ -7855,12 +7856,14 @@ function commonLength(a, b) {
   return previous[b.length] ?? 0;
 }
 function similar(a, b) {
+  a = a.normalize("NFC");
+  b = b.normalize("NFC");
   if (a.replaceAll("-", "") === b.replaceAll("-", ""))
     return true;
   const x = Array.from(a), y = Array.from(b), total = x.length + y.length;
   return 2 * Math.min(x.length, y.length) >= SIMILAR * total && 2 * commonLength(x, y) >= SIMILAR * total;
 }
-var concept = (text2) => text2.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+var concept = (text2) => fold(text2).replace(/[^\p{L}\p{N}]/gu, "");
 function titleConcepts(path) {
   const stem = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
   return new Set([stem, ...stem.split(/\s+-\s+|[():]/), ...stem.split(/\s+/)].map(concept).filter(Boolean));
@@ -7869,12 +7872,12 @@ function usage(dictionary, notes, inScope = () => true) {
   const model = new Ontology(dictionary, []);
   const byName = /* @__PURE__ */ new Map(), byAlias = /* @__PURE__ */ new Map();
   for (const tag of model.entries.keys())
-    if (!byName.has(tag.toLowerCase()))
-      byName.set(tag.toLowerCase(), tag);
+    if (!byName.has(fold(tag)))
+      byName.set(fold(tag), tag);
   for (const [tag, entry] of model.entries) {
     for (const alias of entry.aliases)
-      if (!byAlias.has(alias.toLowerCase()))
-        byAlias.set(alias.toLowerCase(), tag);
+      if (!byAlias.has(fold(alias)))
+        byAlias.set(fold(alias), tag);
   }
   const included = notes.filter((note) => isIncludedNote(note.path));
   const scoped = included.filter((note) => inScope(note.path));
@@ -7883,7 +7886,7 @@ function usage(dictionary, notes, inScope = () => true) {
   for (const note of scoped) {
     const tagged = /* @__PURE__ */ new Set();
     for (const tag of new Set(note.tags)) {
-      const name = byName.get(tag.toLowerCase()), canonical = name ?? byAlias.get(tag.toLowerCase());
+      const name = byName.get(fold(tag)), canonical = name ?? byAlias.get(fold(tag));
       if (name !== void 0)
         tagged.add(name);
       if (canonical === void 0)
@@ -7901,18 +7904,18 @@ function usage(dictionary, notes, inScope = () => true) {
         redundant.push({ path: note.path, tag, narrower });
     }
   }
-  const used = new Set(included.flatMap((note) => note.tags.map((tag) => tag.toLowerCase())));
+  const used = new Set(included.flatMap((note) => note.tags.map(fold)));
   const pool = [...model.entries.keys(), ...unregistered.keys()];
   return {
     scanned: scoped.length,
     unregistered: [...unregistered].sort(([a], [b]) => compare2(a, b)).map(([tag, paths]) => ({
       tag,
       notes: [...paths].sort(),
-      similar: pool.filter((other) => other !== tag && similar(other.toLowerCase(), tag.toLowerCase())).sort()
+      similar: pool.filter((other) => other !== tag && similar(fold(other), fold(tag))).sort()
     })),
     nonCanonical: nonCanonical.sort(byPathAndTag),
     // A tag with narrower tags groups them and is fine without notes of its own.
-    unused: [...model.entries.keys()].filter((tag) => !used.has(tag.toLowerCase()) && !model.children.get(tag)?.length),
+    unused: [...model.entries.keys()].filter((tag) => !used.has(fold(tag)) && !model.children.get(tag)?.length),
     redundant: redundant.sort(byPathAndTag)
   };
 }
@@ -7924,7 +7927,6 @@ var SearchError = class extends Error {
 var NARROWER_SHOWN = 10;
 var NEXT_SHOWN = 5;
 var byCodeUnit = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-var fold = (text2) => text2.normalize("NFC").toLowerCase();
 var squeeze = (text2) => fold(text2).replace(/[\s_-]+/g, "");
 var phrases = (text2) => [...new Set([...text2.matchAll(/"([^"]+)"|([^\s"]+)/g)].map((found) => fold(found[1] ?? found[2] ?? "")))];
 function parts(query) {
@@ -7932,7 +7934,7 @@ function parts(query) {
   const words = query.replace(/"[^"]+"/g, " ").replaceAll('"', " ").trim();
   return quoted2.length || searchTokens(words).length ? { words, quoted: quoted2 } : { words: "", quoted: [fold(words)] };
 }
-var WHERE = /^([^=!]+)(!)?=(.*\S.*)$/s;
+var WHERE = /^([^=!]*[^\s=!][^=!]*)(!)?=(.*\S.*)$/s;
 var fileName = (path) => path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
 var tagWords = (expression) => [...expression.matchAll(/[()]|=?"[^"]+"|[^\s()]+/g)].map((found) => found[0]);
 var tagWord = (tag) => /^[^\s()"=][^\s()"]*$/.test(tag) && !["AND", "OR", "NOT"].includes(tag) ? tag : `"${tag}"`;
@@ -8004,11 +8006,22 @@ var DocumentSearch = class {
     }
     for (const note of this.notes.values()) {
       for (const raw of note.tags) {
-        const tag = this.names.get(fold(raw)) ?? raw;
-        this.names.set(fold(raw), tag);
-        this.tagged.set(tag, (this.tagged.get(tag) ?? /* @__PURE__ */ new Set()).add(note.path));
+        const key = fold(raw), known = this.names.get(key), aliased = this.byAlias.get(key);
+        if (known !== void 0)
+          this.tagged.set(known, (this.tagged.get(known) ?? /* @__PURE__ */ new Set()).add(note.path));
+        else if (aliased?.length)
+          for (const tag of aliased)
+            this.tagged.set(tag, (this.tagged.get(tag) ?? /* @__PURE__ */ new Set()).add(note.path));
+        else {
+          this.names.set(key, raw);
+          this.tagged.set(raw, (this.tagged.get(raw) ?? /* @__PURE__ */ new Set()).add(note.path));
+        }
       }
     }
+  }
+  noteTargets(raw) {
+    const key = fold(raw), known = this.names.get(key);
+    return known !== void 0 ? [known] : this.byAlias.get(key) ?? [raw];
   }
   searchTags(query = "", { limit = 10, offset = 0 } = {}) {
     const found = this.rankTags(query);
@@ -8108,7 +8121,7 @@ var DocumentSearch = class {
   resolve(raw) {
     const exact = fold(raw), key = this.names.has(exact) || this.byAlias.has(exact) ? exact : exact.replace(/^#/, ""), name = this.names.get(key), aliased = this.byAlias.get(key) ?? [];
     if (name !== void 0)
-      return this.model.entries.has(name) ? [name] : [...aliased, name];
+      return [name];
     if (aliased.length)
       return aliased;
     const near = this.rankTags(raw).slice(0, 5);
@@ -8198,7 +8211,13 @@ var DocumentSearch = class {
           title: () => [this.namesOf(path)],
           description: () => property(note, "description"),
           tags: () => note.tags.map((tag) => tag.replaceAll(/[_/-]/g, " ")),
-          aliases: () => note.tags.flatMap((tag) => this.model.entries.get(this.names.get(fold(tag)) ?? tag)?.aliases ?? [])
+          aliases: () => note.tags.flatMap((raw) => {
+            const key = fold(raw);
+            return this.noteTargets(raw).flatMap((name) => {
+              const entry = this.model.entries.get(name);
+              return entry ? [name, ...entry.aliases].filter((item) => fold(item) !== key) : [];
+            });
+          })
         };
         this.aboutTokens.set(path, searchTokens(this.fields.flatMap((field) => text2[field]()).join(" ")));
       }
@@ -8289,7 +8308,7 @@ ${note.body}`).split(phrase).length - 1;
     }
     const shared = /* @__PURE__ */ new Map();
     for (const path of order.slice(0, Math.max(limit, 10))) {
-      for (const tag of new Set(this.notes.get(path)?.tags.map((raw) => this.names.get(fold(raw)) ?? raw)))
+      for (const tag of new Set(this.notes.get(path)?.tags.flatMap((raw) => this.noteTargets(raw))))
         shared.set(tag, (shared.get(tag) ?? 0) + 1);
     }
     const weight = (tag) => (shared.get(tag) ?? 0) * Math.log(this.notes.size / (this.tagged.get(tag)?.size ?? 1));
@@ -9003,7 +9022,7 @@ function overlayIssues(root, overlay, scanned) {
 }
 var OVERLAY_FILES = [".tow/documents.json", ".tow/documents.local.json"];
 function planOverlayRename(root, from, to, paths, files = OVERLAY_FILES) {
-  const plain = (tag) => tag.trim().replace(/^#/, "").toLowerCase();
+  const plain = (tag) => fold(tag.trim().replace(/^#/, ""));
   const old = plain(from), next = plain(to), wanted = paths && new Set(paths), changed = /* @__PURE__ */ new Set(), writes = [];
   for (const name of files) {
     const file = resolve2(root, name);
@@ -9019,7 +9038,7 @@ function planOverlayRename(root, from, to, paths, files = OVERLAY_FILES) {
       if (wanted && !wanted.has(path) || !entry.tags.some((tag) => plain(tag) === old))
         continue;
       let present = old !== next && entry.tags.some((tag) => plain(tag) === next);
-      entry.tags = entry.tags.flatMap((tag) => {
+      const updated = entry.tags.flatMap((tag) => {
         if (plain(tag) !== old)
           return [tag];
         if (present)
@@ -9027,6 +9046,9 @@ function planOverlayRename(root, from, to, paths, files = OVERLAY_FILES) {
         present = true;
         return [to];
       });
+      if (updated.length === entry.tags.length && updated.every((tag, i) => tag === entry.tags[i]))
+        continue;
+      entry.tags = updated;
       any = true;
       changed.add(path);
     }
@@ -9349,8 +9371,12 @@ function pathFrom(root, cwd, given) {
   let path = posixPath(relative4(root, base === null ? resolve5(cwd, given) : resolve5(root, base, given)));
   if (path.startsWith("..") || isAbsolute5(path)) {
     const full = resolve5(cwd, given), folder2 = pathWithin(root, dirname5(full));
-    if (folder2 === null) return "..";
-    path = folder2 ? `${folder2}/${basename3(full)}` : basename3(full);
+    if (folder2 !== null) path = folder2 ? `${folder2}/${basename3(full)}` : basename3(full);
+    else if (!isAbsolute5(given) && base === null) {
+      const fromRoot = posixPath(relative4(root, resolve5(root, given)));
+      if (fromRoot.startsWith("..") || isAbsolute5(fromRoot)) return "..";
+      path = fromRoot;
+    } else return "..";
   }
   return plainPath(root, path);
 }
@@ -9684,7 +9710,8 @@ twice, frontmatter that can't be read, and errors of the tag dictionary. Without
 --json also lists broader tags beside narrower ones and tags on no note, to look at.
 
 In a project it takes no note paths and no --json: it checks every tagged document and reports documents that changed or
-moved since they were tagged, unknown tags, and tags that the vault renamed since. Exit code 1 means that something was found.
+moved since they were tagged, unknown tags, and tags that the vault renamed since. In a vault, naming a folder checks
+non-ignored notes below it even outside the PARA search scope. Exit code 1 means that something was found.
 `,
   dict: `Usage: tow dict <action> [--source vault|project] [--apply]
 
@@ -9709,7 +9736,7 @@ Finds notes in the vault and the current project that meet every condition. Read
 
 Conditions, at least one:
   --body <words>        Words in the title and text, best matches first; '"a phrase"' as written
-  --tags <condition>    Tags with AND, OR, NOT and ( ). A tag brings its aliases and narrower tags; =tag is that tag alone
+  --tags <condition>    Tags with AND, OR, NOT and ( ). A tag brings its aliases and narrower tags; =tag is that tag and its aliases without narrower tags
   --about <words>       Words in the title and description
   --title <words>       Words the title or file name must have
   --where <name=value>  Any frontmatter property, or name!=value; also finds values below it (dev finds dev/git); repeatable
@@ -9749,7 +9776,8 @@ Tag documents with tow set, and look for changed ones with tow check.
   send: `Usage: tow send <draft> <path in the vault> --source <file> [--transformed] [--apply]
 
 Creates a new note in the vault from a draft with frontmatter. Shows what it would do until you add --apply, and never
-writes over a note. The path starts with a note folder of the vault, such as 03_Resources/RAG.md.
+writes over a note. In a PARA vault, the path starts with a note folder such as 03_Resources/RAG.md; in a scope: "vault"
+vault, any non-hidden .md path outside tow/ is allowed.
 
   --source <file>  The original. The draft's text must be the same, byte for byte
   --transformed    Allow another text, when the user asked for a change
@@ -9921,7 +9949,12 @@ function walk(root, enter) {
   visit2("");
   return found;
 }
-var visibleNotes = (root) => walk(root, () => true).sort(byCodeUnit2);
+function projectIgnored(root) {
+  if (gitTop(root) === null) return /* @__PURE__ */ new Set();
+  const listed = git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard");
+  if (!listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
+  return new Set(names(root, listed.out));
+}
 function vaultFiles(root, cfg) {
   const folders = vaultScope(root, cfg), para = cfg.scope === "para";
   const visible = (path) => {
@@ -9992,10 +10025,7 @@ function trackedFiles(root, path) {
   return all2?.ok ? names(root, all2.out).filter((item) => item === path) : [];
 }
 function listProject(project) {
-  const { tracked, other } = projectFiles(project), inGit = gitTop(project.root) !== null;
-  const listed = inGit ? git(project.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard") : null;
-  if (inGit && !listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
-  const ignored = new Set(names(project.root, listed?.out ?? ""));
+  const { tracked, other } = projectFiles(project), ignored = projectIgnored(project.root);
   for (const path of tracked) console.log(`tracked ${path}`);
   for (const path of other) if (!ignored.has(path)) console.log(`untracked ${path}`);
   for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);
@@ -10020,11 +10050,8 @@ function quoted(value, type) {
 function scalarText(value, old) {
   const type = old?.type;
   if (type !== "QUOTE_DOUBLE" && type !== "QUOTE_SINGLE") {
-    try {
-      const read = (0, import_yaml2.parse)(value);
-      if (typeof read === "number" || typeof read === "boolean") return { text: value, value: read };
-    } catch {
-    }
+    if (/^(?:true|false)$/i.test(value)) return { text: value, value: value.toLowerCase() === "true" };
+    if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)) return { text: value, value: Number(value) };
   }
   return { text: quoted(value, type), value };
 }
@@ -10221,6 +10248,7 @@ function tagDocuments(project, vault, documents, apply2) {
     for (const entries of next) delete entries[path];
     if (!tags.length) continue;
     if (!hasFile(root, path)) throw new ConfigError(`there is no document with exactly this name: ${path}`);
+    if (realPlace(join11(root, path)) !== join11(realPlace(root), path)) throw new ConfigError(`${path} is or goes through a link`);
     next[shared && !trackedFiles(root, path).length ? 1 : 0][path] = { tags, sha256: digest(root, path) };
   }
   const changes = old.map((entries, index) => difference(DOCUMENTS[index], entries, next[index]));
@@ -10263,22 +10291,24 @@ function projectFindings(project, vault) {
   const reports = [];
   for (const [index, name] of DOCUMENTS.entries()) {
     for (const [path, entry] of Object.entries(readEntries(project, name))) {
-      if (typeof entry?.sha256 !== "string" || !isDocument(root, path)) continue;
-      const exists = hasFile(root, path), findings = [];
+      if (!isDocument(root, path)) continue;
+      const exists = hasFile(root, path), sha256 = typeof entry?.sha256 === "string" ? entry.sha256 : void 0, findings = [];
       if (shared && index === 0 && exists && !trackedFiles(root, path).length) findings.push(`local-entry-in-shared ${path}`);
       if (!exists) findings.push(`missing ${path}`);
-      else if (digest(root, path) !== entry.sha256) findings.push(`stale ${path}`);
-      reports.push({ path, findings, ...exists ? {} : { lost: entry.sha256 } });
+      else if (sha256 !== void 0 && digest(root, path) !== sha256) findings.push(`stale ${path}`);
+      reports.push({ path, findings, ...!exists && sha256 !== void 0 ? { lost: sha256 } : {} });
       for (const tag of tagsOf(entry)) if (!Object.hasOwn(own, tag) && !Object.hasOwn(vault ?? {}, tag)) findings.push(`unknown-tag ${path} ${tag}`);
     }
   }
   if (reports.some((report) => report.lost !== void 0)) {
+    const { tracked, other } = projectFiles(project), ignored = projectIgnored(root);
+    const { files } = plainFiles(root, [...tracked, ...other.filter((path) => !ignored.has(path))]);
     const found = /* @__PURE__ */ new Map();
-    for (const path of visibleNotes(root)) {
+    for (const path of files) {
       const hash = digest(root, path);
       found.set(hash, [...found.get(hash) ?? [], path]);
     }
-    for (const { path, findings, lost } of reports) for (const other of found.get(lost ?? "") ?? []) if (other !== path) findings.push(`  moved? ${other}`);
+    for (const { path, findings, lost } of reports) for (const other2 of found.get(lost ?? "") ?? []) if (other2 !== path) findings.push(`  moved? ${other2}`);
   }
   return reports.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).flatMap((report) => report.findings);
 }
@@ -10290,7 +10320,7 @@ function changeOf(kind, text2) {
   if (/[\p{Cc}:#]/u.test(name)) throw new ConfigError(`${name} is not a property name`);
   return { kind, name: /^tags$/i.test(name) ? "tags" : name, ...at === -1 ? {} : { value: text2.slice(at + 1).trim() } };
 }
-var equal = (name, a, b) => name === "tags" ? a.trim().replace(/^#/, "").toLowerCase() === b.toLowerCase() : a === b;
+var equal = (name, a, b) => name === "tags" ? a.trim().replace(/^#/, "").normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase() : a === b;
 function edit(note, changes, rules) {
   let text2 = note.text;
   const done = [], replaced = /* @__PURE__ */ new Set();
@@ -10304,23 +10334,34 @@ function edit(note, changes, rules) {
     }
     if (!value && kind !== "remove") throw new ConfigError(`${name}: the value is empty; tow set --remove ${name} removes the property`);
     const wanted = kind === "remove" ? value.replace(name === "tags" ? /^#/ : /^$/, "") : name === "tags" ? rules.tag(value) : name === "category" ? rules.category(value) : value;
-    const has = (item) => equal(name, String(item), wanted);
+    const has = (item) => equal(name, String(item), wanted), exact = (item) => String(item) === wanted;
     if (kind === "remove") {
       if (!items.some(has)) continue;
       text2 = setProperty(text2, name, all2.filter((index) => !has(items[index])));
       done.push(`${name} - ${wanted}`);
     } else if (kind === "add") {
-      if (items.some(has)) continue;
-      text2 = setProperty(text2, name, [...all2, wanted]);
+      if (items.some(exact)) continue;
+      if (items.some(has)) {
+        let placed = false;
+        const next = all2.flatMap((index) => {
+          if (!has(items[index])) return [index];
+          if (placed) return [];
+          placed = true;
+          return [wanted];
+        });
+        text2 = setProperty(text2, name, next);
+      } else {
+        text2 = setProperty(text2, name, [...all2, wanted]);
+      }
       done.push(`${name} + ${wanted}`);
     } else {
       const key = propertyOf(frontmatter, name), old = key === void 0 ? void 0 : frontmatter[key];
       const wants = changes.filter((change) => change.kind === "set" && change.name === name).length;
       if (wants === 1 && !Array.isArray(old) && name !== "tags" && name !== "category") {
-        if (String(old) === wanted) continue;
+        if (old !== void 0 && old !== null && String(old) === wanted) continue;
         text2 = setProperty(text2, name, { scalar: wanted });
       } else {
-        const kept = replaced.has(name) ? all2 : [], place = items.findIndex(has);
+        const kept = replaced.has(name) ? all2 : [], place = items.findIndex(exact);
         if (!replaced.has(name) && wants === 1 && items.length === 1 && place === 0) continue;
         replaced.add(name);
         text2 = setProperty(text2, name, [...kept, !kept.length && place >= 0 ? place : wanted]);
@@ -10379,7 +10420,16 @@ function setInProject(project, vault, cwd, paths, changes, apply2) {
     for (const { kind, value } of changes) {
       const wanted = kind === "remove" ? value.replace(/^#/, "") : knownTag(known, value);
       if (kind === "remove") tags = tags.filter((item) => !equal("tags", item, wanted));
-      else if (!tags.some((item) => equal("tags", item, wanted))) tags.push(wanted);
+      else if (tags.includes(wanted)) continue;
+      else if (tags.some((item) => equal("tags", item, wanted))) {
+        let placed = false;
+        tags = tags.flatMap((item) => {
+          if (!equal("tags", item, wanted)) return [item];
+          if (placed) return [];
+          placed = true;
+          return [wanted];
+        });
+      } else tags.push(wanted);
     }
     documents[path] = tags;
   }
@@ -10400,7 +10450,7 @@ function checkDraft(vault, text2, cwd = process.cwd()) {
 // src/dict.ts
 function targetOf(source, cwd, vault, project) {
   const cfg = vault && readConfig(vault), inside = vault !== null && isInside(vault.root, cwd);
-  const name = source ?? (inside ? "vault" : "project");
+  const name = source ?? (inside || vault?.source === "root" || !project ? "vault" : "project");
   if (name === "vault") {
     if (!vault || !cfg) throw new ConfigError("no vault found; run tow-setup");
     return { name, file: realPlace(join13(vault.root, cfg.tagDictionary)), vault, cfg, project: null };
@@ -10422,7 +10472,7 @@ function draftWith(draft, changes, resolve6) {
     }
     const field = Object.hasOwn(FIELDS, name) ? FIELDS[name] : void 0;
     if (!field || kind === "set") throw new ConfigError(`${name}: a tag has --set description=…, and --add or --remove alias=…, broader=… and related=…`);
-    const item = field === "aliases" ? value : resolve6(value);
+    const item = field === "aliases" ? value : resolve6(value, kind);
     if (kind === "remove") {
       if (!next[field].includes(item)) throw new ConfigError(`${draft.name} has no ${name} ${item}`);
       next[field] = next[field].filter((other) => other !== item);
@@ -10443,6 +10493,9 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   const { vault, cfg, project } = target;
   const need = { add: 1, edit: 1, rename: 2, merge: 2, remove: 1, show: 1, import: 1 }[command];
   if (words.length !== need) throw new ConfigError(`dict ${command} needs ${need === 2 ? "two tags" : command === "import" ? "a project folder" : "one tag"}; tow help dict explains it`);
+  if (changes.length && !["add", "edit"].includes(command)) throw new ConfigError(`dict ${command} does not take --add, --remove or --set`);
+  if (!alias && !["rename", "merge"].includes(command)) throw new ConfigError("--no-alias is only for dict rename and dict merge");
+  if (apply2 && command === "show") throw new ConfigError("dict show only reads; it does not take --apply");
   if (target.name === "vault" && !["add", "show"].includes(command) && !isInside(vault.root, cwd)) {
     throw new ConfigError(`dict ${command} changes the vault; run it inside ${vault.root}`);
   }
@@ -10464,17 +10517,18 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   const steps = [];
   let rename;
   let topLevel;
+  const resolve6 = (tag, kind) => {
+    if (kind === "remove") return nameOf(base, tag) ?? tag.replace(/^#/, "");
+    const found = nameOf(base, tag) ?? nameOf(above, tag);
+    if (found === void 0) throw new ConfigError(`${tag} is not in the tag dictionary`);
+    if (!Object.hasOwn(base, found)) base = { ...base, ...fromVault(above, base, [found]) };
+    return found;
+  };
   if (command === "add") {
     const name = freeTag(first), taken = nameOf(now, name), vaults = nameOf(above, name);
     if (taken !== void 0) throw new ConfigError(taken === name ? `${name} is already in the dictionary` : `${name} is already there as ${taken}; use that tag`);
     if (vaults !== void 0) throw new ConfigError(`the vault has ${vaults}; tag the document with it, and it is added here with its broader tags`);
     if (!isKebabName(name) && /^[\x20-\x7e]+$/.test(name)) throw new ConfigError(`${name}: write tag names in lowercase letters and digits joined by hyphens`);
-    const resolve6 = (tag) => {
-      const found = nameOf(base, tag) ?? nameOf(above, tag);
-      if (found === void 0) throw new ConfigError(`${tag} is not in the tag dictionary`);
-      if (!Object.hasOwn(base, found)) base = { ...base, ...fromVault(above, base, [found]) };
-      return found;
-    };
     const draft = draftWith({ ...emptyDraft(), name }, changes, resolve6);
     if (!draft.description) throw new ConfigError(`say what ${name} means: --set description="…"`);
     steps.push({ kind: "add", draft });
@@ -10482,11 +10536,13 @@ function dict(target, cwd, { command, words, changes, alias, apply: apply2 }) {
   } else if (command === "edit") {
     const tag = known(first);
     if (!changes.length) throw new ConfigError("say what to change; tow help dict explains it");
-    steps.push({ kind: "edit", tag, draft: draftWith(draftOf(now, tag), changes, known) });
+    steps.push({ kind: "edit", tag, draft: draftWith(draftOf(now, tag), changes, resolve6) });
   } else if (command === "remove") {
     steps.push({ kind: "delete", tag: known(first) });
   } else if (command === "import") {
-    const place = { root: realPlace(first), home: realPlace(first) };
+    const targetPath = realPlace(first);
+    const found = isFolder(targetPath) ? resolveProject(targetPath, vault?.root ?? null) : null;
+    const place = found?.registered ? found.project : { root: targetPath, home: targetPath };
     requireProject(place);
     const own = projectTags(place), more = Object.keys(own).filter((tag) => nameOf(now, tag) === void 0);
     base = { ...now, ...fromVault(own, now, more) };
@@ -10562,15 +10618,24 @@ function all(writes) {
 function merging(tags, from, to, alias) {
   const source = draftOf(tags, from), target = draftOf(tags, to), not = (...names2) => (tag) => !names2.includes(tag);
   const union = (...lists) => [...new Set(lists.flat())];
+  const ancestorsOfTo = /* @__PURE__ */ new Set(), queue = [...target.parents];
+  while (queue.length) {
+    const item = queue.pop();
+    if (item === to || ancestorsOfTo.has(item)) continue;
+    ancestorsOfTo.add(item);
+    if (Object.hasOwn(tags, item)) queue.push(...tags[item].broader ?? []);
+  }
+  const keepOnFrom = source.children.filter((tag) => tag !== to && ancestorsOfTo.has(tag));
+  const moveToTarget = source.children.filter((tag) => !ancestorsOfTo.has(tag));
   const joined = {
     ...target,
     parents: union(target.parents.flatMap((tag) => tag === from ? source.parents : [tag])).filter(not(to)),
-    children: union(target.children, source.children).filter(not(from, to)),
+    children: union(target.children, moveToTarget).filter(not(from, to)),
     related: union(target.related, source.related).filter(not(from, to))
   };
   joined.related = joined.related.filter((tag) => !joined.parents.includes(tag) && !joined.children.includes(tag));
   return [
-    { kind: "edit", tag: from, draft: { ...source, children: [], related: [] } },
+    { kind: "edit", tag: from, draft: { ...source, children: keepOnFrom, related: [] } },
     { kind: "edit", tag: to, draft: joined },
     { kind: "delete", tag: from },
     ...alias ? [{ kind: "edit", tag: to, draft: { ...joined, aliases: union(target.aliases, source.aliases, [from]).filter((name) => name.toLowerCase() !== to.toLowerCase()) } }] : []
@@ -10639,7 +10704,8 @@ function addCategory(vault, cwd, words, apply2) {
   if (Object.hasOwn(entries, value)) throw new ConfigError(`${value} is already in the category dictionary`);
   if (apply2) {
     if (readFileSync9(file, "utf8") !== before) throw new ConfigError("the dictionary changed while this ran; run the command again");
-    replaceFile(file, serialize({ ...entries, [value]: { description } }));
+    const serialized = serialize({ ...entries, [value]: { description } });
+    replaceFile(file, before.includes("\r\n") ? serialized.replaceAll("\n", "\r\n") : serialized);
   }
   console.log(`${apply2 ? "added" : "would add"} ${JSON.stringify(value)}: ${description}`);
   if (!apply2) console.log("Nothing was changed. Add --apply to do this.");
@@ -10700,17 +10766,26 @@ function checkVault(vault, cwd, given, json) {
   if (!given.length && !vaultScope(vault.root, cfg).length) {
     throw new ConfigError("the search scope is empty (no PARA folders), so no note was read; name notes or folders, or read every folder: " + scopeFix(vault));
   }
-  const paths = vaultFiles(vault.root, cfg);
-  if (paths === null && !given.length) throw new ConfigError(GIT_UNAVAILABLE);
-  const wanted = given.map((path) => pathFrom(vault.root, cwd, path));
-  const chosen2 = !given.length ? paths : wanted.flatMap((path) => {
-    if (path.startsWith("..")) throw new ConfigError(`${path} is outside the vault`);
-    if (!path.endsWith(".md") && !isFolder(join14(vault.root, path))) throw new ConfigError(`${path} is not a note or a folder of the vault`);
-    return path.endsWith(".md") ? [path] : (paths ?? []).filter((item) => path === "" || item.startsWith(`${path}/`));
-  });
+  const paths = given.length ? null : vaultFiles(vault.root, cfg);
+  if (!given.length && paths === null) throw new ConfigError(GIT_UNAVAILABLE);
+  const wanted = given.map((raw2) => ({ raw: raw2, path: pathFrom(vault.root, cwd, raw2) }));
+  for (const { raw: raw2, path } of wanted) {
+    if (path.startsWith("..")) throw new ConfigError(`${raw2} is outside the vault`);
+    if (!path.endsWith(".md") && !isFolder(join14(vault.root, path))) throw new ConfigError(`${raw2} is not a note or a folder of the vault`);
+  }
+  let chosen2;
+  if (!given.length) chosen2 = plainFiles(vault.root, paths).files;
+  else {
+    const hasFolder = wanted.some(({ path }) => !path.endsWith(".md"));
+    const allPaths = hasFolder ? vaultFiles(vault.root, { ...cfg, scope: "vault" }) : [];
+    if (allPaths === null) throw new ConfigError(GIT_UNAVAILABLE);
+    const expanded2 = wanted.flatMap(({ path }) => path.endsWith(".md") ? [] : allPaths.filter((item) => path === "" || item.startsWith(`${path}/`)));
+    const direct = wanted.filter(({ path }) => path.endsWith(".md")).map(({ path }) => path);
+    chosen2 = [.../* @__PURE__ */ new Set([...direct, ...expanded2.length ? plainFiles(vault.root, expanded2).files : []])];
+  }
   let read;
   try {
-    read = readNotes(vault.root, { paths: given.length ? chosen2 : plainFiles(vault.root, chosen2).files });
+    read = readNotes(vault.root, { paths: chosen2 });
   } catch (error) {
     if (error instanceof PathError) throw new ConfigError(error.message);
     throw error;
@@ -10841,10 +10916,22 @@ function searchEverywhere(request, vault, project) {
       const chosen2 = other.filter((path) => tagged.has(path));
       paths = [...tracked, ...chosen2];
       left = other.length - chosen2.length;
-      entries = joinTags(
-        vault && cfg ? readObject(join15(vault.root, cfg.tagDictionary), true) : {},
-        readObject(join15(place.home, PROJECT_DICTIONARY), true)
-      );
+      const own = readObject(join15(place.home, PROJECT_DICTIONARY), true);
+      entries = own;
+      if (vault && cfg) {
+        try {
+          const ownFile = join15(vault.root, cfg.tagDictionary), file = isFile2(ownFile) ? ownFile : findDictionary(vault.root);
+          if (existsSync8(file)) {
+            const vaultRaw = readObject(file, true);
+            const merged = joinTags(vaultRaw, own);
+            const issues = validate(merged, { names: "obsidian", errorsOnly: true });
+            if (!isWellFormed(merged, issues) || issues.length) throw new Error(issues.map((item) => item.message).join("; ") || "invalid tag dictionary");
+            entries = merged;
+          }
+        } catch (error) {
+          unavailable.push(`project: vault dictionary could not be used (${messageOf2(error)}); searched with project dictionary only`);
+        }
+      }
     } catch (error) {
       unavailable.push(`project: ${messageOf2(error)}`);
       return;
@@ -10861,25 +10948,37 @@ import { closeSync as closeSync2, existsSync as existsSync9, lstatSync as lstatS
 import { dirname as dirname7, isAbsolute as isAbsolute6, join as join16 } from "node:path";
 var NOTE_FOLDERS = ["projects", "areas", "resources", "inbox"];
 function bodyOf(content) {
-  const text2 = content.toString("latin1"), lines2 = text2.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g);
-  const isMark = (line) => line.replace(/[\r\n]+$/, "") === "---";
-  if (!isMark(lines2[0].replace(/^\xef\xbb\xbf/, ""))) return content;
+  const stripped = content.length >= 3 && content[0] === 239 && content[1] === 187 && content[2] === 191 ? content.subarray(3) : content;
+  const text2 = stripped.toString("latin1"), lines2 = text2.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g);
+  const isOpen = (line) => /^---(?:\r\n|\r|\n)$/.test(line);
+  const isClose = (line) => line.replace(/[\r\n]+$/, "") === "---";
+  if (!isOpen(lines2[0])) return stripped;
   let at = lines2[0].length;
   for (const line of lines2.slice(1)) {
     at += line.length;
-    if (isMark(line)) return content.subarray(at);
+    if (isClose(line)) return stripped.subarray(at);
   }
   throw new ConfigError("can't compare the text: the frontmatter has no closing --- line");
 }
 function send(vault, draft, dest, source, transformed, apply2) {
   const cfg = readConfig(vault), folders = NOTE_FOLDERS.map((key) => cfg[key]);
-  const parts3 = plainPath(vault.root, dest.split(process.platform === "win32" ? /[\\/]/ : "/").filter((part) => part && part !== ".").join("/")).split("/");
-  if (!existsSync9(join16(vault.root, parts3[0]))) parts3[0] = folders.find((name) => name.normalize("NFC") === parts3[0].normalize("NFC")) ?? parts3[0];
-  if (isAbsolute6(dest) || parts3.length < 2 || !folders.includes(parts3[0]) || !dest.endsWith(".md") || parts3.some((part) => part.startsWith("."))) {
-    throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(", ")}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
+  const parts3 = plainPath(vault.root, dest.split(process.platform === "win32" ? /[\\/]/ : "/").filter((part) => part && part !== ".").join("/")).split("/").filter(Boolean);
+  let target, contained;
+  if (cfg.scope === "vault") {
+    if (isAbsolute6(dest) || !parts3.length || !dest.endsWith(".md") || parts3[0] === "tow" || parts3.some((part) => part === ".." || part.startsWith("."))) {
+      throw new ConfigError("send needs a new .md path inside the vault, outside tow/ and hidden folders");
+    }
+    target = join16(vault.root, ...parts3);
+    contained = () => parts3.length >= 2 ? isInside(vault.root, join16(vault.root, parts3[0])) && isInside(join16(vault.root, parts3[0]), target) : isInside(vault.root, target);
+  } else {
+    if (parts3.length && !existsSync9(join16(vault.root, parts3[0]))) parts3[0] = folders.find((name) => name.normalize("NFC") === parts3[0].normalize("NFC")) ?? parts3[0];
+    if (isAbsolute6(dest) || parts3.length < 2 || !folders.includes(parts3[0]) || !dest.endsWith(".md") || parts3.some((part) => part.startsWith("."))) {
+      throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(", ")}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
+    }
+    target = join16(vault.root, ...parts3);
+    const folder2 = join16(vault.root, parts3[0]);
+    contained = () => isInside(vault.root, folder2) && isInside(folder2, target);
   }
-  const target = join16(vault.root, ...parts3), folder2 = join16(vault.root, parts3[0]);
-  const contained = () => isInside(vault.root, folder2) && isInside(folder2, target);
   if (!contained()) throw new ConfigError(`${dest} leads out of its note folder`);
   const read = (path) => {
     try {
@@ -11183,7 +11282,7 @@ var OPTIONS = {
   where: { type: "string", multiple: true }
 };
 var PAGING = { limit: { type: "string" }, offset: { type: "string" }, source: { type: "string" }, json: { type: "boolean" } };
-function parse4(command, args, options, allowPositionals = false) {
+function parse3(command, args, options, allowPositionals = false) {
   try {
     return parseArgs({ args, options, allowPositionals });
   } catch (error) {
@@ -11199,7 +11298,7 @@ function whole(name, text2, least, fallback) {
 }
 function search(command, args, root) {
   const byTags = command === "search-tags";
-  const { values, positionals } = parse4(command, args, { ...byTags ? {} : OPTIONS, ...PAGING }, byTags);
+  const { values, positionals } = parse3(command, args, { ...byTags ? {} : OPTIONS, ...PAGING }, byTags);
   const { limit, offset, source, json, ...conditions } = values;
   if (!byTags && !Object.keys(conditions).length) {
     throw new ConfigError("search needs at least one of --tags, --about, --title, --where, --path, --body\ntow help search explains them");
@@ -11281,21 +11380,21 @@ function main(argv) {
   if (command === "help") return unknown([asked2, ...args.slice(1)]);
   if (command === "search" || command === "search-tags") return search(command, args, root);
   if (command === "install" || command === "update") {
-    const { values } = parse4(command, args, { apply: { type: "boolean" }, agents: { type: "string" } });
+    const { values } = parse3(command, args, { apply: { type: "boolean" }, agents: { type: "string" } });
     return manage(command, plugin, values.apply ?? false, values.agents);
   }
   if (command === "set") {
-    const { positionals, values: { apply: apply2 = false } } = parse4(command, args, CHANGES, true);
+    const { positionals, values: { apply: apply2 = false } } = parse3(command, args, CHANGES, true);
     const { vault, project } = places(root), cwd = process.cwd(), changes = changesIn(command, args);
     if (!positionals.length || !changes.length) throw new ConfigError("set needs notes and at least one of --add, --remove, --set\ntow help set explains it");
-    if (vault && (isInside(vault.root, cwd) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply2);
+    if (vault && (root !== void 0 || isInside(vault.root, cwd) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply2);
     if (!project?.registered) throw new NoVaultError("no vault found; run tow-setup");
     return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, apply2);
   }
   if (command === "dict") {
     const [action, ...rest] = args;
     if (action === "category") {
-      const { values: values2, positionals: positionals2 } = parse4(command, rest, { apply: { type: "boolean" }, source: { type: "string" } }, true);
+      const { values: values2, positionals: positionals2 } = parse3(command, rest, { apply: { type: "boolean" }, source: { type: "string" } }, true);
       if (values2.source !== void 0 && values2.source !== "vault") {
         throw new ConfigError("categories belong to the vault only; omit --source or use --source vault");
       }
@@ -11303,7 +11402,7 @@ function main(argv) {
     }
     if (action === void 0 || !DICT_ACTIONS.includes(action)) throw new ConfigError(`dict needs one of ${DICT_ACTIONS.join(", ")}, category
 tow help dict explains them`);
-    const { values, positionals } = parse4(command, rest, { ...CHANGES, source: { type: "string" }, "no-alias": { type: "boolean" } }, true);
+    const { values, positionals } = parse3(command, rest, { ...CHANGES, source: { type: "string" }, "no-alias": { type: "boolean" } }, true);
     const { vault, project } = places(root), cwd = process.cwd();
     return dict(targetOf(values.source, cwd, vault, project?.registered ? project.project : null), cwd, {
       command: action,
@@ -11314,14 +11413,14 @@ tow help dict explains them`);
     });
   }
   if (command === "check") {
-    const { values, positionals } = parse4(command, args, { json: { type: "boolean" } }, true), { vault, project } = places(root), cwd = process.cwd();
+    const { values, positionals } = parse3(command, args, { json: { type: "boolean" } }, true), { vault, project } = places(root), cwd = process.cwd();
     if (vault && (root !== void 0 || isInside(vault.root, cwd) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
     if (!project?.registered) throw new NoVaultError("no vault found; run tow-setup");
     if (positionals.length || values.json) throw new ConfigError("in a project, check takes no notes and no --json: it checks every tagged document");
     return checkProject(project.project, vault && vaultTags(vault, readConfig(vault)));
   }
   if (command === "send") {
-    const { values: { source, transformed = false, apply: apply2 = false }, positionals: [draft, dest, ...more] } = parse4(command, args, { source: { type: "string" }, transformed: { type: "boolean" }, apply: { type: "boolean" } }, true);
+    const { values: { source, transformed = false, apply: apply2 = false }, positionals: [draft, dest, ...more] } = parse3(command, args, { source: { type: "string" }, transformed: { type: "boolean" }, apply: { type: "boolean" } }, true);
     if (dest === void 0 || more.length || source === void 0) throw new ConfigError("send needs a draft, a new path in the vault and --source\ntow help send explains it");
     return send(resolveVault(process.cwd(), root), draft, dest, source, transformed, apply2);
   }
@@ -11332,25 +11431,25 @@ tow help dict explains them`);
       return listProject(here(null).project);
     }
     if (action !== "init") return unknown([command, ...args]);
-    const { values: { mode, exclude = [], apply: apply2 = false } } = parse4(command, rest, { mode: { type: "string" }, exclude: { type: "string", multiple: true }, apply: { type: "boolean" } });
+    const { values: { mode, exclude = [], apply: apply2 = false } } = parse3(command, rest, { mode: { type: "string" }, exclude: { type: "string", multiple: true }, apply: { type: "boolean" } });
     if (mode !== "local" && mode !== "shared") throw new ConfigError("--mode must be local or shared\ntow help project explains them");
     const vault = resolveVault(process.cwd(), root);
     return initProject(here(vault).project, vault, mode, exclude, apply2);
   }
   if (command === "connect") {
-    const { values, positionals } = parse4(command, args, { apply: { type: "boolean" } }, true);
+    const { values, positionals } = parse3(command, args, { apply: { type: "boolean" } }, true);
     if (positionals.length > 1) throw new ConfigError("connect takes one vault folder");
     return connect(positionals[0], process.cwd(), values.apply ?? false);
   }
   if (command === "config") {
-    parse4(command, args, {});
+    parse3(command, args, {});
     return showConfig(resolveVault(process.cwd(), root));
   }
   if (command === "init") {
-    const { values: { scope, dictionaries = false, apply: apply2 = false } } = parse4(command, args, { scope: { type: "string" }, dictionaries: { type: "boolean" }, apply: { type: "boolean" } });
+    const { values: { scope, dictionaries = false, apply: apply2 = false } } = parse3(command, args, { scope: { type: "string" }, dictionaries: { type: "boolean" }, apply: { type: "boolean" } });
     return init(resolveVault(process.cwd(), root), process.cwd(), plugin, { ...scope === void 0 ? {} : { scope }, dictionaries, apply: apply2 });
   }
-  if (command === "uninstall") return unregister(plugin, parse4(command, args, { apply: { type: "boolean" } }).values.apply ?? false);
+  if (command === "uninstall") return unregister(plugin, parse3(command, args, { apply: { type: "boolean" } }).values.apply ?? false);
   return unknown([command, ...args]);
 }
 try {
