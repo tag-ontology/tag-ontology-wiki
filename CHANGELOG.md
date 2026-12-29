@@ -4,6 +4,18 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.9.1 — 2026-12-29
+
+Works in vaults and projects on USB disks and network drives. Contains `tag-ontology` 0.9.0.
+
+### Fixed
+
+- **Korean and accented names on USB disks:** On exFAT and FAT32 disks macOS lists such names in another form, so `tow search`, `tow set`, `tow check` and `tow send` could miss a document or refuse a folder. Names now match in either form: in the settings, in `.tow/`, in Git and on the command line.
+- **`tow init` on a USB disk:** It stopped at the `._` files that macOS adds there, and when the dictionary of an older vault had a Korean name.
+- **Links and drives:** Whether a file lies inside the vault is decided by the folder itself, also through a link that contains `..`, a network drive or its server's name.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.9.0...v0.9.1)
+
 ## 0.9.0 — 2026-12-29
 
 TOW needs only Node.js now: Python is gone, and every `tow` command runs in one program. Contains `tag-ontology` 0.8.0.
