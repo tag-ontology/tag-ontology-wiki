@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { serialize, validate, type RawDictionary } from 'tag-ontology';
 import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags, readEntries } from './dictionaries.ts';
 import { createFile, findVault, hasFile, isStoredPath, replaceFile } from 'tag-ontology/vault';
-import { gitTop, isIgnored, plainFiles, projectFiles, projectIgnored, trackedFiles } from './files.ts';
+import { gitTop, isAnyIgnored, isIgnored, plainFiles, projectFiles, projectIgnored, trackedFiles, trackedSet } from './files.ts';
 import { ConfigError, isFile, isInside, isSamePlace, messageOf, readText, realPlace, requireProject, type Project, type Vault } from './places.ts';
+import { oneLine, pathText } from './text.ts';
 
 export type Mode = 'local' | 'shared';
 
@@ -35,12 +36,15 @@ export function initProject({ root, home }: Project, vault: Vault, mode: Mode, e
     '.tow/documents.json': serialize({}), '.tow/tag-dictionary.json': serialize({}),
     ...manual && isFile(manual) ? { '.tow/tags.md': readText(manual) } : {},
   };
+  if (lstatSync(join(root, '.tow'), { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new ConfigError('.tow must not be a symbolic link');
+  }
   for (const path of Object.keys(files)) {
     if (lstatSync(join(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
     if (!isInside(root, join(root, path))) throw new ConfigError(`${path} leads out of the project`);
   }
   const inGit = gitTop(root) !== null;
-  if (inGit && mode === 'shared' && Object.keys(files).some(path => isIgnored(root, path))) {
+  if (inGit && mode === 'shared' && isAnyIgnored(root, Object.keys(files))) {
     throw new ConfigError('Git ignores .tow/, so it can\'t be shared; remove that ignore rule first');
   }
   if (inGit && mode === 'local' && trackedFiles(root, '.tow').length) throw new ConfigError('local mode is not possible while .tow/ has files in Git');
@@ -84,7 +88,15 @@ const shownName = (name: string): string => name.replaceAll('\\', '/');
 // dictionary, with everything above it, is added to the project's.
 export function tagDocuments(project: Project, vault: RawDictionary | null, documents: Record<string, string[]>, apply: boolean): number {
   requireProject(project);
-  const { root, home } = project, own = projectTags(project), shared = isShared(home);
+  const { root, home } = project;
+  const rawBytes = (name: string): Buffer | null => {
+    const file = join(home, name);
+    return lstatSync(file, { throwIfNoEntry: false }) ? readFileSync(file) : null;
+  };
+  const trackedFilesToWatch = [PROJECT_DICTIONARY, ...DOCUMENTS];
+  const beforeBytes = new Map(trackedFilesToWatch.map(name => [name, rawBytes(name)]));
+  const own = projectTags(project), shared = isShared(home);
+  const tracked = shared ? trackedSet(root) : new Set<string>();
   const old = DOCUMENTS.map(name => readEntries(project, name)), next = old.map(entries => ({ ...entries }));
   for (const [path, tags] of Object.entries(documents)) {
     if (!isDocument(root, path)) throw new ConfigError(`${path} is not a .md document of the project`);
@@ -95,7 +107,7 @@ export function tagDocuments(project: Project, vault: RawDictionary | null, docu
     if (!hasFile(root, path)) throw new ConfigError(`there is no document with exactly this name: ${path}`);
     if (realPlace(join(root, path)) !== join(realPlace(root), path)) throw new ConfigError(`${path} is or goes through a link`);
     // In a shared project, the tags of a document that is not in Git stay out of Git too.
-    next[shared && !trackedFiles(root, path).length ? 1 : 0]![path] = { tags, sha256: digest(root, path) };
+    next[shared && !tracked.has(path) ? 1 : 0]![path] = { tags, sha256: digest(root, path) };
   }
   const changes = old.map((entries, index) => difference(DOCUMENTS[index]!, entries, next[index]!));
   if (shared && changes[1]!.length && !isIgnored(home, '.tow/documents.local.json')) {
@@ -113,6 +125,12 @@ export function tagDocuments(project: Project, vault: RawDictionary | null, docu
     console.log('Nothing was changed. Add --apply to do this.');
     return 0;
   }
+  for (const [name, expected] of beforeBytes) {
+    const now = rawBytes(name);
+    if ((expected === null) !== (now === null) || (expected !== null && now !== null && !expected.equals(now))) {
+      throw new ConfigError('the project files changed while this ran; run the command again');
+    }
+  }
   // Additions land before removals, so an entry that moves between the two files is never missing from both. Each entry
   // is the whole list of a document's tags, so running the command again completes one that was cut off.
   const save = (name: string, entries: object) => { replaceFile(join(home, name), serialize(entries as RawDictionary)); };
@@ -125,9 +143,11 @@ export function tagDocuments(project: Project, vault: RawDictionary | null, docu
 
 function difference(name: string, before: object, after: object): string[] {
   const old = new Map(Object.entries(before)), now = new Map(Object.entries(after));
+  const safe = (key: string) => name === PROJECT_DICTIONARY ? oneLine(key, 200) : pathText(key);
   return [...new Set([...old.keys(), ...now.keys()])].sort().flatMap(key => {
     const [was, is] = [old.get(key), now.get(key)].map(value => JSON.stringify(value));
-    return was === is ? [] : [is === undefined ? `remove ${key} from ${shownName(name)}` : `${was === undefined ? 'add' : 'update'} ${key} ${was === undefined ? 'to' : 'in'} ${shownName(name)}`];
+    const shown = safe(key);
+    return was === is ? [] : [is === undefined ? `remove ${shown} from ${shownName(name)}` : `${was === undefined ? 'add' : 'update'} ${shown} ${was === undefined ? 'to' : 'in'} ${shownName(name)}`];
   });
 }
 
@@ -135,12 +155,13 @@ function difference(name: string, before: object, after: object): string[] {
 export function projectFindings(project: Project, vault: RawDictionary | null): string[] {
   requireProject(project);
   const { root, home } = project, own = projectTags(project), shared = isShared(home);
+  const tracked = shared ? trackedSet(root) : new Set<string>();
   const reports: { path: string; findings: string[]; lost?: string }[] = [];
   for (const [index, name] of DOCUMENTS.entries()) {
     for (const [path, entry] of Object.entries(readEntries(project, name))) {
       if (!isDocument(root, path)) continue;
       const exists = hasFile(root, path), sha256 = typeof entry?.sha256 === 'string' ? entry.sha256 : undefined, findings: string[] = [];
-      if (shared && index === 0 && exists && !trackedFiles(root, path).length) findings.push(`local-entry-in-shared ${path}`);
+      if (shared && index === 0 && exists && !tracked.has(path)) findings.push(`local-entry-in-shared ${path}`);
       if (!exists) findings.push(`missing ${path}`);
       else if (sha256 !== undefined && digest(root, path) !== sha256) findings.push(`stale ${path}`);
       reports.push({ path, findings, ...!exists && sha256 !== undefined ? { lost: sha256 } : {} });

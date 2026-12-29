@@ -4,7 +4,7 @@ import { lstatSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
-  findVault, foldersUp, isInside, isProject, isSamePlace, parseVaultSettings, pathWithin, plainPath, posixPath, readText, readVaultSettings, realPlace,
+  findVault, foldersUp, isInside, isProject, isSamePlace, linkBetween, parseVaultSettings, pathWithin, plainPath, posixPath, readText, readVaultSettings, realPlace,
   VaultError, type FoundVault, type VaultSettings,
 } from 'tag-ontology/vault';
 
@@ -15,7 +15,9 @@ export class NoVaultError extends ConfigError {}
 export type Vault = FoundVault;
 export type Config = VaultSettings;
 export type Json = Record<string, unknown>;
-export { isInside, isProject, isSamePlace, parseVaultSettings, readText, realPlace };
+export { isInside, isProject, isSamePlace, linkBetween, parseVaultSettings, pathWithin, readText, realPlace };
+
+export const isOutside = (path: string): boolean => path === '..' || path.startsWith('../');
 
 const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -33,14 +35,14 @@ export const isFolder = (path: string): boolean => {
 export function pathFrom(root: string, cwd: string, given: string): string {
   const base = isAbsolute(given) ? null : pathWithin(root, cwd);
   let path = posixPath(relative(root, base === null ? resolve(cwd, given) : resolve(root, base, given)));
-  if (path.startsWith('..') || isAbsolute(path)) {
+  if (isOutside(path) || isAbsolute(path)) {
     // The same place by another name of a folder above it.
     const full = resolve(cwd, given), folder = pathWithin(root, dirname(full));
     if (folder !== null) path = folder ? `${folder}/${basename(full)}` : basename(full);
     else if (!isAbsolute(given) && base === null) {
       // Outside `root` (e.g. `tow --root <vault> check 03_Resources/a.md`): resolve relative to `root` without escaping it.
       const fromRoot = posixPath(relative(root, resolve(root, given)));
-      if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) return '..';
+      if (isOutside(fromRoot) || isAbsolute(fromRoot)) return '..';
       path = fromRoot;
     } else return '..';
   }
@@ -100,7 +102,7 @@ export function resolveProject(cwd: string, vault: string | null): { project: Pr
   const current = realPlace(cwd);
   if (vault !== null && isInside(vault, current)) return null;
   const found = git(current, 'rev-parse', '--show-toplevel', '--git-common-dir');
-  const [top, common] = found?.ok ? found.out.trim().split(/\r?\n/).map(path => realPlace(resolve(current, path))) : [];
+  const [top, common] = found?.ok ? found.out.replace(/[\r\n]+$/, '').split(/\r?\n/).map(path => realPlace(resolve(current, path))) : [];
   const own = [...foldersUp(current, homedir())].find(isProject);
   const main = common !== undefined && basename(common) === '.git' ? dirname(common) : undefined;
   if (top !== undefined && main !== undefined && !isSamePlace(main, top) && !(own !== undefined && isInside(top, own))) {

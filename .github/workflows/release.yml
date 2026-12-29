@@ -20,7 +20,7 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -29,11 +29,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
       - name: Test what the release will hold
@@ -46,8 +46,10 @@ jobs:
   draft:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - name: Refuse an existing release or tag
@@ -68,6 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          REF: ${{ inputs.ref || github.sha }}
           TITLE: ${{ inputs.title }}
           NOTES: ${{ inputs.notes }}
         run: |
@@ -75,10 +78,11 @@ jobs:
             printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           else
             node -e '
-              const { VERSION, RUNNER_TEMP } = process.env, fs = require("node:fs");
-              const section = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n(?=## )/).find(part => part.startsWith(`## ${VERSION} — `));
+              const { VERSION, REF, RUNNER_TEMP } = process.env, fs = require("node:fs"), { execFileSync } = require("node:child_process");
+              const changelog = execFileSync("git", ["show", `${REF}:CHANGELOG.md`], { encoding: "utf8" });
+              const section = changelog.split(/\r?\n(?=## )/).find(part => part.startsWith(`## ${VERSION} — `));
               const notes = section?.slice(section.indexOf("\n") + 1).trim();
-              if (!notes) { console.error(`::error::CHANGELOG.md has no notes for ${VERSION}`); process.exit(1); }
+              if (!notes) { console.error(`::error::CHANGELOG.md at ${REF} has no notes for ${VERSION}`); process.exit(1); }
               fs.writeFileSync(`${RUNNER_TEMP}/notes.md`, `${notes}\n`);
             '
           fi

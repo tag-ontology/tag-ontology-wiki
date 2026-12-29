@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { readFrontmatter } from 'tag-ontology/vault';
 import { readNote, setProperty, writeNote, type Value } from '../src/note.ts';
+import { pathFrom } from '../src/places.ts';
 import { git, place, WINDOWS, write } from './helpers.ts';
 
 const TAGS = {
@@ -225,4 +226,31 @@ test('set canonicalizes tag casing and stray #, writes scalar undefined/null, an
   const routed = tow(project, ['--root', vault, 'set', 'a.md', '--add', 'tags=llm', '--apply']);
   assert.equal(routed.code, 2);
   assert.match(routed.err, /run it inside/);
+});
+
+test('set rejects mixed/empty flags, deduplicates repeated --set and dual duplicates, preserves mixed-case scalars, and guards TOW/', context => {
+  const { vault, note, read, set } = setUp(context);
+  // Commented scalar cannot become a multi-line list or be removed without losing the comment.
+  assert.throws(() => setProperty('---\ntags: rag # why\n---\n', 'tags', [0, 'llm']), /comment/);
+  assert.throws(() => setProperty('---\ntags: rag # why\n---\n', 'tags', null), /comment/);
+  // Mixed-case boolean stays a string, not a YAML boolean.
+  const mixed = setProperty('---\ntitle: t\n---\n', 'note', { scalar: 'tRuE' });
+  assert.equal(readFrontmatter(mixed).frontmatter?.note, 'tRuE');
+  assert.equal(typeof readFrontmatter(mixed).frontmatter?.note, 'string');
+
+  note('---\ntags: ["RAG", "rag"]\n---\nbody\n');
+  assert.equal(set(['a.md', '--set', 'tags=rag', '--set', 'tags=RAG', '--apply']).code, 0);
+  assert.equal(read(), '---\ntags: ["rag"]\n---\nbody\n');
+
+  note('---\ntags: ["RAG", "rag"]\n---\nbody\n');
+  assert.equal(set(['a.md', '--add', 'tags=rag', '--apply']).code, 0);
+  assert.equal(read(), '---\ntags: ["rag"]\n---\nbody\n');
+
+  assert.equal(set(['a.md', '--set', 'tags=rag', '--add', 'tags=llm']).code, 2);
+  assert.match(set(['a.md', '--set', 'tags=rag', '--remove', 'tags=llm']).err, /cannot combine --set/);
+  assert.match(set(['a.md', '--remove', 'tags=']).err, /empty/);
+  assert.match(set(['TOW/x.md', '--add', 'tags=rag']).err, /not a note/);
+
+  assert.equal(pathFrom(vault, vault, '..notes.md'), '..notes.md');
+  assert.equal(pathFrom(vault, vault, '../outside.md'), '..');
 });
