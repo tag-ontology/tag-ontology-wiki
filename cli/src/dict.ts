@@ -4,11 +4,12 @@ import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { draftOf, emptyDraft, isKebabName, planChanges, serialize, type Change as DictionaryChange, type Draft, type EntryDiff, type RawDictionary } from 'tag-ontology';
 import { noteWrite, planOverlayRename, readDictionary, readNotes, replaceFile, writeAll, writeDictionary, WriteError, type Write } from 'tag-ontology/vault';
-import { aliasesOf, freeTag, fromVault, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
+import { aliasesOf, foldTag, freeTag, fromVault, nameOf, PROJECT_DICTIONARY, projectTags, readTagsWithHash, vaultTags } from './dictionaries.ts';
 import { plainFiles, vaultFiles } from './files.ts';
 import { itemsOf, readNote, setProperty, type NoteFile } from './note.ts';
 import { ConfigError, isFolder, isInside, readConfig, readObject, readText, realPlace, requireProject, resolveProject, type Config, type Project, type Vault } from './places.ts';
 import { requireInside, type Change } from './set.ts';
+import { oneLine, pathText } from './text.ts';
 
 export interface Target {
   // Which dictionary is written; `vaultTags` are the vault's when the target is a project.
@@ -24,7 +25,9 @@ export function targetOf(source: string | undefined, cwd: string, vault: Vault |
   const name = source ?? (inside || vault?.source === 'root' || !project ? 'vault' : 'project');
   if (name === 'vault') {
     if (!vault || !cfg) throw new ConfigError('no vault found; run tow-setup');
-    return { name, file: realPlace(join(vault.root, cfg.tagDictionary!)), vault, cfg, project: null };
+    const rawTarget = join(vault.root, cfg.tagDictionary!);
+    if (!isInside(vault.root, rawTarget)) throw new ConfigError(`${cfg.tagDictionary!} leads out of the vault`);
+    return { name, file: realPlace(rawTarget), vault, cfg, project: null };
   }
   if (name !== 'project') throw new ConfigError('--source must be vault or project');
   if (!project) throw new ConfigError('there is no TOW project here; run the command in the vault or the project, or name one with --source');
@@ -58,11 +61,11 @@ function draftWith(draft: Draft, changes: Change[], resolve: (tag: string, kind:
 const text = (value: unknown): string => Array.isArray(value) ? value.length ? value.join(', ') : 'none' : String(value ?? 'none');
 function diffLines(diff: EntryDiff[]): string[] {
   return diff.flatMap(item => {
-    if (item.status === 'removed') return [`- ${item.tag}`];
+    if (item.status === 'removed') return [`- ${oneLine(item.tag, 200)}`];
     const fields = [...new Set([...item.status === 'changed' ? Object.keys(item.before) : [], ...Object.keys(item.after)])];
-    if (item.status === 'added') return [`+ ${item.tag}`, ...fields.map(field => `    ${field}: ${text(item.after[field])}`)];
-    return [`~ ${item.tag}`, ...fields.filter(field => JSON.stringify(item.before[field]) !== JSON.stringify(item.after[field]))
-      .map(field => `    ${field}: ${text(item.before[field])} → ${text(item.after[field])}`)];
+    if (item.status === 'added') return [`+ ${oneLine(item.tag, 200)}`, ...fields.map(field => `    ${field}: ${oneLine(text(item.after[field]), 300)}`)];
+    return [`~ ${oneLine(item.tag, 200)}`, ...fields.filter(field => JSON.stringify(item.before[field]) !== JSON.stringify(item.after[field]))
+      .map(field => `    ${field}: ${oneLine(text(item.before[field]), 300)} → ${oneLine(text(item.after[field]), 300)}`)];
   });
 }
 
@@ -80,7 +83,7 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     throw new ConfigError(`dict ${command} changes the vault; run it inside ${vault!.root}`);
   }
   if (!existsSync(target.file)) throw new ConfigError(`there is no tag dictionary at ${target.file}; tow-setup creates one`);
-  const now = readTags(target.file)!, { hash } = readDictionary(target.file);
+  const { raw: now, hash } = readTagsWithHash(target.file)!;
   const known = (given: string): string => {
     const found = nameOf(now, given.replace(/^#/, ''));
     if (found === undefined) throw new ConfigError(`${given} is not in the ${target.name}'s tag dictionary`);
@@ -91,7 +94,14 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
 
   if (command === 'show') {
     const { name, description, aliases, parents, children, related } = draftOf(now, known(first));
-    console.log([name, `  ${description}`, `  aliases: ${text(aliases)}`, `  broader: ${text(parents)}`, `  narrower: ${text(children)}`, `  related: ${text(related)}`].join('\n'));
+    console.log([
+      oneLine(name, 200),
+      `  ${oneLine(description, 400)}`,
+      `  aliases: ${oneLine(text(aliases), 300)}`,
+      `  broader: ${oneLine(text(parents), 300)}`,
+      `  narrower: ${oneLine(text(children), 300)}`,
+      `  related: ${oneLine(text(related), 300)}`,
+    ].join('\n'));
     return 0;
   }
 
@@ -132,11 +142,12 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     const from = known(first);
     if (command === 'rename') {
       const to = freeTag(second), taken = nameOf(now, to), vaults = nameOf(above, to);
-      // A name that differs only in case is the same entry, and is renamed like any other below.
-      if (vaults === to && !Object.hasOwn(now, to) && from.toLowerCase() !== to.toLowerCase()) {
+      if (!isKebabName(to) && /^[\x20-\x7e]+$/.test(to)) throw new ConfigError(`${to}: write tag names in lowercase letters and digits joined by hyphens`);
+      // A name that differs only in case or Unicode form is the same entry, and is renamed like any other below.
+      if (vaults === to && !Object.hasOwn(now, to) && foldTag(from) !== foldTag(to)) {
         if (taken !== undefined && taken !== from) throw new ConfigError(`${to} is another name of ${taken} in this project; tow dict edit ${taken} --remove alias=${to} frees it`);
         // The vault renamed it: the project takes the vault's entry in place of its old copy.
-        const freed = { ...now, [from]: { ...now[from]!, aliases: aliasesOf(now[from]).filter(name => name.toLowerCase() !== to.toLowerCase()) } };
+        const freed = { ...now, [from]: { ...now[from]!, aliases: aliasesOf(now[from]).filter(name => foldTag(name) !== foldTag(to)) } };
         base = { ...freed, ...fromVault(above, freed, [to]) };
         // Other names that the project gave the tag stay with it, unless they mean another tag now.
         const { [from]: gone, ...rest } = base;
@@ -145,8 +156,8 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
         steps.push(...merging(base, from, to, false));
       } else {
         if (taken !== undefined && taken !== from) throw new ConfigError(`${taken} is already in the dictionary; tow dict merge ${from} ${taken} joins them`);
-        const draft = draftOf(now, from), old = alias && from.toLowerCase() !== to.toLowerCase() ? [from] : [];
-        steps.push({ kind: 'edit', tag: from, draft: { ...draft, name: to, aliases: [...draft.aliases.filter(item => item.toLowerCase() !== to.toLowerCase()), ...old] } });
+        const draft = draftOf(now, from), old = alias && foldTag(from) !== foldTag(to) ? [from] : [];
+        steps.push({ kind: 'edit', tag: from, draft: { ...draft, name: to, aliases: [...draft.aliases.filter(item => foldTag(item) !== foldTag(to)), ...old] } });
       }
       rename = { from, to };
     } else {
@@ -164,10 +175,10 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   // Compared with the file, so that what came from the vault is shown too.
   const whole = planChanges(now, [], { names: 'kebab' }), old = whole.applied ? whole.issues.map(item => item.message) : [];
   const added = Object.keys(base).filter(tag => !Object.hasOwn(now, tag) && !plan.diff.some(item => item.tag === tag));
-  console.log(`${target.name} dictionary: ${target.file}`);
+  console.log(`${target.name} dictionary: ${pathText(target.file)}`);
   for (const line of [...diffLines(added.map(tag => ({ tag, status: 'added', after: plan.dictionary[tag]! }))), ...diffLines(plan.diff)]) console.log(`  ${line}`);
   if (!plan.diff.length && !added.length) { console.log('  no change'); return 0; }
-  for (const { message } of plan.issues.filter(item => !old.includes(item.message))) console.log(`  warning: ${message}`);
+  for (const { message } of plan.issues.filter(item => !old.includes(item.message))) console.log(`  warning: ${oneLine(message, 400)}`);
 
   const users = rename ?? (command === 'remove' ? { from: known(first), to: '' } : undefined);
   const saves = !users ? [] : target.name === 'vault' ? notesWith(vault!, cfg!, users.from, users.to) : documentsWith(project!, users.from, users.to);
@@ -224,12 +235,20 @@ function merging(tags: RawDictionary, from: string, to: string, alias: boolean):
     related: union(target.related, source.related).filter(not(from, to)),
   };
   joined.related = joined.related.filter(tag => !joined.parents.includes(tag) && !joined.children.includes(tag));
+  const uniqueAliases = (...lists: string[][]): string[] => {
+    const seen = new Set<string>(), out: string[] = [];
+    for (const item of lists.flat()) {
+      const folded = foldTag(item);
+      if (!seen.has(folded)) { seen.add(folded); out.push(item); }
+    }
+    return out;
+  };
   // The old tag gives up its other narrower tags first, or removing it would hand them its broader ones too.
   return [
     { kind: 'edit', tag: from, draft: { ...source, children: keepOnFrom, related: [] } },
     { kind: 'edit', tag: to, draft: joined },
     { kind: 'delete', tag: from },
-    ...alias ? [{ kind: 'edit', tag: to, draft: { ...joined, aliases: union(target.aliases, source.aliases, [from]).filter(name => name.toLowerCase() !== to.toLowerCase()) } } as const] : [],
+    ...alias ? [{ kind: 'edit', tag: to, draft: { ...joined, aliases: uniqueAliases(target.aliases, source.aliases, [from]).filter(name => foldTag(name) !== foldTag(to)) } } as const] : [],
   ];
 }
 
@@ -238,34 +257,35 @@ function notesWith(vault: Vault, cfg: Config, from: string, to: string): Write[]
   // Every note folder, also the inbox: the search scope says where to look for notes, not which tags are right.
   const paths = vaultFiles(vault.root, { ...cfg, scope: 'vault' });
   if (paths === null) throw new ConfigError("git is missing or refused the vault, so the notes that use the tag can't be found");
-  const { files, closed } = plainFiles(vault.root, paths), has = (tag: unknown) => String(tag).trim().replace(/^#/, '').toLowerCase() === from.toLowerCase();
+  const { files, closed } = plainFiles(vault.root, paths), has = (tag: unknown) => foldTag(String(tag)) === foldTag(from);
+  const isTarget = (tag: unknown) => to !== '' && foldTag(String(tag)) === foldTag(to);
   if (closed) console.log(`  no permission to read ${closed} note(s)`);
   const saves: Write[] = [], inText: string[] = [], left: string[] = [];
   const { notes, issues } = readNotes(vault.root, { paths: files });
-  const unread = issues.flatMap(item => item.path !== undefined && readFileSync(join(vault.root, item.path), 'utf8').toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
-  if (unread.length) console.log(`  ${unread.length} note(s) with frontmatter that can't be read mention ${from}, and are left as they are: ${shown(unread)}`);
+  const unread = issues.flatMap(item => item.path !== undefined && readFileSync(join(vault.root, item.path), 'utf8').normalize('NFC').toLowerCase().includes(foldTag(from)) ? [item.path] : []);
+  if (unread.length) console.log(`  ${unread.length} note(s) with frontmatter that can't be read mention ${oneLine(from, 100)}, and are left as they are: ${shown(unread)}`);
   for (const { path, frontmatter, tags, bodyTags } of notes) {
     if (bodyTags.some(has)) inText.push(path);
     if (!tags.some(has)) continue;
     if (!to) { left.push(path); continue; }
-    const items = itemsOf(frontmatter, 'tags'), present = items.some(tag => String(tag).trim().replace(/^#/, '') === to);
-    let placed = present;
+    const items = itemsOf(frontmatter, 'tags'), hasExactTarget = items.some(tag => String(tag).trim().replace(/^#/, '') === to);
+    let placed = false;
     const next = items.flatMap((tag, index): (number | string)[] => {
-      if (!has(tag)) return [index];
+      if (!has(tag) && !isTarget(tag)) return [index];
       if (placed) return [];
       placed = true;
-      return [to];
+      return hasExactTarget && String(tag).trim().replace(/^#/, '') === to ? [index] : [to];
     });
     const note: NoteFile = readNote(vault.root, path), changed = setProperty(note.text, 'tags', next);
     accessSync(note.file, constants.W_OK);
     saves.push(noteWrite(note.file, note.bytes, changed));
-    console.log(`  ${path}: tags ${from} → ${to}`);
+    console.log(`  ${pathText(path)}: tags ${oneLine(from, 100)} → ${oneLine(to, 100)}`);
   }
   if (left.length) console.log(`  ${left.length} note(s) keep the tag, which is then not in the dictionary: ${shown(left)}`);
-  if (inText.length) console.log(`  ${inText.length} note(s) have #${from} in their text, which is left as it is: ${shown(inText)}`);
+  if (inText.length) console.log(`  ${inText.length} note(s) have #${oneLine(from, 100)} in their text, which is left as it is: ${shown(inText)}`);
   return saves;
 }
-const shown = (paths: string[]): string => `${paths.slice(0, 10).join(', ')}${paths.length > 10 ? ` and ${paths.length - 10} more` : ''}`;
+const shown = (paths: string[]): string => `${paths.slice(0, 10).map(pathText).join(', ')}${paths.length > 10 ? ` and ${paths.length - 10} more` : ''}`;
 
 function documentsWith(project: Project, from: string, to: string): Write[] {
   // With no new name the tag stays; the same search says where it is.
@@ -294,6 +314,7 @@ export function addCategory(vault: Vault, cwd: string, words: string[], apply: b
   const [value, description] = words, file = join(vault.root, readConfig(vault).categoryDictionary!);
   if (value === undefined || !description?.trim() || words.length !== 2) throw new ConfigError('dict category needs a value and what it means: tow dict category ai/rag "Retrieval-augmented generation"');
   requireInside(vault, cwd, 'dict category');
+  if (!isInside(vault.root, file)) throw new ConfigError(`${readConfig(vault).categoryDictionary!} leads out of the vault`);
   if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
   if (!file.endsWith('.json')) throw new ConfigError('the category dictionary is a Markdown file of an older TOW; tow init makes the new one from it');
   if (!existsSync(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);
@@ -304,7 +325,7 @@ export function addCategory(vault: Vault, cwd: string, words: string[], apply: b
     const serialized = serialize({ ...entries, [value]: { description } } as unknown as RawDictionary);
     replaceFile(file, before.includes('\r\n') ? serialized.replaceAll('\n', '\r\n') : serialized);
   }
-  console.log(`${apply ? 'added' : 'would add'} ${JSON.stringify(value)}: ${description}`);
+  console.log(`${apply ? 'added' : 'would add'} ${oneLine(JSON.stringify(value), 200)}: ${oneLine(description, 400)}`);
   if (!apply) console.log('Nothing was changed. Add --apply to do this.');
   return 0;
 }

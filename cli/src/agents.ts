@@ -2,9 +2,10 @@
 // Agents copy a plugin into their own folder, so each one is asked with its own official commands; no settings of
 // theirs are edited here.
 import { spawnSync } from 'node:child_process';
-import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 import { ConfigError, isFile, messageOf } from './places.ts';
 
 const REPOSITORY = 'tag-ontology/tag-ontology-wiki', MARKETPLACE = 'tag-ontology-wiki', PLUGIN = `tow@${MARKETPLACE}`;
@@ -23,6 +24,7 @@ interface Agent {
   remove: string[];
 }
 
+const absOr = (value: string | undefined, fallback: string): string => value && isAbsolute(value) ? value : fallback;
 const versionsIn = (root: string): string[] => {
   const folder = join(root, 'plugins', 'cache', MARKETPLACE, 'tow');
   try { return readdirSync(folder).map(name => join(folder, name)); } catch { return []; }
@@ -31,7 +33,7 @@ export const AGENTS: Record<string, Agent> = {
   claude: {
     name: 'Claude Code',
     command: 'claude',
-    folders: () => versionsIn(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')),
+    folders: () => versionsIn(absOr(process.env.CLAUDE_CONFIG_DIR, join(homedir(), '.claude'))),
     install: [['plugin', 'marketplace', 'add', REPOSITORY], ['plugin', 'install', PLUGIN]],
     update: [['plugin', 'marketplace', 'update', MARKETPLACE], ['plugin', 'update', PLUGIN]],
     remove: ['plugin', 'uninstall', PLUGIN],
@@ -39,7 +41,7 @@ export const AGENTS: Record<string, Agent> = {
   codex: {
     name: 'Codex',
     command: 'codex',
-    folders: () => versionsIn(process.env.CODEX_HOME || join(homedir(), '.codex')),
+    folders: () => versionsIn(absOr(process.env.CODEX_HOME, join(homedir(), '.codex'))),
     install: [['plugin', 'marketplace', 'add', REPOSITORY, '--ref', 'main'], ['plugin', 'add', PLUGIN]],
     update: [['plugin', 'marketplace', 'upgrade', MARKETPLACE], ['plugin', 'add', PLUGIN]],
     remove: ['plugin', 'remove', PLUGIN],
@@ -56,18 +58,22 @@ export const AGENTS: Record<string, Agent> = {
 };
 
 function versionOf(folder: string): string | null {
-  try { return String((JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8')) as { version: unknown }).version); } catch { return null; }
+  try {
+    const manifest = JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8')) as { name?: unknown; version: unknown };
+    if (manifest.name !== undefined && manifest.name !== 'tow') return null;
+    return String(manifest.version);
+  } catch { return null; }
 }
 const parts = (version: string): number[] => version.split('.').map(part => parseInt(part, 10) || 0);
 export const compareVersions = (a: string, b: string): number => {
   const [x, y] = [parts(a), parts(b)];
-  return x[0]! - y[0]! || (x[1] ?? 0) - (y[1] ?? 0) || (x[2] ?? 0) - (y[2] ?? 0);
+  return (x[0] ?? 0) - (y[0] ?? 0) || (x[1] ?? 0) - (y[1] ?? 0) || (x[2] ?? 0) - (y[2] ?? 0);
 };
 const installed = (agent: Agent): string | null => agent.folders()
   .filter(folder => !existsSync(join(folder, '.orphaned_at')))
   .map(versionOf).filter(version => version !== null).sort(compareVersions).at(-1) ?? null;
 
-const searchPath = (): string[] => (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+const searchPath = (): string[] => (process.env.PATH ?? '').split(delimiter).filter(folder => folder && isAbsolute(folder));
 // As a shell looks: it passes over folders it can't enter and files it can't run.
 const runs = (file: string): boolean => {
   try { accessSync(file, constants.X_OK); return isFile(file); } catch { return false; }
@@ -120,13 +126,14 @@ function register(plugin: string, apply: boolean): string | null {
   for (const { path, text } of changed) {
     if (apply) {
       mkdirSync(folder(), { recursive: true });
-      const temporary = `${path}.${process.pid}.tmp`;
+      const temporary = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+      let created = false;
       try {
-        writeFileSync(temporary, text, { flag: 'wx' });
-        chmodSync(temporary, 0o755);
+        writeFileSync(temporary, text, { flag: 'wx', mode: 0o755 });
+        created = true;
         renameSync(temporary, path);
       } finally {
-        rmSync(temporary, { force: true });
+        if (created) rmSync(temporary, { force: true });
       }
     }
     console.log(`tow command: ${apply ? 'registered at' : 'would register'} ${path}`);
@@ -146,8 +153,9 @@ function answers(path: string): boolean {
   if (first !== null) console.log(`tow command: typing tow runs ${first}, another program; put ${folder()} before it in PATH`);
   else {
     console.log(`tow command: ${folder()} is not in PATH, so typing tow doesn't find it yet; add it yourself, then start a new terminal and agent session:`);
+    const escapedFolder = folder().replaceAll("'", "''");
     console.log(WINDOWS
-      ? `  PowerShell: [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';${folder()}', 'User')`
+      ? `  PowerShell: [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';${escapedFolder}', 'User')`
       : '  add this line to your shell settings (~/.zshrc, ~/.bashrc): export PATH="$HOME/.local/bin:$PATH"');
   }
   return false;
@@ -155,10 +163,18 @@ function answers(path: string): boolean {
 
 // ---- The plugin in each agent
 
-function run(agent: Agent, args: string[]): boolean {
+const cmdArg = (value: string): string => /[ \t&|<>^%()"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+
+function run(executable: string, agent: Agent, args: string[]): boolean {
   console.log(`  ${agent.command} ${args.join(' ')}`);
-  // Windows runs a .cmd file only through a shell. The arguments are the fixed ones above.
-  const result = spawnSync(agent.command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: WINDOWS, timeout: 300_000 });
+  // On Windows, run only .cmd/.bat shims via cmd.exe using the absolute resolved path and home cwd to avoid CWD hijacking.
+  const result = WINDOWS && /\.(?:cmd|bat)$/i.test(executable)
+    ? spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${cmdArg(executable)} ${args.map(cmdArg).join(' ')}"`], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], cwd: homedir(), shell: false, windowsVerbatimArguments: true, timeout: 300_000,
+    })
+    : spawnSync(executable, args, {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], cwd: homedir(), shell: false, timeout: 300_000,
+    });
   if (result.status === 0) return true;
   const said = (result.error?.message ?? `${result.stderr}\n${result.stdout}`).trim().split('\n').slice(-5).join('\n    ');
   console.log(`  failed: ${said || `exit code ${result.status}`}`);
@@ -181,7 +197,8 @@ export function manage(action: 'install' | 'update', plugin: string, apply: bool
   const versions = new Set<string>();
   for (const [name, agent] of chosen(names)) {
     const before = installed(agent);
-    if (onPath(agent.command) === null) {
+    const executable = onPath(agent.command);
+    if (executable === null) {
       if (names !== undefined || before !== null) console.log(`${agent.name}: skipped, there is no ${agent.command} command`);
       ok &&= names === undefined;
       continue;
@@ -202,7 +219,7 @@ export function manage(action: 'install' | 'update', plugin: string, apply: bool
       continue;
     }
     console.log(`${agent.name}:`);
-    const done = steps.every(step => run(agent, step)), after = installed(agent);
+    const done = steps.every(step => run(executable, agent, step)), after = installed(agent);
     if (after !== null) versions.add(after);
     ok &&= done && after !== null;
     console.log(!done || after === null ? '  TOW was not changed or is incomplete' : before && before !== after ? `  TOW ${before} is now ${after}` : `  TOW ${after} is installed`);

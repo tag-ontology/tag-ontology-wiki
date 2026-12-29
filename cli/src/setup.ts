@@ -8,7 +8,7 @@ import { createFile, findVault, PARA, plainName, plainPath, replaceFile, setting
 import { vaultScope } from './files.ts';
 import { bodyOf } from './send.ts';
 import { requireInside } from './set.ts';
-import { ConfigError, expanded, isFile, isFolder, isInside, isProject, messageOf, parseVaultSettings, readConfig, readObject, readText, realPlace, type Config, type Json, type Vault } from './places.ts';
+import { ConfigError, expanded, isFile, isFolder, isInside, isProject, isSamePlace, messageOf, parseVaultSettings, readConfig, readObject, readText, realPlace, type Config, type Json, type Vault } from './places.ts';
 
 export function connect(given: string | undefined, cwd: string, apply: boolean): number {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault(homedir());
@@ -171,7 +171,10 @@ const hasEntries = (path: string, text: string): boolean =>
 // The files of an older TOW or plugin. A project's .tow/ is its own, also in a folder that becomes a vault.
 const olderNames = (root: string): string[] => ['tow.json', 'Tag-Dictionary.json', 'Tag-Dictionary.md', 'Category-Dictionary.md',
   ...isProject(root) || !isFolderAt(root, '.tow') ? [] : (readdirSync(join(root, '.tow'), { recursive: true, withFileTypes: true }))
-    .filter(entry => !entry.isDirectory() && !entry.name.startsWith('.')).map(entry => plainPath(root, relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))).sort()];
+    .filter(entry => !entry.isDirectory() && !entry.name.startsWith('.'))
+    .map(entry => plainPath(root, relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')))
+    .filter(path => !path.split('/').slice(1).some(part => part.startsWith('.')))
+    .sort()];
 
 // Those that are there, also when they can't be read. An empty dictionary is the plugin's first one.
 const olderFiles = (root: string): string[] => olderNames(root).filter(path => {
@@ -188,10 +191,7 @@ function pluginDictionary(root: string): string | null {
 }
 
 // Also by another spelling, or through a link.
-function isSame(root: string, a: string, b: string): boolean {
-  const [one, two] = [a, b].map(path => statSync(join(root, path), { bigint: true, throwIfNoEntry: false }));
-  return normalize(a) === normalize(b) || one !== undefined && two !== undefined && one.ino === two.ino && one.dev === two.dev;
-}
+const isSame = (root: string, a: string, b: string): boolean => isSamePlace(join(root, a), join(root, b));
 
 // TOW must not go on with an empty or missing dictionary while the user has one with entries somewhere else.
 function stopIfHidden(root: string, files: Map<string, File>, now: Config, config: string, raw: Json, chosen: string | null): void {
@@ -210,6 +210,7 @@ function stopIfHidden(root: string, files: Map<string, File>, now: Config, confi
 
 // TOW 0.5.0 kept its files in .tow/, which Obsidian Sync leaves out.
 function copyDotFolder(root: string, settings: Json, files: Map<string, File>): void {
+  if (!isInside(root, join(root, '.tow'))) throw new ConfigError('.tow leads out of the vault');
   for (const [key, value] of Object.entries(settings)) if (typeof value === 'string') settings[key] = plainPath(root, value).replace(/^\.tow(?=\/|$)/, 'tow');
   const visit = (folder: string): void => {
     for (const entry of readdirSync(join(root, folder), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
@@ -232,7 +233,15 @@ function copyDotFolder(root: string, settings: Json, files: Map<string, File>): 
 function addRules(root: string, files: Map<string, File>, from: string, to: string): void {
   if (!isFile(join(root, from))) return;
   textIn(root, from);
-  const body = bodyOf(readFileSync(join(root, from))).toString('utf8').replace(/\r\n?/g, '\n').replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, '');
+  const raw = readFileSync(join(root, from));
+  let bodyBytes: Buffer;
+  try {
+    bodyBytes = bodyOf(raw);
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    bodyBytes = raw.length >= 3 && raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf ? raw.subarray(3) : raw;
+  }
+  const body = bodyBytes.toString('utf8').replace(/\r\n?/g, '\n').replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, '');
   const exists = isFile(join(root, to)), copied = files.get(to)!, base = exists ? textIn(root, to) : copied.from === undefined ? copied.text.toString() : textIn(root, copied.from);
   if (!body || base.includes(body)) return;
   files.set(to, { text: `${base.replace(/\n+$/, '')}\n\n## Moved from ${from}\n\n${body}\n`, from, ...exists ? { there: 'add' } : {} });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -330,10 +330,12 @@ test('check scans named folders outside PARA scope, resolves --root relative pat
     'tow/config.json': { kind: 'vault' },
     '00_Inbox/in.md': '---\ntags: [unknown-tag]\n---\n',
     '03_Resources/a.md': '---\ntags: [rag]\n---\n',
+    '..notes.md': '---\ntags: [rag]\n---\n',
   });
   const inbox = tow(vault, ['check', '00_Inbox']);
   assert.equal(inbox.code, 1);
   assert.match(inbox.out, /not in the dictionary: unknown-tag.*00_Inbox\/in\.md/);
+  assert.equal(tow(vault, ['check', '..notes.md']).code, 0);
 
   const outside = join(at, 'elsewhere');
   mkdirSync(outside);
@@ -349,4 +351,27 @@ test('check scans named folders outside PARA scope, resolves --root relative pat
   const broken = tow(vault, ['check', '03_Resources']);
   assert.equal(broken.code, 2);
   assert.match(broken.err, /git is missing or refused/);
+});
+
+test('dict enforces ASCII kebab rename, deduplicates merge aliases, and blocks escaping symlinks', context => {
+  const { at, vault, tags, ok, no } = setUp(context);
+  assert.match(no(['dict', 'rename', 'rag', 'BadTag']), /lowercase letters and digits joined by hyphens/);
+  write(vault, {
+    'tow/tag-dictionary.json': {
+      rag: { description: 'r', broader: [], aliases: ['RETRIEVAL'] },
+      search: { description: 's', broader: [], aliases: ['retrieval'] },
+    },
+  });
+  ok(['dict', 'merge', 'rag', 'search', '--apply']);
+  assert.deepEqual(tags().search?.aliases?.map(item => item.toLowerCase()).sort(), ['rag', 'retrieval']);
+
+  if (!WINDOWS) {
+    const outside = join(at, 'outside-dict.json');
+    writeFileSync(outside, '{}');
+    symlinkSync(outside, join(vault, 'tow/escape-tags.json'));
+    symlinkSync(outside, join(vault, 'tow/escape-cats.json'));
+    write(vault, { 'tow/config.json': { kind: 'vault', tagDictionary: 'tow/escape-tags.json', categoryDictionary: 'tow/escape-cats.json' } });
+    assert.match(no(['dict', 'show', 'rag']), /leads out/);
+    assert.match(no(['dict', 'category', 'new-cat', 'desc']), /leads out/);
+  }
 });

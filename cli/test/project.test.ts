@@ -313,3 +313,51 @@ test('project set rejects symlinks, and send supports UTF-8 BOM sources and scop
     assert.deepEqual(namesIn(outside), []);
   }
 });
+
+test('send and project init block frontmatter smuggling, invalid UTF-8 drafts, case-insensitive tow/, and internal symlinks', context => {
+  const { at, vault, project, tow } = setUp(context);
+  write(vault, { 'tow/config.json': { kind: 'vault', scope: 'vault' } });
+  write(project, { 'src.md': 'body\n', 'smuggle.md': '---\ntags: [rag]\n--- # comment\nbody\n' });
+  const smuggle = tow(project, ['send', 'smuggle.md', 'Notes/s.md', '--source', 'src.md', '--apply']);
+  assert.equal(smuggle.code, 2);
+  assert.match(smuggle.err, /trailing text/);
+
+  writeFileSync(join(project, 'bad-utf8.md'), Buffer.from([0x2d, 0x2d, 0x2d, 0x0a, 0x2d, 0x2d, 0x2d, 0x0a, 0xff, 0xfe]));
+  const badUtf8 = tow(project, ['send', 'bad-utf8.md', 'Notes/u.md', '--source', 'bad-utf8.md', '--apply']);
+  assert.equal(badUtf8.code, 2);
+  assert.match(badUtf8.err, /not valid UTF-8/);
+
+  const towCase = tow(project, ['send', 'src.md', 'TOW/x.md', '--source', 'src.md', '--apply']);
+  assert.equal(towCase.code, 2);
+  assert.match(towCase.err, /outside tow\/ and hidden folders/);
+
+  if (!WINDOWS) {
+    symlinkSync(join(vault, 'tow'), join(vault, 'Shortcut'));
+    const internal = tow(project, ['send', 'src.md', 'Shortcut/x.md', '--source', 'src.md', '--apply']);
+    assert.equal(internal.code, 2);
+    assert.match(internal.err, /leads out/);
+
+    const linkedProject = join(at, 'linked-proj');
+    mkdirSync(linkedProject);
+    const dotTarget = join(at, 'real-dot-tow');
+    mkdirSync(dotTarget);
+    symlinkSync(dotTarget, join(linkedProject, '.tow'));
+    const projInit = tow(linkedProject, ['--root', vault, 'project', 'init', '--mode', 'local', '--apply']);
+    assert.equal(projInit.code, 2);
+    assert.match(projInit.err, /symbolic link/);
+  }
+
+  // Project tag preview and apply escape Unicode format characters in document names.
+  const tagChar = '\u{E0041}', tricky = `bad${tagChar}.md`;
+  const cleanProj = join(at, 'clean-proj');
+  write(cleanProj, { [tricky]: 'body\n' });
+  assert.equal(tow(cleanProj, ['--root', vault, 'project', 'init', '--mode', 'local', '--apply']).code, 0);
+  const preview = tow(cleanProj, ['set', tricky, '--add', 'tags=rag'], { TOW_VAULT: vault });
+  assert.equal(preview.code, 0, preview.err);
+  assert.ok(preview.out.includes('\\udb40\\udc41'), preview.out);
+  assert.ok(!preview.out.includes(tagChar), 'raw format char leaked in preview');
+  const applied = tow(cleanProj, ['set', tricky, '--add', 'tags=rag', '--apply'], { TOW_VAULT: vault });
+  assert.equal(applied.code, 0, applied.err);
+  assert.ok(applied.out.includes('\\udb40\\udc41'), applied.out);
+  assert.ok(!applied.out.includes(tagChar), 'raw format char leaked in apply');
+});
