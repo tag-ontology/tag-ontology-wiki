@@ -49,6 +49,13 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
   const dictionary = issues.length ? issues : validate(raw, { names: 'kebab' });
   const usable = has && isWellFormed(raw, dictionary) && !dictionary.some(item => item.severity === 'error');
   const tags = usable ? usage(raw, read.notes.map(({ path, tags, bodyTags }) => ({ path, tags: [...tags, ...bodyTags] }))) : null;
+  const frontmatterTags = new Map(read.notes.map(({ path, tags: own }) => [path, new Set(own.map(tag => tag.replace(/^#/, '').toLowerCase()))]));
+  const inTextOnly = (path: string, tag: string): boolean => !(frontmatterTags.get(path)?.has(tag.replace(/^#/, '').toLowerCase()) ?? false);
+  const unregistered = (tags?.unregistered ?? []).map(item => {
+    const inText = item.notes.filter(path => inTextOnly(path, item.tag));
+    return inText.length ? { ...item, inText } : item;
+  });
+  const aliases = (tags?.nonCanonical ?? []).map(item => inTextOnly(item.path, item.tag) ? { ...item, inText: true } : item);
   const categories = readCategories(vault, cfg), unknown = new Map<string, string[]>(), repeated: { path: string; tag: string }[] = [];
   for (const { path, frontmatter, tags: own } of read.notes) {
     for (const value of categories ? itemsOf(frontmatter, 'category') : []) {
@@ -61,7 +68,7 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
     }
   }
   const result = {
-    notes: read.notes.length, dictionary, frontmatter: read.issues, unregistered: tags?.unregistered ?? [], aliases: tags?.nonCanonical ?? [],
+    notes: read.notes.length, dictionary, frontmatter: read.issues, unregistered, aliases,
     categories: [...unknown].map(([category, notes]) => ({ category, notes })), repeated,
     // To look at, not problems: a tag beside a narrower one, and tags on none of the notes that were read.
     broaderWithNarrower: tags?.redundant ?? [], ...given.length ? {} : { unused: tags?.unused ?? [] },
@@ -70,16 +77,20 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
   if (json) console.log(JSON.stringify(result));
   else {
     const where = (list: string[]) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`;
+    const mark = (tag: string, path: string) => inTextOnly(path, tag) ? `${path} (in text)` : path;
     const lines = [
       ...result.dictionary.map(item => `dictionary ${item.severity}: ${item.message}`), ...result.frontmatter.map(item => `frontmatter: ${item.message}`),
-      ...result.unregistered.map(({ tag, notes, similar }) => `not in the dictionary: ${tag}${similar.length ? ` (similar: ${similar.slice(0, 3).join(', ')})` : ''}, in ${where(notes)}`),
-      ...result.aliases.map(({ path, tag, canonical }) => `alias: ${tag} is ${canonical} in the dictionary, in ${path}`),
+      ...result.unregistered.map(({ tag, notes, similar }) => `not in the dictionary: ${tag}${similar.length ? ` (similar: ${similar.slice(0, 3).join(', ')})` : ''}, in ${where(notes.map(path => mark(tag, path)))}`),
+      ...result.aliases.map(item => `alias: ${item.tag} is ${item.canonical} in the dictionary, in ${item.path}${'inText' in item ? ' (in text)' : ''}`),
       ...result.categories.map(({ category, notes }) => `not in the category dictionary: ${category}, in ${where(notes)}`),
       ...repeated.map(({ path, tag }) => `twice: ${tag}, in ${path}`),
     ];
     for (const line of lines) console.log(oneLine(line, 400));
     if (!has) console.log('The vault has no tag dictionary, so tags were not compared with one.');
     else if (!usable) console.log('Tags were not compared with the dictionary because it has errors.');
+    if (result.unregistered.some(item => 'inText' in item) || result.aliases.some(item => 'inText' in item)) {
+      console.log('Tags marked (in text) are #tags in note text, not frontmatter; tow set changes frontmatter only.');
+    }
     const more = [result.broaderWithNarrower.length && `${result.broaderWithNarrower.length} pair(s) of a broader and a narrower tag on one note`, result.unused?.length && `${result.unused.length} tag(s) on no note`].filter(Boolean);
     if (more.length) console.log(`To look at with --json: ${more.join(', ')}.`);
     console.log(`${problems ? `${problems} problem(s)` : 'No problems'} in ${read.notes.length} note(s).`);

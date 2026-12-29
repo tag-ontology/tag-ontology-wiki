@@ -1,6 +1,6 @@
 // Which vault and project a command is about. How they are found and what their settings are is the core's.
 import { spawnSync } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
@@ -40,14 +40,19 @@ export function pathFrom(root: string, cwd: string, given: string): string {
 }
 
 export function readObject(path: string, missingOk = false): Json {
+  let text = '';
   let raw: unknown;
   try {
-    raw = JSON.parse(readText(path));
+    text = readText(path);
+    raw = JSON.parse(text);
   } catch (error) {
     if (error instanceof VaultError) throw error;
     if (missing(error)) {
       if (missingOk) return {};
       throw new ConfigError(`can't find ${path}`);
+    }
+    if (text.startsWith('\ufeff')) {
+      throw new ConfigError(`can't read ${path}: it starts with a byte order mark (BOM); save it as UTF-8 without one`);
     }
     throw new ConfigError(`can't read ${path}: ${messageOf(error)}`);
   }
@@ -107,7 +112,10 @@ export function resolveProject(cwd: string, vault: string | null): { project: Pr
 export function requireProject({ home }: Project): void {
   if (!isProject(home)) {
     // Settings that are there but broken are named, since tow project init would not repair them.
-    readObject(join(home, '.tow', 'config.json'), true);
+    const file = join(home, '.tow', 'config.json');
+    readObject(file, true);
+    if (isFile(file)) throw new ConfigError(`${file}: expected kind "project"`);
+    if (lstatSync(file, { throwIfNoEntry: false })) throw new ConfigError(`can't read ${file}: broken link`);
     throw new ConfigError(`not a TOW project; run tow project init first: ${home}`);
   }
   const folder = join(home, '.tow');

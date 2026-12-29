@@ -95,6 +95,7 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   let base = now;
   const steps: DictionaryChange[] = [];
   let rename: { from: string; to: string } | undefined;
+  let topLevel: string | undefined;
   if (command === 'add') {
     const name = freeTag(first), taken = nameOf(now, name), vaults = nameOf(above, name);
     if (taken !== undefined) throw new ConfigError(taken === name ? `${name} is already in the dictionary` : `${name} is already there as ${taken}; use that tag`);
@@ -109,7 +110,7 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
     const draft = draftWith({ ...emptyDraft(), name }, changes, resolve);
     if (!draft.description) throw new ConfigError(`say what ${name} means: --set description="…"`);
     steps.push({ kind: 'add', draft });
-    if (!draft.parents.length) console.log(`${name} would be a top-level tag; --add broader=… puts it below another.`);
+    if (!draft.parents.length) topLevel = name;
   } else if (command === 'edit') {
     const tag = known(first);
     if (!changes.length) throw new ConfigError('say what to change; tow help dict explains it');
@@ -176,6 +177,11 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
       },
       undo: () => { if (!readFileSync(target.file).equals(before)) replaceFile(target.file, before); },
     }]);
+  }
+  if (topLevel !== undefined) {
+    console.log(apply
+      ? `${topLevel} is a top-level tag; tow dict edit ${topLevel} --add broader=… puts it below another.`
+      : `${topLevel} would be a top-level tag; --add broader=… puts it below another.`);
   }
   console.log(apply ? 'Done.' : 'Nothing was changed. Add --apply to do this.');
   return 0;
@@ -270,7 +276,7 @@ export function changedInVault(vault: RawDictionary, project: RawDictionary): { 
 export function addCategory(vault: Vault, cwd: string, words: string[], apply: boolean): number {
   const [value, description] = words, file = join(vault.root, readConfig(vault).categoryDictionary!);
   if (value === undefined || !description?.trim() || words.length !== 2) throw new ConfigError('dict category needs a value and what it means: tow dict category ai/rag "Retrieval-augmented generation"');
-  if (apply) requireInside(vault, cwd, 'dict category');
+  requireInside(vault, cwd, 'dict category');
   if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
   if (!file.endsWith('.json')) throw new ConfigError('the category dictionary is a Markdown file of an older TOW; tow init makes the new one from it');
   if (!existsSync(file)) throw new ConfigError(`there is no category dictionary at ${file}; tow init --dictionaries creates one`);

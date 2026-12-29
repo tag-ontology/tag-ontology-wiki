@@ -178,10 +178,14 @@ test('sending to the vault checks tags and categories by its dictionaries', cont
     write(project, { 'd.md': `---\n${frontmatter}\n---\ntext\n` });
     return tow(project, ['--root', vault, 'send', 'd.md', `00_Inbox/${name}.md`, '--source', 's.md', '--apply']);
   };
-  assert.match(send('tags: [nope]').err, /nope is not in the tag dictionary/);
+  const nope = send('tags: [nope]');
+  assert.match(nope.err, /nope is not in the tag dictionary/);
+  assert.match(nope.err, /--source vault/);
   assert.match(send('tags: [Retrieval-Augmented-Generation]').err, /write rag instead/);
   assert.match(tow(project, ['--root', vault, 'send', '--sour', 's.md', 'd.md', '00_Inbox/n.md', '--apply']).err, /Unknown option '--sour'/);
-  assert.match(send('category: [zzz]').err, /zzz is not in the category dictionary/);
+  const badCategory = send('category: [zzz]');
+  assert.match(badCategory.err, /zzz is not in the category dictionary/);
+  assert.ok(badCategory.err.includes(`inside ${vault}`), badCategory.err);
   assert.equal(send('tags: [rag]\ncategory: [ai/rag]').code, 0);
   assert.match(tow(project, ['--root', vault, 'dict', 'add', 'evals', '--source', 'vault', '--set', 'description=e', '--add', 'broader=ai', '--apply']).out, /\+ evals/);
   assert.equal(send('tags: [evals]', 'm').code, 0);

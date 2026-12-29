@@ -54,11 +54,12 @@ export function nameOf(tags: RawDictionary, given: string): string | undefined {
     ?? names.find(name => aliasesOf(tags[name]).some(alias => alias.toLowerCase() === lower));
 }
 
-export function knownTag(tags: RawDictionary, given: string): string {
+export function knownTag(tags: RawDictionary, given: string, extra?: string): string {
   const tag = given.replace(/^#/, ''), known = nameOf(tags, tag);
   if (known !== undefined) return known;
   const near = Object.keys(tags).filter(name => similar(name.toLowerCase(), tag.toLowerCase())).slice(0, 5);
-  throw new ConfigError(`${tag} is not in the tag dictionary.${near.length ? ` Similar: ${near.join(', ')}.` : ''} Use a tag it has, or register this one first with tow dict add, after the user agrees`);
+  const how = extra ? `tow dict add … ${extra}` : 'tow dict add';
+  throw new ConfigError(`${tag} is not in the tag dictionary.${near.length ? ` Similar: ${near.join(', ')}.` : ''} Use a tag it has, or register this one first with ${how}, after the user agrees`);
 }
 
 export function freeTag(given: string): string {
@@ -102,8 +103,9 @@ export function readCategories(vault: Vault, cfg: Config): Set<string> | null {
 export const categoriesIn = (markdown: string): Record<string, { description: string }> =>
   Object.fromEntries([...markdown.matchAll(/^(?:- |### )`([^`]+)`(.*)$/gm)].map(([, value, rest]) => [value!, { description: rest!.replace(/^[\s:—-]+/, '').trim() }]));
 
-export function knownCategory(categories: Set<string>, value: string): string {
+export function knownCategory(categories: Set<string>, value: string, vaultRoot?: string): string {
   if (categories.has(value)) return value;
   const near = [...categories].filter(name => name.split('/').at(-1) === value.split('/').at(-1) || similar(name, value)).slice(0, 5);
-  throw new ConfigError(`${value} is not in the category dictionary.${near.length ? ` Similar: ${near.join(', ')}.` : ''} Use one it has, or register this one first with tow dict category, after the user agrees`);
+  const where = vaultRoot ? ` inside ${vaultRoot}` : '';
+  throw new ConfigError(`${value} is not in the category dictionary.${near.length ? ` Similar: ${near.join(', ')}.` : ''} Use one it has, or register this one first with tow dict category${where}, after the user agrees`);
 }

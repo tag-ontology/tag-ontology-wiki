@@ -55,7 +55,7 @@ Windows에서는 Git Bash, PowerShell, cmd에서 `tow`를 쓸 수 있습니다. 
 | Codex | `codex plugin list --json` | `$` 또는 `/skills`에서 `tow-query` 선택 |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-표시되는 항목에서 `tow`, 버전 `0.9.1`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, `tow-send-vault`가 있는지 확인합니다. Claude의 `plugin details`는 구성 요소를 보여 주고, `claude plugin list --json`은 설치 경로와 활성화 상태도 알려 줍니다. Codex의 설치 결과에는 `installedPath`가 있고, 플러그인 목록이 스킬 목록은 아닙니다. Antigravity의 목록에는 `path`와 찾은 스킬이 있습니다.
+표시되는 항목에서 `tow`, 버전 `0.9.2`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, `tow-send-vault`가 있는지 확인합니다. Claude의 `plugin details`는 구성 요소를 보여 주고, `claude plugin list --json`은 설치 경로와 활성화 상태도 알려 줍니다. Codex의 설치 결과에는 `installedPath`가 있고, 플러그인 목록이 스킬 목록은 아닙니다. Antigravity의 목록에는 `path`와 찾은 스킬이 있습니다.
 
 ## 볼트 설정하기
 
@@ -171,7 +171,7 @@ tow --root "/absolute/path/to/vault" config
 tow --root "/absolute/path/to/vault" check
 ```
 
-`tow --version`은 `0.9.1`을 출력합니다. `tow`를 찾을 수 없으면 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
+`tow --version`은 `0.9.2`를 출력합니다. `tow`를 찾을 수 없으면 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
 
 | 점검 | 의미 |
 | --- | --- |
