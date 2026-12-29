@@ -106,6 +106,15 @@ test('nothing is tagged by a dictionary that has errors', context => {
   assert.equal(existsSync(join(project, '.tow/documents.json')), false);
 });
 
+test('a link in .tow/ does not lead a write out of the project', { skip: WINDOWS }, context => {
+  const { at, project, ok } = setUp(context), outside = join(at, 'settings.json');
+  write(project, { '.tow/config.json': { kind: 'project' } });
+  writeFileSync(outside, '{}');
+  symlinkSync(outside, join(project, '.tow/documents.json'));
+  ok(['set', 'a.md', '--add', 'tags=ai', '--apply']);
+  assert.equal(readFileSync(outside, 'utf8'), '{}');
+});
+
 test('files that are not UTF-8 stay as they are', context => {
   const { vault, project, no, ok } = setUp(context), other = Buffer.from('7b226e6577223a7b226e6f7465223a22b3bb227d7d', 'hex');
   writeFileSync(join(vault, 'tow/tags.md'), other);

@@ -135,9 +135,8 @@ export function listProject(project: Project): number {
 
 // ---- Writing
 
-// Through a link, the file it leads to is replaced and the link stays.
-export function replaceFile(path: string, content: string | Buffer): void {
-  const file = real(path);
+// A link is replaced, not followed: one that came with a project could lead to any file of the user.
+export function replaceFile(file: string, content: string | Buffer): void {
   const temporary = `${file}.${process.pid}.tmp`;
   try {
     // A file that others could not read stays that way.

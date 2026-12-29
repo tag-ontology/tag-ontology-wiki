@@ -70,7 +70,7 @@ test("a vault that only the Obsidian plugin used before 0.10 can be searched aft
   assert.equal(file('Tag-Dictionary.json'), old);
   assert.equal(has('01_Projects'), false);
   assert.match(ok('search', '--tags', 'rag'), /Notes\/a\.md/);
-  assert.match(ok('init', '--apply'), /older files[^]*: Tag-Dictionary\.json\.[^]*\nnothing to create\n$/);
+  assert.match(ok('init', '--apply'), /these files[^]*: Tag-Dictionary\.json\.[^]*\nnothing to create\n$/);
 });
 
 test('the Markdown dictionaries and settings of TOW 0.4 become the new files', context => {
@@ -127,26 +127,58 @@ test('an empty dictionary never hides one with entries', context => {
   const vaults: Record<string, unknown>[] = [
     { '.tow/tag-dictionary.json': tags }, { '.tow/config.json': '{broken', '.tow/tag-dictionary.json': tags }, { 'tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': tags },
     { 'tow.json': { tagDictionary: 'typo.json' }, 'Tag-Dictionary.json': tags, ...note }, { 'tow/config.json': typo, 'tow/tag-dictionary.json': tags },
-    { '.tow/config.json': typo, '.tow/tag-dictionary.json': tags, ...note }, { '.tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': '{}', 'Tag-Dictionary.json': tags, ...note },
+    { '.tow/config.json': typo, '.tow/tag-dictionary.json': tags, ...note },
     { 'Category-Dictionary.md': 'only words\n', '.tow/category-dictionary.json': '{"ai": {"description": "AI"}}', ...note },
   ];
   for (const files of vaults) for (const more of [[], ['--dictionaries']]) {
     const { no, has } = setUp(context, files);
-    no(/which has no entries, and \S+ has some; copy that one/, 'init', ...more, '--apply');
+    no(/which has no entries, and \S+ has some; /, 'init', ...more, '--apply');
     assert.equal(has('tow/tags.md') || has('typo.json'), false);
   }
 });
 
+test('what a stop says to do leads to a vault that works', context => {
+  const categories = { 'Category-Dictionary.md': '- `ai` : AI\n' }, note = { '01_Projects/a.md': NOTE };
+  const wrong = setUp(context, { '.tow/config.json': { kind: 'vault', tagDictionary: 'typo.json' }, '.tow/tag-dictionary.json': TAGS, ...note });
+  wrong.no(/\.tow\/tag-dictionary\.json has some; correct "tagDictionary" in \.tow\/config\.json, or copy \.tow\/tag-dictionary\.json to typo\.json/, 'init');
+  const list = setUp(context, { 'tow/config.json': { kind: 'vault', categoryDictionary: 'typo.json' }, ...categories, ...note });
+  list.no(/remove "categoryDictionary" from tow\/config\.json, and TOW makes its dictionary from Category-Dictionary\.md/, 'init');
+  write(list.vault, { 'tow/config.json': { kind: 'vault' } });
+  list.ok('init', '--apply');
+  assert.deepEqual(JSON.parse(list.file('tow/category-dictionary.json')), { ai: { description: 'AI' } });
+  const words = setUp(context, { 'tow/config.json': { kind: 'vault', categoryDictionary: 'Category-Dictionary.md' }, 'tow/category-dictionary.json': '{"ai": {"description": "AI"}}', 'Category-Dictionary.md': 'words\n', ...note });
+  words.no(/write "categoryDictionary": "tow\/category-dictionary\.json" in tow\/config\.json/, 'init');
+});
+
+test('an older vault without entries in .tow/ takes those of its root', context => {
+  const { ok, file } = setUp(context, { '.tow/config.json': { kind: 'vault' }, '.tow/tag-dictionary.json': '{}', 'Tag-Dictionary.json': TAGS, 'Category-Dictionary.md': '- `ai` : AI\n', '01_Projects/a.md': NOTE });
+  ok('init', '--apply');
+  assert.deepEqual([JSON.parse(file('tow/tag-dictionary.json')), JSON.parse(file('tow/category-dictionary.json'))], [TAGS, { ai: { description: 'AI' } }]);
+});
+
+test("a new vault goes on with the dictionary chosen in the plugin", context => {
+  const plugin = { '.obsidian/plugins/tag-ontology/data.json': { dictionaryPath: 'Meta/My-Tags.json', dictionaryPathExplicit: true }, 'Meta/My-Tags.json': TAGS, 'Notes/a.md': NOTE };
+  const { ok, file, has } = setUp(context, plugin);
+  ok('init', '--scope', 'vault', '--dictionaries', '--apply');
+  assert.deepEqual(JSON.parse(file('tow/config.json')), { kind: 'vault', scope: 'vault', tagDictionary: 'Meta/My-Tags.json' });
+  assert.equal(has('tow/tag-dictionary.json'), false);
+  assert.match(ok('search', '--tags', 'rag'), /Notes\/a\.md/);
+  setUp(context, { ...plugin, 'tow/config.json': { kind: 'vault' } }).no(/Meta\/My-Tags\.json has some; copy/, 'init');
+  assert.match(setUp(context, { ...plugin, 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': { ai: { description: 'AI', broader: [] } } }).ok('init'), /plugin uses another dictionary, Meta\/My-Tags\.json/);
+});
+
 test('older files that are not taken over are named, but not those in use or of a project', context => {
   const { ok, file } = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault' }, 'tow/tags.md': 'new\n', 'Tag-Dictionary.md': 'old\n', 'Category-Dictionary.md': '- `ai` : AI\n', '.tow/categories.md': 'x' });
-  assert.match(ok('init', '--apply'), /does not read these older files: Tag-Dictionary\.md, \.tow\/categories\.md\./);
+  assert.match(ok('init', '--apply'), /does not read these files: Tag-Dictionary\.md, \.tow\/categories\.md\./);
   assert.equal(file('tow/tags.md'), 'new\n');
   assert.deepEqual(JSON.parse(file('tow/category-dictionary.json')), { ai: { description: 'AI' } });
   const used = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault', tagDictionary: './Tag-Dictionary.json' }, 'Tag-Dictionary.json': TAGS });
-  assert.doesNotMatch(used.ok('init', '--apply'), /older files/);
+  assert.doesNotMatch(used.ok('init', '--apply'), /does not read/);
+  write(used.vault, { 'tow/tag-dictionary.json': { ai: { description: 'AI', broader: [] } } });
+  assert.match(used.ok('init'), /does not read these files: tow\/tag-dictionary\.json\./);
   for (const more of [[], ['--scope', 'vault', '--dictionaries']]) {
     const both = setUp(context, { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': TAGS });
-    assert.doesNotMatch(both.ok('init', ...more, '--apply'), /older files/);
+    assert.doesNotMatch(both.ok('init', ...more, '--apply'), /does not read/);
     assert.equal(both.file('tow/tag-dictionary.json'), '{\n}\n');
     assert.deepEqual(JSON.parse(both.file('.tow/tag-dictionary.json')), TAGS);
   }
@@ -155,7 +187,7 @@ test('older files that are not taken over are named, but not those in use or of 
 test('init can run again in a vault that was moved, and adds no PARA folders that it does without', context => {
   const { ok, has } = setUp(context, { 'Tag-Dictionary.json': TAGS, 'Category-Dictionary.md': 'only words\n', '01_Projects/a.md': NOTE });
   ok('init', '--apply');
-  assert.match(ok('init', '--apply'), /older files: Tag-Dictionary\.json, Category-Dictionary\.md\.[^]*\nnothing to create\n$/);
+  assert.match(ok('init', '--apply'), /these files: Tag-Dictionary\.json, Category-Dictionary\.md\.[^]*\nnothing to create\n$/);
   assert.equal(has('02_Areas'), false);
   ok('init', '--scope', 'para', '--apply');
   assert.equal(has('02_Areas'), true);

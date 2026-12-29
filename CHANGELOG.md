@@ -18,12 +18,13 @@ TOW needs only Node.js now: Python is gone, and every `tow` command runs in one 
 
 - **No Python:** Setting up a vault, registering and tagging projects, sending notes and registering categories run in Node.js 22.18 or later.
 - **Older vaults without PARA folders:** `tow init` asks for `--scope vault` or `--scope para` instead of leaving a vault that searches can't read. This is the usual case for a vault that so far only the Obsidian plugin used. `--scope vault` now also works for a vault with its files in `.tow/`, where `tow init` also adds the starter files that were missing, and creates no empty category dictionary.
+- **The plugin's dictionary:** In a new vault, `tow init` goes on with the dictionary that you chose in the settings of the Tag Ontology plugin, instead of starting an empty one.
 - **PARA folders:** A vault that already has some of them gets the others from `tow init` only with `--scope para`.
 
 ### Fixed
 
 - **Files in another encoding:** A dictionary or rule file that is not UTF-8 lost those characters when `tow dict` wrote it again. Every command now leaves such a file as it is and names it.
-- **Older files that are left over:** `tow init` fills an empty dictionary in `tow/` from the older one, and stops when `tow/` has a file with other contents than the old one, or when TOW would go on with an empty dictionary while another one has entries. It names every older file that TOW doesn't read; `tow migrate` added the rules of a leftover `Tag-Dictionary.md` to a vault that was already moved.
+- **Older files that are left over:** `tow init` fills an empty dictionary in `tow/` from the older one, and stops when `tow/` has a file with other contents than the old one, or when TOW would go on with an empty dictionary while another one has entries. The message says what to do, and `tow init` names every dictionary and older file that TOW doesn't read; `tow migrate` added the rules of a leftover `Tag-Dictionary.md` to a vault that was already moved.
 
 [Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.8.0...v0.9.0)
 

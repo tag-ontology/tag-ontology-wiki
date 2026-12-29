@@ -9577,8 +9577,7 @@ function listProject(project) {
   for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);
   return 0;
 }
-function replaceFile(path, content) {
-  const file = real(path);
+function replaceFile(file, content) {
   const temporary = `${file}.${process.pid}.tmp`;
   try {
     const mode = statSync3(file, { throwIfNoEntry: false })?.mode;
@@ -10565,7 +10564,7 @@ Nothing was changed. Add --apply to do this.`);
 // src/setup.ts
 import { lstatSync as lstatSync6, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync10, statSync as statSync4 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname5, join as join14, normalize, relative as relative6, sep as sep6 } from "node:path";
+import { dirname as dirname5, isAbsolute as isAbsolute5, join as join14, normalize, relative as relative6, sep as sep6 } from "node:path";
 function connect(given, cwd, apply2) {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault();
   if (given === void 0) {
@@ -10596,17 +10595,20 @@ function showConfig(vault) {
   if (warning) console.error(`tow: warning: ${warning}`);
   return 0;
 }
+var PLUGIN_SETTINGS = ".obsidian/plugins/tag-ontology/data.json";
+function pluginPath(root) {
+  const { dictionaryPath, dictionaryPathExplicit } = readObject(join14(root, PLUGIN_SETTINGS), true);
+  return dictionaryPathExplicit === true && typeof dictionaryPath === "string" ? dictionaryPath : null;
+}
 function pluginWarning(root, cfg) {
-  const file = ".obsidian/plugins/tag-ontology/data.json", path = join14(root, file);
-  if (!isFile(path)) return `plugin settings not checked (no ${file})`;
-  let settings;
+  if (!isFile(join14(root, PLUGIN_SETTINGS))) return `plugin settings not checked (no ${PLUGIN_SETTINGS})`;
+  let dictionaryPath;
   try {
-    settings = readObject(path);
+    dictionaryPath = pluginPath(root);
   } catch (error) {
     return `plugin settings not checked (${messageOf(error)})`;
   }
-  const { dictionaryPath, dictionaryPathExplicit } = settings;
-  if (dictionaryPathExplicit !== true || typeof dictionaryPath !== "string" || dictionaryPath === cfg.tagDictionary) return null;
+  if (dictionaryPath === null || isSame(root, dictionaryPath, cfg.tagDictionary)) return null;
   return `plugin dictionary path differs: TOW uses ${cfg.tagDictionary}, Tag Ontology plugin uses ${dictionaryPath}`;
 }
 function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
@@ -10625,6 +10627,8 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     if (cfg.tagDictionary === "Tag-Dictionary.json") delete settings.tagDictionary;
     if (cfg.categoryDictionary.endsWith(".md")) delete settings.categoryDictionary;
   }
+  const chosen2 = pluginDictionary(root);
+  if (layout === "plain" && chosen2 !== null && !hasEntries(TOW_DEFAULTS.tagDictionary, textAt(root, TOW_DEFAULTS.tagDictionary))) settings.tagDictionary = chosen2;
   const { kind, ...rest } = settings, now = loadConfig({ kind, ...rest }, TOW_DEFAULTS);
   if (now.tagDictionary === now.categoryDictionary) throw new ConfigError(`the settings use ${now.tagDictionary} for two things`);
   const starter = (name) => readFileSync10(join14(plugin2, "scripts", "starters", name), "utf8");
@@ -10634,8 +10638,8 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   const list = cfg.categoryDictionary.endsWith(".md") ? cfg.categoryDictionary : "Category-Dictionary.md";
   for (const [key, first] of [["tagDictionary", "Tag-Dictionary.json"], ["categoryDictionary", list]]) {
     const path = now[key];
-    if (layout === "dot" || path !== TOW_DEFAULTS[key] || !isFile(join14(root, first))) continue;
-    if (layout !== "legacy" && hasEntries(path, textAt(root, path))) continue;
+    if (path !== TOW_DEFAULTS[key] || !isFile(join14(root, first))) continue;
+    if (layout !== "legacy" && (files.has(path) || hasEntries(path, textAt(root, path)))) continue;
     const text2 = textIn(root, first);
     if (hasEntries(first, text2)) files.set(path, { text: first.endsWith(".md") ? serialize(categoriesIn(text2)) : text2, from: first });
   }
@@ -10650,10 +10654,10 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     addRules(root, files, "Tag-Dictionary.md", "tow/tags.md");
     addRules(root, files, list, "tow/categories.md");
   }
-  stopIfHidden(root, files, now);
+  stopIfHidden(root, files, now, old ?? "tow/config.json", raw, chosen2);
   if (now.scope === "para" || dictionaries) for (const key of ["tagDictionary", "categoryDictionary"]) add(now[key], { text: serialize({}) });
-  const used = new Set([...files.values()].flatMap(({ from }) => from ?? [])), inUse = Object.values(now).map((path) => normalize(path));
-  const left = olderFiles(root).filter((path) => !used.has(path) && path !== old && !inUse.includes(normalize(path)));
+  const used = new Set([...files.values()].flatMap(({ from }) => from ?? []));
+  const left = [...olderFiles(root), ...["tow/tag-dictionary.json", "tow/category-dictionary.json"].filter((path) => !files.has(path) && hasEntries(path, textAt(root, path)))].filter((path) => !used.has(path) && path !== old && !Object.values(now).some((other2) => isSame(root, path, other2)));
   if (layout !== "tow") files.set("tow/config.json", { text: Object.keys(rest).length ? `${JSON.stringify({ kind, ...rest }, null, 2)}
 ` : '{"kind": "vault"}\n', ...old !== null && isFile(join14(root, old)) ? { from: old } : {} });
   if (older && scope === void 0 && raw.scope === void 0 && !vaultScope(root, now).length) {
@@ -10667,7 +10671,9 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   }
   if (layout === "plain" && isFile(join14(root, "Tag-Dictionary.json")) && !olderFiles(root).includes("Tag-Dictionary.json")) console.error("tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one");
   const missing2 = folders.filter((path) => !isFolderAt(root, path)), would = apply2 ? "" : "would ";
-  if (left.length) console.log(`TOW does not read these older files: ${left.join(", ")}. Look whether they hold something you need before you delete them.`);
+  if (left.length) console.log(`TOW does not read these files: ${left.join(", ")}. Look whether they hold something you need before you delete them.`);
+  const other = chosen2 !== null && !isSame(root, chosen2, now.tagDictionary) ? chosen2 : null;
+  if (other !== null) console.log(`The Tag Ontology plugin uses another dictionary, ${other}: choose ${now.tagDictionary} in its settings, or name that one as "tagDictionary" in tow/config.json.`);
   if (!missing2.length && !files.size) {
     console.log("nothing to create");
     return 0;
@@ -10679,7 +10685,7 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   for (const [path, { text: text2, from, there }] of files) {
     if (apply2) {
       mkdirSync4(dirname5(join14(root, path)), { recursive: true });
-      if (there) replaceFile(join14(root, path), text2);
+      if (there) replaceFile(real(join14(root, path)), text2);
       else createFile(join14(root, path), text2);
     }
     console.log(there === "add" ? `${would}add${apply2 ? "ed" : ""} the text of ${from} to ${path}` : there ? `${would}fill${apply2 ? "ed" : ""} ${path}, which had no entries, from ${from}` : `${would}create${apply2 ? "d" : ""} ${path}${from === void 0 ? "" : ` from ${from}`}`);
@@ -10703,7 +10709,7 @@ var olderNames = (root) => [
   "Tag-Dictionary.json",
   "Tag-Dictionary.md",
   "Category-Dictionary.md",
-  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join14(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory()).map((entry) => relative6(root, join14(entry.parentPath, entry.name)).split(sep6).join("/")).sort()
+  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join14(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => relative6(root, join14(entry.parentPath, entry.name)).split(sep6).join("/")).sort()
 ];
 var olderFiles = (root) => olderNames(root).filter((path) => {
   if (!lstatSync6(join14(root, path), { throwIfNoEntry: false })) return false;
@@ -10713,14 +10719,30 @@ var olderFiles = (root) => olderNames(root).filter((path) => {
     return true;
   }
 });
-function stopIfHidden(root, files, now) {
-  const text2 = (path) => files.get(path)?.text.toString() ?? textAt(root, path);
+function pluginDictionary(root) {
+  let path;
+  try {
+    path = pluginPath(root);
+  } catch {
+    return null;
+  }
+  if (path === null || isAbsolute5(path) || !path.endsWith(".json") || !isInside(realTarget(join14(root, path)), root)) return null;
+  return hasEntries(path, textAt(root, path)) ? normalize(path).split(sep6).join("/") : null;
+}
+function isSame(root, a, b) {
+  const [one, two] = [a, b].map((path) => statSync4(join14(root, path), { throwIfNoEntry: false }));
+  return normalize(a) === normalize(b) || one !== void 0 && two !== void 0 && one.ino === two.ino && one.dev === two.dev;
+}
+function stopIfHidden(root, files, now, config, raw, chosen2) {
   for (const [key, name] of [["tagDictionary", "tag-dictionary.json"], ["categoryDictionary", "category-dictionary.json"]]) {
     const path = now[key];
-    if (hasEntries(path, text2(path))) continue;
-    const known = [`tow/${name}`, ...olderNames(root).filter((item) => item.toLowerCase().endsWith(name)), ...key === "categoryDictionary" ? ["Category-Dictionary.md"] : []];
-    const full = known.find((item) => normalize(item) !== normalize(path) && hasEntries(item, text2(item)));
-    if (full !== void 0) throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; copy that one to ${path}, or correct the settings, then run this again`);
+    if (hasEntries(path, files.get(path)?.text.toString() ?? textAt(root, path))) continue;
+    const known = [`tow/${name}`, ...olderNames(root).filter((item) => item.toLowerCase().endsWith(name)), ...key === "categoryDictionary" ? ["Category-Dictionary.md"] : chosen2 === null ? [] : [chosen2]];
+    const full = known.find((item) => !isSame(root, item, path) && hasEntries(item, textAt(root, item)));
+    if (full === void 0) continue;
+    const set = typeof raw[key] === "string", copy = `copy ${full} to ${path}`;
+    const fix = full.endsWith(".md") ? `remove "${key}" from ${config}, and TOW makes its dictionary from ${full}` : path.endsWith(".md") ? `write "${key}": "${full}" in ${config}` : set ? `correct "${key}" in ${config}, or ${copy}` : copy;
+    throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; ${fix}, then run this again`);
   }
 }
 function copyDotFolder(root, settings, files) {
@@ -10730,7 +10752,7 @@ function copyDotFolder(root, settings, files) {
       const path = `${folder2}/${entry.name}`;
       if (entry.isDirectory()) visit2(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
-      else if (path !== ".tow/config.json") {
+      else if (path !== ".tow/config.json" && !(path.endsWith(".json") && !hasEntries(path, textIn(root, path)))) {
         if (/\.(md|json)$/.test(path)) textIn(root, path);
         files.set(path.slice(1), { text: readFileSync10(join14(root, path)), from: path });
       }

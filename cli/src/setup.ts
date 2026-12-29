@@ -1,7 +1,7 @@
 // `tow connect`, `tow config` and `tow init`: the vault's connection, settings and files.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, normalize, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { serialize, type RawDictionary } from 'tag-ontology';
 import { categoriesIn } from './dictionaries.ts';
 import { createFile, replaceFile, vaultScope } from './files.ts';
@@ -40,13 +40,16 @@ export function showConfig(vault: Vault): number {
 }
 
 // The Obsidian plugin has a dictionary path of its own; without a chosen one it finds the vault's as TOW does.
+const PLUGIN_SETTINGS = '.obsidian/plugins/tag-ontology/data.json';
+function pluginPath(root: string): string | null {
+  const { dictionaryPath, dictionaryPathExplicit } = readObject(join(root, PLUGIN_SETTINGS), true);
+  return dictionaryPathExplicit === true && typeof dictionaryPath === 'string' ? dictionaryPath : null;
+}
 function pluginWarning(root: string, cfg: Config): string | null {
-  const file = '.obsidian/plugins/tag-ontology/data.json', path = join(root, file);
-  if (!isFile(path)) return `plugin settings not checked (no ${file})`;
-  let settings: Json;
-  try { settings = readObject(path); } catch (error) { return `plugin settings not checked (${messageOf(error)})`; }
-  const { dictionaryPath, dictionaryPathExplicit } = settings;
-  if (dictionaryPathExplicit !== true || typeof dictionaryPath !== 'string' || dictionaryPath === cfg.tagDictionary) return null;
+  if (!isFile(join(root, PLUGIN_SETTINGS))) return `plugin settings not checked (no ${PLUGIN_SETTINGS})`;
+  let dictionaryPath: string | null;
+  try { dictionaryPath = pluginPath(root); } catch (error) { return `plugin settings not checked (${messageOf(error)})`; }
+  if (dictionaryPath === null || isSame(root, dictionaryPath, cfg.tagDictionary!)) return null;
   return `plugin dictionary path differs: TOW uses ${cfg.tagDictionary}, Tag Ontology plugin uses ${dictionaryPath}`;
 }
 
@@ -72,6 +75,9 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
     if (cfg.tagDictionary === 'Tag-Dictionary.json') delete settings.tagDictionary;
     if (cfg.categoryDictionary!.endsWith('.md')) delete settings.categoryDictionary;
   }
+  // A new vault goes on with the dictionary that the user chose in the plugin.
+  const chosen = pluginDictionary(root);
+  if (layout === 'plain' && chosen !== null && !hasEntries(TOW_DEFAULTS.tagDictionary!, textAt(root, TOW_DEFAULTS.tagDictionary!))) settings.tagDictionary = chosen;
   const { kind, ...rest } = settings, now = loadConfig({ kind, ...rest }, TOW_DEFAULTS);
   if (now.tagDictionary === now.categoryDictionary) throw new ConfigError(`the settings use ${now.tagDictionary} for two things`);
   const starter = (name: string) => readFileSync(join(plugin, 'scripts', 'starters', name), 'utf8');
@@ -81,9 +87,9 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   const list = cfg.categoryDictionary!.endsWith('.md') ? cfg.categoryDictionary! : 'Category-Dictionary.md';
   for (const [key, first] of [['tagDictionary', 'Tag-Dictionary.json'], ['categoryDictionary', list]] as const) {
     const path = now[key]!;
-    if (layout === 'dot' || path !== TOW_DEFAULTS[key] || !isFile(join(root, first))) continue;
-    // Once the vault has the new one with entries, the old one is not read any more.
-    if (layout !== 'legacy' && hasEntries(path, textAt(root, path))) continue;
+    if (path !== TOW_DEFAULTS[key] || !isFile(join(root, first))) continue;
+    // Once the vault has a newer one with entries, this one is not read any more.
+    if (layout !== 'legacy' && (files.has(path) || hasEntries(path, textAt(root, path)))) continue;
     const text = textIn(root, first);
     if (hasEntries(first, text)) files.set(path, { text: first.endsWith('.md') ? serialize(categoriesIn(text) as RawDictionary) : text, from: first });
   }
@@ -99,10 +105,11 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
     addRules(root, files, 'Tag-Dictionary.md', 'tow/tags.md');
     addRules(root, files, list, 'tow/categories.md');
   }
-  stopIfHidden(root, files, now);
+  stopIfHidden(root, files, now, old ?? 'tow/config.json', raw, chosen);
   if (now.scope === 'para' || dictionaries) for (const key of ['tagDictionary', 'categoryDictionary']) add(now[key]!, { text: serialize({}) });
-  const used = new Set([...files.values()].flatMap(({ from }) => from ?? [])), inUse = Object.values(now).map(path => normalize(path));
-  const left = olderFiles(root).filter(path => !used.has(path) && path !== old && !inUse.includes(normalize(path)));
+  const used = new Set([...files.values()].flatMap(({ from }) => from ?? []));
+  const left = [...olderFiles(root), ...['tow/tag-dictionary.json', 'tow/category-dictionary.json'].filter(path => !files.has(path) && hasEntries(path, textAt(root, path)))]
+    .filter(path => !used.has(path) && path !== old && !Object.values(now).some(other => isSame(root, path, other)));
   // Last, because the folder counts as set up from then on.
   if (layout !== 'tow') files.set('tow/config.json', { text: Object.keys(rest).length ? `${JSON.stringify({ kind, ...rest }, null, 2)}\n` : '{"kind": "vault"}\n', ...old !== null && isFile(join(root, old)) ? { from: old } : {} });
   if (older && scope === undefined && raw.scope === undefined && !vaultScope(root, now).length) {
@@ -119,7 +126,9 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   if (layout === 'plain' && isFile(join(root, 'Tag-Dictionary.json')) && !olderFiles(root).includes('Tag-Dictionary.json')) console.error('tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one');
 
   const missing = folders.filter(path => !isFolderAt(root, path)), would = apply ? '' : 'would ';
-  if (left.length) console.log(`TOW does not read these older files: ${left.join(', ')}. Look whether they hold something you need before you delete them.`);
+  if (left.length) console.log(`TOW does not read these files: ${left.join(', ')}. Look whether they hold something you need before you delete them.`);
+  const other = chosen !== null && !isSame(root, chosen, now.tagDictionary!) ? chosen : null;
+  if (other !== null) console.log(`The Tag Ontology plugin uses another dictionary, ${other}: choose ${now.tagDictionary} in its settings, or name that one as "tagDictionary" in tow/config.json.`);
   if (!missing.length && !files.size) { console.log('nothing to create'); return 0; }
   for (const path of missing) {
     if (apply) mkdirSync(join(root, path), { recursive: true });
@@ -128,7 +137,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   for (const [path, { text, from, there }] of files) {
     if (apply) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
-      if (there) replaceFile(join(root, path), text); else createFile(join(root, path), text);
+      if (there) replaceFile(real(join(root, path)), text); else createFile(join(root, path), text);
     }
     console.log(there === 'add' ? `${would}add${apply ? 'ed' : ''} the text of ${from} to ${path}` : there ? `${would}fill${apply ? 'ed' : ''} ${path}, which had no entries, from ${from}` : `${would}create${apply ? 'd' : ''} ${path}${from === undefined ? '' : ` from ${from}`}`);
   }
@@ -155,7 +164,7 @@ const hasEntries = (path: string, text: string): boolean =>
 // The files of an older TOW or plugin. A project's .tow/ is its own, also in a folder that becomes a vault.
 const olderNames = (root: string): string[] => ['tow.json', 'Tag-Dictionary.json', 'Tag-Dictionary.md', 'Category-Dictionary.md',
   ...isProject(root) || !isFolderAt(root, '.tow') ? [] : (readdirSync(join(root, '.tow'), { recursive: true, withFileTypes: true }))
-    .filter(entry => !entry.isDirectory()).map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')).sort()];
+    .filter(entry => !entry.isDirectory() && !entry.name.startsWith('.')).map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')).sort()];
 
 // Those that are there, also when they can't be read. An empty dictionary is the plugin's first one.
 const olderFiles = (root: string): string[] => olderNames(root).filter(path => {
@@ -163,15 +172,32 @@ const olderFiles = (root: string): string[] => olderNames(root).filter(path => {
   try { return path.endsWith('.md') || hasEntries(path, readFileSync(join(root, path), 'utf8')); } catch { return true; }
 });
 
+// The dictionary that the user chose in the plugin's settings, when it is in the vault and has entries.
+function pluginDictionary(root: string): string | null {
+  let path: string | null;
+  try { path = pluginPath(root); } catch { return null; }
+  if (path === null || isAbsolute(path) || !path.endsWith('.json') || !isInside(realTarget(join(root, path)), root)) return null;
+  return hasEntries(path, textAt(root, path)) ? normalize(path).split(sep).join('/') : null;
+}
+
+// Also by another spelling, or through a link.
+function isSame(root: string, a: string, b: string): boolean {
+  const [one, two] = [a, b].map(path => statSync(join(root, path), { throwIfNoEntry: false }));
+  return normalize(a) === normalize(b) || one !== undefined && two !== undefined && one.ino === two.ino && one.dev === two.dev;
+}
+
 // TOW must not go on with an empty or missing dictionary while the user has one with entries somewhere else.
-function stopIfHidden(root: string, files: Map<string, File>, now: Config): void {
-  const text = (path: string): string => files.get(path)?.text.toString() ?? textAt(root, path);
+function stopIfHidden(root: string, files: Map<string, File>, now: Config, config: string, raw: Json, chosen: string | null): void {
   for (const [key, name] of [['tagDictionary', 'tag-dictionary.json'], ['categoryDictionary', 'category-dictionary.json']] as const) {
     const path = now[key]!;
-    if (hasEntries(path, text(path))) continue;
-    const known = [`tow/${name}`, ...olderNames(root).filter(item => item.toLowerCase().endsWith(name)), ...key === 'categoryDictionary' ? ['Category-Dictionary.md'] : []];
-    const full = known.find(item => normalize(item) !== normalize(path) && hasEntries(item, text(item)));
-    if (full !== undefined) throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; copy that one to ${path}, or correct the settings, then run this again`);
+    if (hasEntries(path, files.get(path)?.text.toString() ?? textAt(root, path))) continue;
+    const known = [`tow/${name}`, ...olderNames(root).filter(item => item.toLowerCase().endsWith(name)), ...key === 'categoryDictionary' ? ['Category-Dictionary.md'] : chosen === null ? [] : [chosen]];
+    const full = known.find(item => !isSame(root, item, path) && hasEntries(item, textAt(root, item)));
+    if (full === undefined) continue;
+    const set = typeof raw[key] === 'string', copy = `copy ${full} to ${path}`;
+    const fix = full.endsWith('.md') ? `remove "${key}" from ${config}, and TOW makes its dictionary from ${full}`
+      : path.endsWith('.md') ? `write "${key}": "${full}" in ${config}` : set ? `correct "${key}" in ${config}, or ${copy}` : copy;
+    throw new ConfigError(`TOW would use ${path}, which has no entries, and ${full} has some; ${fix}, then run this again`);
   }
 }
 
@@ -183,7 +209,8 @@ function copyDotFolder(root: string, settings: Json, files: Map<string, File>): 
       const path = `${folder}/${entry.name}`;
       if (entry.isDirectory()) visit(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
-      else if (path !== '.tow/config.json') {
+      // A dictionary without entries has nothing to copy.
+      else if (path !== '.tow/config.json' && !(path.endsWith('.json') && !hasEntries(path, textIn(root, path)))) {
         if (/\.(md|json)$/.test(path)) textIn(root, path);
         files.set(path.slice(1), { text: readFileSync(join(root, path)), from: path });
       }
