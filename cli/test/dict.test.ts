@@ -215,7 +215,7 @@ test('a dictionary that is saved while the notes are written is not overwritten'
   fs.ftruncateSync = (...args) => { real(...args); if (!saved) { saved = true; write(vault, { 'tow/tag-dictionary.json': mine }); } };
   syncBuiltinESMExports();
   try {
-    assert.throws(() => dict(targetOf('vault', vault, { root: vault, layout: 'tow', source: '--root' }, null), vault, { command: 'rename', words: ['rag', 'gg'], changes: [], alias: true, apply: true }), /the dictionary changed while this ran/);
+    assert.throws(() => dict(targetOf('vault', vault, { root: vault, layout: 'tow', source: 'root' }, null), vault, { command: 'rename', words: ['rag', 'gg'], changes: [], alias: true, apply: true }), /the dictionary changed while this ran/);
   } finally {
     fs.ftruncateSync = real;
     syncBuiltinESMExports();

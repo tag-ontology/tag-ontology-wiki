@@ -1,17 +1,17 @@
 // `tow check`: what doesn't fit the dictionaries. It reads and reports; it changes nothing.
 import { existsSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join } from 'node:path';
 import { isWellFormed, usage, validate, type Issue, type RawDictionary } from 'tag-ontology';
-import { PathError, readDictionary, readNotes } from 'tag-ontology/vault';
+import { PathError, readDictionary, readNotes, settingsFile } from 'tag-ontology/vault';
 import { projectTags, readCategories } from './dictionaries.ts';
 import { changedInVault } from './dict.ts';
 import { GIT_UNAVAILABLE, plainFiles, vaultFiles, vaultScope } from './files.ts';
 import { itemsOf } from './note.ts';
-import { ConfigError, configFile, isFolder, readConfig, real, type Project, type Vault } from './places.ts';
+import { ConfigError, isFolder, pathFrom, readConfig, type Project, type Vault } from './places.ts';
 import { projectFindings } from './projects.ts';
 import { oneLine } from './text.ts';
 
-export const scopeFix = ({ layout }: Vault): string => layout === 'tow' ? `set "scope": "vault" in ${configFile(layout)}` : 'preview tow init --scope vault';
+export const scopeFix = ({ layout }: Vault): string => layout === 'tow' ? `set "scope": "vault" in ${settingsFile(layout)!}` : 'preview tow init --scope vault';
 
 export function checkProject(project: Project, vault: RawDictionary | null): number {
   const { renamed, differ } = vault ? changedInVault(vault, projectTags(project)) : { renamed: [], differ: [] };
@@ -30,7 +30,7 @@ export function checkVault(vault: Vault, cwd: string, given: string[], json: boo
   }
   const paths = vaultFiles(vault.root, cfg);
   if (paths === null && !given.length) throw new ConfigError(GIT_UNAVAILABLE);
-  const wanted = given.map(path => relative(vault.root, resolve(real(cwd), path)).split(sep).join('/'));
+  const wanted = given.map(path => pathFrom(vault.root, cwd, path));
   // A folder means the notes of the search scope below it; a note is read because it was named.
   const chosen = !given.length ? paths! : wanted.flatMap(path => {
     if (path.startsWith('..')) throw new ConfigError(`${path} is outside the vault`);

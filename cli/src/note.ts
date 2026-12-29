@@ -1,8 +1,8 @@
 // Changes one frontmatter property of a note and nothing else. The text around the property is copied as it is, and the
 // result is read back and compared before anything is saved: the body, the other properties and the new value.
-import { closeSync, ftruncateSync, lstatSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readFrontmatter } from 'tag-ontology/vault';
+import { noteWrite, readFrontmatter } from 'tag-ontology/vault';
 import { isAlias, isMap, isScalar, isSeq, parse, parseDocument, stringify, visit, type Node, type Scalar } from 'yaml';
 import { ConfigError } from './places.ts';
 
@@ -157,25 +157,4 @@ export function readNote(root: string, path: string): NoteFile {
   }
 }
 
-// Written in place, not through a new file: Obsidian shows and sorts by the date that a file was made.
-export function writeNote({ path, file, bytes }: NoteFile, text: string): void {
-  const next = Buffer.from(text), handle = openSync(file, 'r+');
-  const put = (content: Buffer) => {
-    for (let at = 0; at < content.length;) at += writeSync(handle, content, at, content.length - at, at);
-    ftruncateSync(handle, content.length);
-  };
-  const now = () => readFileSync(file);
-  try {
-    if (!now().equals(bytes)) throw new ConfigError(`${path} changed while this ran; nothing was written to it, run the command again`);
-    try {
-      put(next);
-    } catch (error) {
-      put(bytes);
-      throw error;
-    }
-    // Something else saved the note in the same moment. What it wrote is the user's, so it stays.
-    if (!now().equals(next)) throw new ConfigError(`${path} was saved by another program while this wrote to it; look at the note, then run the command again`);
-  } finally {
-    closeSync(handle);
-  }
-}
+export const writeNote = ({ file, bytes }: NoteFile, text: string): void => { noteWrite(file, bytes, text).save(); };

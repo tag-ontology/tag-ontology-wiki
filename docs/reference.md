@@ -50,7 +50,7 @@ your Obsidian vault & coding projects
 - **`tow`:** `scripts/tow.js`, one file for Node.js 22.18+. `tow help` lists the commands and `tow help <command>` its options.
 - **Registration:** `tow install --apply` puts a small launcher in `~/.local/bin` (`tow`, on Windows also `tow.cmd`). It runs the newest TOW plugin of Claude Code, Codex or Antigravity. `TOW_HOME=<folder>` makes it run another copy of TOW. `tow uninstall --apply` removes it.
 - **Agents:** `tow install` and `tow update` run each agent's official plugin commands and show them first; `--agents claude,codex,antigravity` or `none` chooses.
-- **Core:** `tag-ontology` 0.8.0 is inside the plugin.
+- **Core:** `tag-ontology` 0.9.1 is inside the plugin.
 
 ## Key Files & Storage Locations
 

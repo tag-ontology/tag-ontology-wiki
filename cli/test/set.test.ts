@@ -132,7 +132,7 @@ test('a note that changed meanwhile is not written', context => {
   note('---\ntags: [rag]\n---\nold\n');
   const seen = readNote(vault, 'a.md');
   note('---\ntags: [rag]\n---\nsomeone typed\n');
-  assert.throws(() => writeNote(seen, setProperty(seen.text, 'tags', [])), /changed while this ran/);
+  assert.throws(() => writeNote(seen, setProperty(seen.text, 'tags', [])), /was changed by another program/);
   assert.equal(read(), '---\ntags: [rag]\n---\nsomeone typed\n');
 });
 
@@ -143,7 +143,7 @@ test('what another program saves in the same moment stays', context => {
   fs.ftruncateSync = (...args) => { real(...args); fs.writeFileSync(join(vault, 'a.md'), 'the user typed this\n'); };
   syncBuiltinESMExports();
   try {
-    assert.throws(() => writeNote(seen, setProperty(seen.text, 'tags', [])), /saved by another program/);
+    assert.throws(() => writeNote(seen, setProperty(seen.text, 'tags', [])), /was changed by another program/);
   } finally {
     fs.ftruncateSync = real;
     syncBuiltinESMExports();

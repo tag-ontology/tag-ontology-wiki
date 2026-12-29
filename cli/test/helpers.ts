@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -38,3 +38,6 @@ export function place(context: TestContext) {
   };
   return { at, home, env, node, tow: (cwd: string, args: string[], more?: NodeJS.ProcessEnv) => node(TOW, cwd, args, more) };
 }
+
+// The names in a folder, without the ._ files that macOS adds on a USB disk.
+export const namesIn = (folder: string): string[] => readdirSync(folder).filter(name => !name.startsWith('._')).sort();

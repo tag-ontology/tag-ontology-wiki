@@ -1,11 +1,11 @@
 // `tow set`: changes chosen frontmatter values of vault notes, and the tags of project documents in .tow/.
-import { join, relative, resolve, sep } from 'node:path';
+import { join } from 'node:path';
 import type { RawDictionary } from 'tag-ontology';
 import { readFrontmatter } from 'tag-ontology/vault';
-import { DOCUMENTS, freeTag, joinTags, knownCategory, knownTag, projectTags, readCategories, vaultTags } from './dictionaries.ts';
+import { DOCUMENTS, freeTag, joinTags, knownCategory, knownTag, projectTags, readCategories, readEntries, vaultTags } from './dictionaries.ts';
 import { itemsOf, propertyOf, readNote, setProperty, writeNote, type Items, type NoteFile } from './note.ts';
 import { tagDocuments } from './projects.ts';
-import { ConfigError, isInside, readConfig, readObject, real, requireProject, type Project, type Vault } from './places.ts';
+import { ConfigError, isInside, pathFrom, readConfig, realPlace, requireProject, type Project, type Vault } from './places.ts';
 
 export interface Change { kind: 'add' | 'remove' | 'set'; name: string; value?: string }
 
@@ -62,7 +62,7 @@ function edit(note: NoteFile, changes: Change[], rules: Rules): { text: string; 
 }
 
 export function requireInside(vault: Vault, cwd: string, command: string): void {
-  if (!isInside(real(cwd), vault.root)) throw new ConfigError(`${command} changes the vault; run it inside ${vault.root}`);
+  if (!isInside(vault.root, cwd)) throw new ConfigError(`${command} changes the vault; run it inside ${vault.root}`);
 }
 
 export function rulesOf(vault: Vault): Rules & { unchecked: string[] } {
@@ -78,12 +78,12 @@ export function setInVault(vault: Vault, cwd: string, paths: string[], changes: 
   requireInside(vault, cwd, 'set');
   const rules = rulesOf(vault);
   // Every note is worked out before the first is written, so a refused one leaves all of them as they were.
-  const wanted = new Map(paths.map(given => [relative(vault.root, resolve(real(cwd), given)).split(sep).join('/'), given]));
+  const wanted = new Map(paths.map(given => [pathFrom(vault.root, cwd, given), given]));
   const plans = [...wanted].map(([path, given]) => {
     if (path.startsWith('..') || !path.endsWith('.md') || path.split('/').some(part => part.startsWith('.')) || path.startsWith('tow/')) {
       throw new ConfigError(`${given} is not a note of the vault`);
     }
-    if (real(join(vault.root, path)) !== join(vault.root, path)) throw new ConfigError(`${path} is or goes through a link`);
+    if (realPlace(join(vault.root, path)) !== join(vault.root, path)) throw new ConfigError(`${path} is or goes through a link`);
     const note = readNote(vault.root, path);
     return { note, ...edit(note, changes, rules) };
   });
@@ -103,10 +103,10 @@ export function setInProject(project: Project, vault: RawDictionary | null, cwd:
     throw new ConfigError('project documents are not edited: only their tags change, in .tow/, with --add tags=… and --remove tags=…');
   }
   const known = joinTags(vault ?? {}, projectTags(project));
-  const now = Object.assign({}, ...DOCUMENTS.map(name => readObject(join(project.home, name), true))) as Record<string, { tags?: string[] }>;
+  const now = Object.assign({}, ...DOCUMENTS.map(name => readEntries(project, name))) as Record<string, { tags?: string[] }>;
   const documents: Record<string, string[]> = {};
   for (const given of paths) {
-    const path = relative(project.root, resolve(real(cwd), given)).split(sep).join('/');
+    const path = pathFrom(project.root, cwd, given);
     let tags = [...now[path]?.tags ?? []];
     for (const { kind, value } of changes) {
       const wanted = kind === 'remove' ? value!.replace(/^#/, '') : knownTag(known, value!);
