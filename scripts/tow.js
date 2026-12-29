@@ -1,5 +1,5 @@
 // Built from cli/ by `npm run build`; do not edit. Tag Ontology Wiki (TOW), Apache-2.0: see LICENSE and NOTICE.
-// Contains tag-ontology 0.8.0 (Apache-2.0, Copyright 2026 NamhyeonKo) and yaml 2.9.1:
+// Contains tag-ontology 0.9.0 (Apache-2.0, Copyright 2026 NamhyeonKo) and yaml 2.9.1:
 // Copyright Eemeli Aro <eemeli@gmail.com>
 //
 // Permission to use, copy, modify, and/or distribute this software for any purpose
@@ -16571,6 +16571,26 @@ function userVault(home) {
   }
   return raw.vault;
 }
+function readProjectSettings(root) {
+  const file = join5(root, ".tow", "config.json");
+  let raw;
+  try {
+    raw = JSON.parse(readText(file));
+  } catch (error) {
+    if (isMissing(error))
+      return null;
+    throw new SettingsError(`can't read ${file}: ${messageOf(error)}`, { cause: error });
+  }
+  if (!isRecord(raw))
+    throw new SettingsError(`${file} must hold a JSON object`);
+  if (raw.kind !== "project")
+    throw new SettingsError(`${file}: expected kind "project"`);
+  const { docs = [], exclude = [] } = raw;
+  if (!isStringList(docs) || !isStringList(exclude))
+    throw new SettingsError("project config docs and exclude must be lists of strings");
+  return { docs: docs.map((doc) => plainPath(root, doc)), exclude: [...exclude] };
+}
+var inDocs = (path, docs) => !docs.length || docs.map((doc) => doc.replace(/\/+$/, "")).some((doc) => path === doc || path.startsWith(`${doc}/`));
 
 // src/agents.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
@@ -17194,7 +17214,6 @@ function plainFiles(root, paths) {
   }
   return { files, closed };
 }
-var strings = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
 function globs(patterns) {
   const known = { "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]" };
   const rules = patterns.flatMap((pattern) => [pattern, pattern.normalize("NFC")]).map((pattern) => new RegExp(`^${pattern.replace(/^\.\//, "").replace(/\/+$/, "").replace(/\*\*\/|\*\*|[\\^$.*+?()[\]{}|]/g, (sign) => known[sign] ?? `\\${sign}`)}$`, "u"));
@@ -17202,10 +17221,8 @@ function globs(patterns) {
 }
 function projectFiles(project) {
   requireProject(project);
-  const { docs = [], exclude = [] } = readObject(join9(project.home, ".tow", "config.json"));
-  if (!strings(docs) || !strings(exclude)) throw new ConfigError("project config docs and exclude must be lists of strings");
-  const excluded = globs(exclude), scope = docs.map((doc) => plainPath(project.root, doc.replace(/\/+$/, "")));
-  const files = walk(project.root, (path) => !excluded(path)).filter((path) => !excluded(path) && (!scope.length || scope.some((doc) => path === doc || path.startsWith(`${doc}/`)))).sort(byCodeUnit2);
+  const { docs, exclude } = readProjectSettings(project.home), excluded = globs(exclude), scope = docs.map((doc) => plainPath(project.root, doc));
+  const files = walk(project.root, (path) => !excluded(path)).filter((path) => !excluded(path) && inDocs(path, scope)).sort(byCodeUnit2);
   if (gitTop(project.root) === null) return { tracked: [], other: files };
   const tracked = git(project.root, "ls-files", "-z");
   if (!tracked?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(tracked)}`);

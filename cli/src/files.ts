@@ -1,8 +1,8 @@
 // Which documents a search may read: the vault's scope, the project's scope, and what Git ignores.
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { PARA, plainName, plainPath } from 'tag-ontology/vault';
-import { ConfigError, git, isFolder, readObject, realPlace, requireProject, type Config, type GitResult, type Project } from './places.ts';
+import { inDocs, PARA, plainName, plainPath, readProjectSettings } from 'tag-ontology/vault';
+import { ConfigError, git, isFolder, realPlace, requireProject, type Config, type GitResult, type Project } from './places.ts';
 
 export const GIT_UNAVAILABLE =
   "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched";
@@ -72,8 +72,6 @@ export function plainFiles(root: string, paths: readonly string[]): { files: str
   return { files, closed };
 }
 
-const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
-
 function globs(patterns: readonly string[]): (path: string) => boolean {
   const known: Record<string, string> = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' };
   // What is left out can be private, so either form of its name leaves it out.
@@ -87,11 +85,9 @@ export interface ProjectFiles { tracked: string[]; other: string[] }
 // The project's documents, apart by whether they are in Git. Nothing is opened.
 export function projectFiles(project: Project): ProjectFiles {
   requireProject(project);
-  const { docs = [], exclude = [] } = readObject(join(project.home, '.tow', 'config.json'));
-  if (!strings(docs) || !strings(exclude)) throw new ConfigError('project config docs and exclude must be lists of strings');
-  const excluded = globs(exclude), scope = docs.map(doc => plainPath(project.root, doc.replace(/\/+$/, '')));
+  const { docs, exclude } = readProjectSettings(project.home)!, excluded = globs(exclude), scope = docs.map(doc => plainPath(project.root, doc));
   const files = walk(project.root, path => !excluded(path))
-    .filter(path => !excluded(path) && (!scope.length || scope.some(doc => path === doc || path.startsWith(`${doc}/`))))
+    .filter(path => !excluded(path) && inDocs(path, scope))
     .sort(byCodeUnit);
   if (gitTop(project.root) === null) return { tracked: [], other: files };
   const tracked = git(project.root, 'ls-files', '-z');
