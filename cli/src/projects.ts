@@ -4,10 +4,10 @@ import { lstatSync, mkdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { serialize, validate, type RawDictionary } from 'tag-ontology';
-import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags } from './dictionaries.ts';
+import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags, readEntries } from './dictionaries.ts';
 import { createFile, hasFile, isStoredPath, replaceFile, vaultLayout } from 'tag-ontology/vault';
 import { gitTop, isIgnored, trackedFiles, visibleNotes } from './files.ts';
-import { ConfigError, isFile, isInside, isSamePlace, messageOf, readObject, readText, requireProject, type Project, type Vault } from './places.ts';
+import { ConfigError, isFile, isInside, isSamePlace, messageOf, readText, requireProject, type Project, type Vault } from './places.ts';
 
 export type Mode = 'local' | 'shared';
 
@@ -76,7 +76,6 @@ function digest(root: string, path: string): string {
 
 const isDocument = (root: string, path: string): boolean => path.endsWith('.md') && isStoredPath(path) && isInside(root, join(root, path));
 
-type Entries = Record<string, { tags?: unknown; sha256?: unknown }>;
 const tagsOf = (entry: { tags?: unknown } | undefined): string[] => Array.isArray(entry?.tags) ? entry.tags.filter(tag => typeof tag === 'string') : [];
 const shownName = (name: string): string => name.replaceAll('\\', '/');
 
@@ -85,7 +84,7 @@ const shownName = (name: string): string => name.replaceAll('\\', '/');
 export function tagDocuments(project: Project, vault: RawDictionary | null, documents: Record<string, string[]>, apply: boolean): number {
   requireProject(project);
   const { root, home } = project, own = projectTags(project), shared = isShared(home);
-  const old = DOCUMENTS.map(name => readObject(join(home, name), true) as Entries), next = old.map(entries => ({ ...entries }));
+  const old = DOCUMENTS.map(name => readEntries(project, name)), next = old.map(entries => ({ ...entries }));
   for (const [path, tags] of Object.entries(documents)) {
     if (!isDocument(root, path)) throw new ConfigError(`${path} is not a .md document of the project`);
     const unknown = tags.find(tag => !Object.hasOwn(own, tag) && !Object.hasOwn(vault ?? {}, tag));
@@ -136,7 +135,7 @@ export function projectFindings(project: Project, vault: RawDictionary | null): 
   const { root, home } = project, own = projectTags(project), shared = isShared(home);
   const reports: { path: string; findings: string[]; lost?: string }[] = [];
   for (const [index, name] of DOCUMENTS.entries()) {
-    for (const [path, entry] of Object.entries(readObject(join(home, name), true) as Entries)) {
+    for (const [path, entry] of Object.entries(readEntries(project, name))) {
       if (typeof entry?.sha256 !== 'string' || !isDocument(root, path)) continue;
       const exists = hasFile(root, path), findings: string[] = [];
       if (shared && index === 0 && exists && !trackedFiles(root, path).length) findings.push(`local-entry-in-shared ${path}`);

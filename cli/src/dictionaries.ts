@@ -1,11 +1,22 @@
 // The tag and category dictionaries of the vault and of a project, and the names they know.
 import { join } from 'node:path';
 import { isWellFormed, similar, tagNameError, validate, type RawDictionary, type RawEntry } from 'tag-ontology';
-import { readDictionary } from 'tag-ontology/vault';
+import { plainPath, readDictionary } from 'tag-ontology/vault';
 import { ConfigError, isFile, messageOf, readObject, readText, type Config, type Project, type Vault } from './places.ts';
 
 export const PROJECT_DICTIONARY = join('.tow', 'tag-dictionary.json');
 export const DOCUMENTS = [join('.tow', 'documents.json'), join('.tow', 'documents.local.json')];
+
+export type Entries = Record<string, { tags?: string[]; sha256?: unknown }>;
+// The tags of documents in one of the DOCUMENTS files, by the paths that the documents have now.
+export function readEntries({ root, home }: Project, name: string): Entries {
+  const entries: Entries = {};
+  for (const [key, entry] of Object.entries(readObject(join(home, name), true) as Entries)) {
+    const path = plainPath(root, key);
+    entries[path] = Object.hasOwn(entries, path) ? { ...entry, tags: [...new Set([...entries[path]!.tags ?? [], ...entry.tags ?? []])] } : entry;
+  }
+  return entries;
+}
 
 // null when there is no dictionary: tags are then free. One with errors is refused, so that nothing is judged by it.
 export function readTags(file: string): RawDictionary | null {

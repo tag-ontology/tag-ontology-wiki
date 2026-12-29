@@ -99,6 +99,22 @@ test('tagging adds what the tags need from the vault, and no document is written
   assert.match(ok(['set', 'a.md', '--remove', 'tags=rag', '--apply']), /removed a\.md from/);
 });
 
+test('a Korean name is one document, in either form', context => {
+  const { project, ok, json } = setUp(context), loose = (text: string) => text.normalize('NFD');
+  write(project, { '.tow/config.json': { kind: 'project', docs: [loose('docs')], exclude: [loose('개인')] }, '개인/x.md': 'x', 'docs/개인.md': 'x', '.tow/documents.json': { [loose('docs/한글.md')]: { tags: ['ai'], sha256: 'x' } } });
+  if (!existsSync(join(project, loose('docs/한글.md')))) { context.skip('two names are two files on this disk'); return; }
+  assert.equal(ok(['project', 'files']), 'tracked docs/한글.md\nuntracked docs/개인.md\n');
+  ok(['set', loose('docs/한글.md'), '--add', 'tags=llm', '--apply']);
+  assert.deepEqual(Object.entries(json('documents.json')).map(([path, { tags }]) => [path, tags]), [['docs/한글.md', ['ai', 'llm']]]);
+  ok(['set', 'docs/한글.md', '--remove', 'tags=ai', '--remove', 'tags=llm', '--apply']);
+  assert.deepEqual(json('documents.json'), {});
+  // Git can hold the other form, from a system that writes it.
+  git(project, 'rm', '-q', '--cached', 'docs/한글.md');
+  git(project, '-c', 'core.precomposeunicode=false', 'update-index', '--add', '--cacheinfo', `100644,${git(project, 'hash-object', '-w', 'a.md').trim()},${loose('docs/한글.md')}`);
+  git(project, 'config', 'core.precomposeunicode', 'false');
+  assert.equal(ok(['project', 'files']), 'tracked docs/한글.md\nuntracked docs/개인.md\n');
+});
+
 test('nothing is tagged by a dictionary that has errors', context => {
   const { project, no } = setUp(context);
   write(project, { '.tow/config.json': { kind: 'project' }, '.tow/tag-dictionary.json': { own: { description: 'o', broader: ['nowhere'] } } });

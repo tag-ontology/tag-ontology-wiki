@@ -2,10 +2,10 @@
 import { join } from 'node:path';
 import type { RawDictionary } from 'tag-ontology';
 import { readFrontmatter } from 'tag-ontology/vault';
-import { DOCUMENTS, freeTag, joinTags, knownCategory, knownTag, projectTags, readCategories, vaultTags } from './dictionaries.ts';
+import { DOCUMENTS, freeTag, joinTags, knownCategory, knownTag, projectTags, readCategories, readEntries, vaultTags } from './dictionaries.ts';
 import { itemsOf, propertyOf, readNote, setProperty, writeNote, type Items, type NoteFile } from './note.ts';
 import { tagDocuments } from './projects.ts';
-import { ConfigError, isInside, pathFrom, readConfig, readObject, realPlace, requireProject, type Project, type Vault } from './places.ts';
+import { ConfigError, isInside, pathFrom, readConfig, realPlace, requireProject, type Project, type Vault } from './places.ts';
 
 export interface Change { kind: 'add' | 'remove' | 'set'; name: string; value?: string }
 
@@ -103,7 +103,7 @@ export function setInProject(project: Project, vault: RawDictionary | null, cwd:
     throw new ConfigError('project documents are not edited: only their tags change, in .tow/, with --add tags=… and --remove tags=…');
   }
   const known = joinTags(vault ?? {}, projectTags(project));
-  const now = Object.assign({}, ...DOCUMENTS.map(name => readObject(join(project.home, name), true))) as Record<string, { tags?: string[] }>;
+  const now = Object.assign({}, ...DOCUMENTS.map(name => readEntries(project, name))) as Record<string, { tags?: string[] }>;
   const documents: Record<string, string[]> = {};
   for (const given of paths) {
     const path = pathFrom(project.root, cwd, given);

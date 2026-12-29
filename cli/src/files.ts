@@ -1,14 +1,15 @@
 // Which documents a search may read: the vault's scope, the project's scope, and what Git ignores.
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { PARA, plainName } from 'tag-ontology/vault';
+import { PARA, plainName, plainPath } from 'tag-ontology/vault';
 import { ConfigError, git, isFolder, readObject, realPlace, requireProject, type Config, type GitResult, type Project } from './places.ts';
 
 export const GIT_UNAVAILABLE =
   "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched";
 
 const byCodeUnit = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
-const names = (out: string): string[] => out.split('\0').filter(Boolean);
+// The paths that Git prints, in the form that the walk has too.
+const names = (root: string, out: string): string[] => out.split('\0').filter(Boolean).map(path => plainPath(root, path));
 const insideGit = (folder: string): boolean => existsSync(join(folder, '.git')) || dirname(folder) !== folder && insideGit(dirname(folder));
 
 export const vaultScope = (root: string, cfg: Config): string[] =>
@@ -44,7 +45,7 @@ export function vaultFiles(root: string, cfg: Config): string[] | null {
   const check = git(root, 'rev-parse', '--is-inside-work-tree');
   if (check?.ok && check.out.trim() === 'true') {
     const listed = git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...folders);
-    if (listed?.ok) return [...new Set(names(listed.out).filter(visible))].sort(byCodeUnit);
+    if (listed?.ok) return [...new Set(names(root, listed.out).filter(visible))].sort(byCodeUnit);
   }
   if (insideGit(root)) return null;
   return walk(root, path => path !== 'tow' && (!para || path.includes('/') || folders.includes(path))).filter(visible).sort(byCodeUnit);
@@ -73,9 +74,10 @@ const strings = (value: unknown): value is string[] => Array.isArray(value) && v
 
 function globs(patterns: readonly string[]): (path: string) => boolean {
   const known: Record<string, string> = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' };
-  const rules = patterns.map(pattern => new RegExp(`^${pattern.replace(/^\.\//, '').replace(/\/+$/, '')
+  // What is left out can be private, so either form of its name leaves it out.
+  const rules = patterns.flatMap(pattern => [pattern, pattern.normalize('NFC')]).map(pattern => new RegExp(`^${pattern.replace(/^\.\//, '').replace(/\/+$/, '')
     .replace(/\*\*\/|\*\*|[\\^$.*+?()[\]{}|]/g, sign => known[sign] ?? `\\${sign}`)}$`, 'u'));
-  return path => rules.some(rule => rule.test(path));
+  return path => rules.some(rule => rule.test(path) || rule.test(path.normalize('NFC')));
 }
 
 export interface ProjectFiles { tracked: string[]; other: string[] }
@@ -85,18 +87,18 @@ export function projectFiles(project: Project): ProjectFiles {
   requireProject(project);
   const { docs = [], exclude = [] } = readObject(join(project.home, '.tow', 'config.json'));
   if (!strings(docs) || !strings(exclude)) throw new ConfigError('project config docs and exclude must be lists of strings');
-  const excluded = globs(exclude), scope = docs.map(doc => doc.replace(/\/+$/, ''));
+  const excluded = globs(exclude), scope = docs.map(doc => plainPath(project.root, doc.replace(/\/+$/, '')));
   const files = walk(project.root, path => !excluded(path))
     .filter(path => !excluded(path) && (!scope.length || scope.some(doc => path === doc || path.startsWith(`${doc}/`))))
     .sort(byCodeUnit);
   if (gitTop(project.root) === null) return { tracked: [], other: files };
   const tracked = git(project.root, 'ls-files', '-z');
   if (!tracked?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(tracked)}`);
-  const known = new Set(names(tracked.out));
+  const known = new Set(names(project.root, tracked.out));
   // A nested repository's files belong to neither: Git names only its folder.
   const others = git(project.root, 'ls-files', '-z', '--others');
   if (!others?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(others)}`);
-  const loose = new Set(names(others.out));
+  const loose = new Set(names(project.root, others.out));
   return { tracked: files.filter(path => known.has(path)), other: files.filter(path => !known.has(path) && loose.has(path)) };
 }
 
@@ -117,9 +119,9 @@ export function isIgnored(root: string, path: string): boolean {
 
 export function trackedFiles(root: string, path: string): string[] {
   if (gitTop(root) === null) return [];
-  const result = git(root, '--literal-pathspecs', 'ls-files', '-z', '--', path);
+  const result = git(root, '--literal-pathspecs', 'ls-files', '-z', '--', path, path.normalize('NFD'));
   if (!result?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(result)}`);
-  return names(result.out);
+  return names(root, result.out);
 }
 
 // `tow project files`: names only, with their Git status, so that the user can choose what may be read.
@@ -127,7 +129,7 @@ export function listProject(project: Project): number {
   const { tracked, other } = projectFiles(project), inGit = gitTop(project.root) !== null;
   const listed = inGit ? git(project.root, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard') : null;
   if (inGit && !listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
-  const ignored = new Set(names(listed?.out ?? ''));
+  const ignored = new Set(names(project.root, listed?.out ?? ''));
   for (const path of tracked) console.log(`tracked ${path}`);
   for (const path of other) if (!ignored.has(path)) console.log(`untracked ${path}`);
   for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);

@@ -7277,7 +7277,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse4(src, reviver, options) {
+    function parse5(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7318,7 +7318,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse4;
+    exports.parse = parse5;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify2;
@@ -14607,7 +14607,7 @@ var require_public_api2 = __commonJS({
       }
       return doc;
     }
-    function parse4(src, reviver, options) {
+    function parse5(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -14648,7 +14648,7 @@ var require_public_api2 = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse4;
+    exports.parse = parse5;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify2;
@@ -14709,7 +14709,7 @@ var require_dist2 = __commonJS({
 
 // src/main.ts
 import { readFileSync as readFileSync11 } from "node:fs";
-import { dirname as dirname9, join as join17 } from "node:path";
+import { dirname as dirname9, join as join18 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -15924,23 +15924,296 @@ function readBody(body) {
 }
 
 // ../../tag-ontology/packages/tag-ontology/dist/vault/dictionary-file.js
-import { createHash, randomUUID } from "node:crypto";
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync as readFileSync2, statSync as statSync3 } from "node:fs";
+import { join as join3 } from "node:path";
+
+// ../../tag-ontology/packages/tag-ontology/dist/vault/write.js
+import { chmodSync, closeSync, ftruncateSync, openSync, readFileSync, renameSync, rmSync, statSync as statSync2, writeFileSync, writeSync } from "node:fs";
+import { basename as basename2, dirname as dirname2, join as join2 } from "node:path";
+
+// ../../tag-ontology/packages/tag-ontology/dist/vault/place.js
+import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, normalize, parse, relative, resolve, sep } from "node:path";
+var VaultError = class extends Error {
+};
+function realPlace(path) {
+  const full = resolve(path), split = (text2) => text2.split(process.platform === "win32" ? /[\\/]/ : "/").filter((part) => part && part !== ".");
+  let at = parse(full).root, links = 0;
+  const left = split(full.slice(at.length));
+  while (left.length) {
+    const part = left.shift(), next = join(at, part);
+    if (part === "..") {
+      at = dirname(at);
+      continue;
+    }
+    let target;
+    try {
+      target = readlinkSync(next);
+    } catch {
+    }
+    if (target === void 0) {
+      at = next;
+      continue;
+    }
+    if (++links > 100)
+      return full;
+    if (process.platform === "win32")
+      target = normalize(target);
+    if (isAbsolute(target)) {
+      at = parse(target).root;
+      target = target.slice(at.length);
+    }
+    left.unshift(...split(target));
+  }
+  const [found, wanted] = [idOf(at), idOf(full)];
+  if (wanted !== null && found !== wanted)
+    try {
+      return realpathSync.native(full);
+    } catch {
+    }
+  return at;
+}
+function idOf(path) {
+  try {
+    const { dev, ino } = statSync(path, { bigint: true });
+    return ino === 0n ? null : `${String(dev)}:${String(ino)}`;
+  } catch {
+    return null;
+  }
+}
+function isSamePlace(a, b) {
+  const [one, two] = [idOf(a), idOf(b)];
+  return one !== null && two !== null ? one === two : relative(realPlace(a), realPlace(b)) === "";
+}
+function pathWithin(root, path) {
+  const parts3 = [];
+  for (let at = realPlace(path); ; at = dirname(at)) {
+    if (isSamePlace(at, root))
+      return parts3.join("/");
+    if (dirname(at) === at)
+      return null;
+    parts3.unshift(basename(at));
+  }
+}
+var isInside = (root, path) => pathWithin(root, path) !== null;
+function linkBetween(root, path) {
+  let at = root;
+  for (const part of relative(root, path).split(sep)) {
+    at = join(at, part);
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink())
+      return posixPath(relative(root, at));
+  }
+  return null;
+}
+var shownPath = (root, path) => posixPath(relative(root, path));
+var LinkError = class extends VaultError {
+};
+function leadsOutMessage(root, files) {
+  const names2 = files.map((file) => shownPath(root, file)), links = [...new Set(files.map((file) => linkBetween(root, file) ?? shownPath(root, file)))];
+  const why = names2.join() === links.join() ? ", which is a link that leads" : `, because ${links.join(", ")} is a link that leads`;
+  return `Left as it is: ${names2.join(", ")}${why} out of this folder. Replace the link with a file or folder of its own.`;
+}
+function requireInside(root, folder2) {
+  for (let at = folder2; at !== root && dirname(at) !== at; at = dirname(at))
+    requireTarget(root, at);
+  if (!isInside(root, folder2))
+    throw new LinkError(`Nothing was written. ${leadsOutMessage(root, [folder2])}`);
+}
+function requireTarget(root, path) {
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() && !existsSync(path)) {
+    throw new LinkError(`Nothing was written: ${shownPath(root, path)} is a link to something that does not exist. Remove the link first.`);
+  }
+}
+var posixPath = (path) => path.split(sep).join("/");
+function plainName(folder2, name) {
+  const composed = name.normalize("NFC");
+  if (composed === name)
+    return name;
+  const id = idOf(join(folder2, name));
+  return id !== null && id === idOf(join(folder2, composed)) ? composed : name;
+}
+function plainPath(root, path) {
+  if (path === path.normalize("NFC"))
+    return path;
+  const parts3 = [];
+  for (const part of path.split("/"))
+    parts3.push(plainName(join(root, ...parts3), part));
+  return parts3.join("/");
+}
+function hasFile(root, path) {
+  let folder2 = root;
+  for (const part of path.split("/")) {
+    let entries;
+    try {
+      entries = readdirSync(folder2);
+    } catch {
+      return false;
+    }
+    if (!entries.includes(part) && !entries.some((entry) => entry.normalize("NFC") === part && plainName(folder2, entry) === part))
+      return false;
+    folder2 = join(folder2, part);
+  }
+  return statSync(folder2, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+var isStoredPath = (path) => path !== "" && !isAbsolute(path) && !/^[A-Za-z]:\//.test(path) && !path.includes("\\") && !path.split("/").some((part) => !part || part === "." || part === "..");
+
+// ../../tag-ontology/packages/tag-ontology/dist/vault/write.js
+function readText(file) {
+  const bytes2 = readFileSync(file);
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes2);
+  } catch {
+    throw new NotTextError(file);
+  }
+}
+var NotTextError = class extends VaultError {
+  file;
+  constructor(file) {
+    super(`${file} is not UTF-8 text; save it as UTF-8 first`);
+    this.file = file;
+  }
+};
+var ChangedError = class extends VaultError {
+  file;
+  constructor(file) {
+    super(`${file} was changed by another program; look at it, then try again`);
+    this.file = file;
+  }
+};
+var StuckError = class extends VaultError {
+  file;
+  constructor(file, cause) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.file = file;
+  }
+};
+var counter = 0;
+function replaceFile(file, content) {
+  const temporary = join2(dirname2(file), `.${basename2(file)}.${process.pid}-${counter++}.tmp`), mode = statSync2(file, { throwIfNoEntry: false })?.mode;
+  try {
+    writeFileSync(temporary, content, { flag: "wx", ...mode === void 0 ? {} : { mode } });
+    if (mode !== void 0)
+      chmodSync(temporary, mode);
+    renameSync(temporary, file);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+function createFile(file, content) {
+  const handle = openSync(file, "wx");
+  try {
+    writeFileSync(handle, content);
+  } catch (error) {
+    closeSync(handle);
+    rmSync(file, { force: true });
+    throw error;
+  }
+  closeSync(handle);
+}
+function overwrite(file, before, after) {
+  const handle = openSync(file, "r+");
+  const put2 = (content) => {
+    for (let at = 0; at < content.length; )
+      at += writeSync(handle, content, at, content.length - at, at);
+    ftruncateSync(handle, content.length);
+  };
+  const now = () => readFileSync(file);
+  try {
+    if (!now().equals(before))
+      throw new ChangedError(file);
+    try {
+      put2(after);
+    } catch (error) {
+      try {
+        put2(before);
+      } catch {
+        throw new StuckError(file, error);
+      }
+      throw error;
+    }
+    let found;
+    try {
+      found = now();
+    } catch {
+      put2(before);
+      throw new ChangedError(file);
+    }
+    if (!found.equals(after))
+      throw new ChangedError(file);
+  } finally {
+    closeSync(handle);
+  }
+}
+var bytes = (content) => typeof content === "string" ? Buffer.from(content) : Buffer.from(content);
+function noteWrite(file, before, after) {
+  const [old, next] = [bytes(before), bytes(after)];
+  return { file, save: () => {
+    overwrite(file, old, next);
+  }, undo: () => {
+    if (!readFileSync(file).equals(old))
+      overwrite(file, next, old);
+  } };
+}
+function fileWrite(file, before, after) {
+  const [old, next] = [bytes(before), bytes(after)];
+  const swap = (from, to) => {
+    if (!readFileSync(file).equals(from))
+      throw new ChangedError(file);
+    replaceFile(file, to);
+  };
+  return { file, save: () => {
+    swap(old, next);
+  }, undo: () => {
+    if (!readFileSync(file).equals(old))
+      swap(next, old);
+  } };
+}
+var WriteError = class extends VaultError {
+  file;
+  stuck;
+  constructor(file, stuck, cause) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.file = file;
+    this.stuck = stuck;
+  }
+};
+function writeAll(writes) {
+  const done = [];
+  for (const write of writes) {
+    try {
+      write.save();
+      done.push(write);
+    } catch (error) {
+      const stuck = done.reverse().filter((item) => {
+        try {
+          item.undo();
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      throw new WriteError(write.file, [...error instanceof StuckError ? [write.file] : [], ...stuck.map((item) => item.file)], error);
+    }
+  }
+}
+
+// ../../tag-ontology/packages/tag-ontology/dist/vault/dictionary-file.js
 var hashOf = (bytes2) => `sha256:${createHash("sha256").update(bytes2).digest("hex")}`;
 function findDictionary(root) {
   for (const location of DICTIONARY_LOCATIONS) {
-    const file = join(root, location);
+    const file = join3(root, location);
     try {
-      if (statSync(file).isFile())
+      if (statSync3(file).isFile())
         return file;
     } catch {
     }
   }
-  return join(root, DICTIONARY_LOCATIONS[0]);
+  return join3(root, DICTIONARY_LOCATIONS[0]);
 }
 function readDictionary(file) {
-  const bytes2 = readFileSync(file), hash = hashOf(bytes2);
+  const bytes2 = readFileSync2(file), hash = hashOf(bytes2);
   try {
     return { raw: JSON.parse(bytes2.toString("utf8")), hash, issues: [] };
   } catch (error) {
@@ -15950,14 +16223,7 @@ function readDictionary(file) {
 function writeDictionary(file, dict2, options) {
   const serialized = serialize(dict2);
   const text2 = options?.eol === "\r\n" ? serialized.replace(/\n/g, "\r\n") : serialized;
-  const temp = join(dirname(file), `.${basename(file)}.${randomUUID()}.tmp`);
-  try {
-    writeFileSync(temp, text2, { flag: "wx" });
-    renameSync(temp, file);
-  } catch (error) {
-    rmSync(temp, { force: true });
-    throw error;
-  }
+  replaceFile(file, text2);
   return hashOf(text2);
 }
 
@@ -15996,249 +16262,7 @@ function frontmatterTags(frontmatter) {
 // ../../tag-ontology/packages/tag-ontology/dist/vault/overlay.js
 import { existsSync as existsSync2, readFileSync as readFileSync3, readdirSync as readdirSync2 } from "node:fs";
 import { dirname as dirname3, isAbsolute as isAbsolute2, relative as relative2, resolve as resolve2, sep as sep2 } from "node:path";
-
-// ../../tag-ontology/packages/tag-ontology/dist/vault/place.js
-import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, statSync as statSync2 } from "node:fs";
-import { basename as basename2, dirname as dirname2, isAbsolute, join as join2, relative, resolve, sep } from "node:path";
-var VaultError = class extends Error {
-};
-function realPlace(path, links = 40) {
-  const full = resolve(path);
-  try {
-    return realpathSync(full);
-  } catch {
-  }
-  const folder2 = dirname2(full);
-  if (folder2 === full)
-    return full;
-  const at = join2(realPlace(folder2, links), basename2(full));
-  let target;
-  try {
-    target = readlinkSync(at);
-  } catch {
-    return at;
-  }
-  return links > 0 ? realPlace(resolve(dirname2(at), target), links - 1) : at;
-}
-function idOf(path) {
-  try {
-    const { dev, ino } = statSync2(path, { bigint: true });
-    return ino === 0n ? null : `${String(dev)}:${String(ino)}`;
-  } catch {
-    return null;
-  }
-}
-function isSamePlace(a, b) {
-  const [one, two] = [idOf(a), idOf(b)];
-  return one !== null && two !== null ? one === two : relative(realPlace(a), realPlace(b)) === "";
-}
-function pathWithin(root, path) {
-  const parts3 = [];
-  for (let at = realPlace(path); ; at = dirname2(at)) {
-    if (isSamePlace(at, root))
-      return parts3.join("/");
-    if (dirname2(at) === at)
-      return null;
-    parts3.unshift(basename2(at));
-  }
-}
-var isInside = (root, path) => pathWithin(root, path) !== null;
-function linkBetween(root, path) {
-  let at = root;
-  for (const part of relative(root, path).split(sep)) {
-    at = join2(at, part);
-    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink())
-      return posixPath(relative(root, at));
-  }
-  return null;
-}
-var shownPath = (root, path) => posixPath(relative(root, path));
-var LinkError = class extends VaultError {
-};
-function leadsOutMessage(root, files) {
-  const names2 = files.map((file) => shownPath(root, file)), links = [...new Set(files.map((file) => linkBetween(root, file) ?? shownPath(root, file)))];
-  const why = names2.join() === links.join() ? ", which is a link that leads" : `, because ${links.join(", ")} is a link that leads`;
-  return `Left as it is: ${names2.join(", ")}${why} out of this folder. Replace the link with a file or folder of its own.`;
-}
-function requireInside(root, folder2) {
-  for (let at = folder2; at !== root && dirname2(at) !== at; at = dirname2(at))
-    requireTarget(root, at);
-  if (!isInside(root, folder2))
-    throw new LinkError(`Nothing was written. ${leadsOutMessage(root, [folder2])}`);
-}
-function requireTarget(root, path) {
-  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() && !existsSync(path)) {
-    throw new LinkError(`Nothing was written: ${shownPath(root, path)} is a link to something that does not exist. Remove the link first.`);
-  }
-}
-var posixPath = (path) => path.split(sep).join("/");
-function plainName(folder2, name) {
-  const composed = name.normalize("NFC");
-  if (composed === name)
-    return name;
-  const id = idOf(join2(folder2, name));
-  return id !== null && id === idOf(join2(folder2, composed)) ? composed : name;
-}
-function plainPath(root, path) {
-  if (path === path.normalize("NFC"))
-    return path;
-  const parts3 = [];
-  for (const part of path.split("/"))
-    parts3.push(plainName(join2(root, ...parts3), part));
-  return parts3.join("/");
-}
-function hasFile(root, path) {
-  let folder2 = root;
-  for (const part of path.split("/")) {
-    let entries;
-    try {
-      entries = readdirSync(folder2);
-    } catch {
-      return false;
-    }
-    if (!entries.includes(part) && !entries.some((entry) => entry.normalize("NFC") === part && plainName(folder2, entry) === part))
-      return false;
-    folder2 = join2(folder2, part);
-  }
-  return statSync2(folder2, { throwIfNoEntry: false })?.isFile() ?? false;
-}
-var isStoredPath = (path) => path !== "" && !isAbsolute(path) && !/^[A-Za-z]:\//.test(path) && !path.includes("\\") && !path.split("/").some((part) => !part || part === "." || part === "..");
-
-// ../../tag-ontology/packages/tag-ontology/dist/vault/write.js
-import { closeSync, ftruncateSync, openSync, readFileSync as readFileSync2, renameSync as renameSync2, rmSync as rmSync2, statSync as statSync3, writeFileSync as writeFileSync2, writeSync } from "node:fs";
-function readText(file) {
-  const bytes2 = readFileSync2(file);
-  try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes2);
-  } catch {
-    throw new NotTextError(file);
-  }
-}
-var NotTextError = class extends VaultError {
-  file;
-  constructor(file) {
-    super(`${file} is not UTF-8 text; save it as UTF-8 first`);
-    this.file = file;
-  }
-};
-var ChangedError = class extends VaultError {
-  file;
-  constructor(file) {
-    super(`${file} was changed by another program; look at it, then try again`);
-    this.file = file;
-  }
-};
-var StuckError = class extends VaultError {
-  file;
-  constructor(file, cause) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
-    this.file = file;
-  }
-};
-var counter = 0;
-function replaceFile(file, content) {
-  const temporary = `${file}.${process.pid}-${counter++}.tmp`, mode = statSync3(file, { throwIfNoEntry: false })?.mode;
-  try {
-    writeFileSync2(temporary, content, { flag: "wx", ...mode === void 0 ? {} : { mode } });
-    renameSync2(temporary, file);
-  } catch (error) {
-    rmSync2(temporary, { force: true });
-    throw error;
-  }
-}
-function createFile(file, content) {
-  const handle = openSync(file, "wx");
-  try {
-    writeFileSync2(handle, content);
-  } catch (error) {
-    closeSync(handle);
-    rmSync2(file, { force: true });
-    throw error;
-  }
-  closeSync(handle);
-}
-function overwrite(file, before, after) {
-  const handle = openSync(file, "r+");
-  const put2 = (content) => {
-    for (let at = 0; at < content.length; )
-      at += writeSync(handle, content, at, content.length - at, at);
-    ftruncateSync(handle, content.length);
-  };
-  const now = () => readFileSync2(file);
-  try {
-    if (!now().equals(before))
-      throw new ChangedError(file);
-    try {
-      put2(after);
-    } catch (error) {
-      try {
-        put2(before);
-      } catch {
-        throw new StuckError(file, error);
-      }
-      throw error;
-    }
-    if (!now().equals(after))
-      throw new ChangedError(file);
-  } finally {
-    closeSync(handle);
-  }
-}
-var bytes = (content) => typeof content === "string" ? Buffer.from(content) : Buffer.from(content);
-function noteWrite(file, before, after) {
-  const [old, next] = [bytes(before), bytes(after)];
-  return { file, save: () => {
-    overwrite(file, old, next);
-  }, undo: () => {
-    if (!readFileSync2(file).equals(old))
-      overwrite(file, next, old);
-  } };
-}
-function fileWrite(file, before, after) {
-  const [old, next] = [bytes(before), bytes(after)];
-  const swap = (from, to) => {
-    if (!readFileSync2(file).equals(from))
-      throw new ChangedError(file);
-    replaceFile(file, to);
-  };
-  return { file, save: () => {
-    swap(old, next);
-  }, undo: () => {
-    if (!readFileSync2(file).equals(old))
-      swap(next, old);
-  } };
-}
-var WriteError = class extends VaultError {
-  file;
-  stuck;
-  constructor(file, stuck, cause) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
-    this.file = file;
-    this.stuck = stuck;
-  }
-};
-function writeAll(writes) {
-  const done = [];
-  for (const write of writes) {
-    try {
-      write.save();
-      done.push(write);
-    } catch (error) {
-      const stuck = done.reverse().filter((item) => {
-        try {
-          item.undo();
-          return false;
-        } catch {
-          return true;
-        }
-      });
-      throw new WriteError(write.file, [...error instanceof StuckError ? [write.file] : [], ...stuck.map((item) => item.file)], error);
-    }
-  }
-}
-
-// ../../tag-ontology/packages/tag-ontology/dist/vault/overlay.js
-var OverlayError = class extends Error {
+var OverlayError = class extends VaultError {
 };
 function readOverlay(root, files) {
   const overlay = /* @__PURE__ */ new Map();
@@ -16343,17 +16367,17 @@ function planOverlayRename(root, from, to, paths, files = OVERLAY_FILES) {
 
 // ../../tag-ontology/packages/tag-ontology/dist/vault/scan.js
 import { lstatSync as lstatSync2, readdirSync as readdirSync3, readFileSync as readFileSync4 } from "node:fs";
-import { isAbsolute as isAbsolute3, join as join3, relative as relative3, resolve as resolve3 } from "node:path";
+import { isAbsolute as isAbsolute3, join as join4, relative as relative3, resolve as resolve3 } from "node:path";
 var PathError = class extends Error {
 };
 function readNotes(root, options = {}) {
-  const patterns = (options.exclude ?? []).map(globToRegExp);
-  const matches = (path) => patterns.some((pattern) => pattern.test(path));
+  const patterns = [...new Set((options.exclude ?? []).flatMap((glob) => [glob, glob.normalize("NFC")]))].map(globToRegExp);
+  const matches = (path) => patterns.some((pattern) => pattern.test(path) || pattern.test(path.normalize("NFC")));
   const excluded = (path) => path.split("/").some((_, i, parts3) => matches(parts3.slice(0, i + 1).join("/")));
   const found = /* @__PURE__ */ new Set();
   const walk2 = (path) => {
-    for (const entry of readdirSync3(join3(root, path), { withFileTypes: true })) {
-      const name = plainName(join3(root, path), entry.name), child = path ? `${path}/${name}` : name;
+    for (const entry of readdirSync3(join4(root, path), { withFileTypes: true })) {
+      const name = plainName(join4(root, path), entry.name), child = path ? `${path}/${name}` : name;
       if (entry.name.startsWith(".") || matches(child))
         continue;
       if (entry.isDirectory())
@@ -16372,7 +16396,7 @@ function readNotes(root, options = {}) {
     let stats = lstatSync2(root);
     const parts3 = path ? path.split("/") : [];
     for (const [i] of parts3.entries()) {
-      const part = lstatSync2(join3(root, ...parts3.slice(0, i + 1)), { throwIfNoEntry: false });
+      const part = lstatSync2(join4(root, ...parts3.slice(0, i + 1)), { throwIfNoEntry: false });
       if (!part)
         throw new PathError(`${given} doesn't exist.`);
       if (part.isSymbolicLink())
@@ -16386,7 +16410,7 @@ function readNotes(root, options = {}) {
   }
   const notes = [], issues = [];
   for (const path of [...found].sort()) {
-    const { frontmatter, body, error } = readFrontmatter(readFileSync4(join3(root, path), "utf8"));
+    const { frontmatter, body, error } = readFrontmatter(readFileSync4(join4(root, path), "utf8"));
     let jsonFrontmatter = frontmatter, problem2 = error;
     try {
       JSON.stringify(frontmatter);
@@ -16404,7 +16428,7 @@ function readNotes(root, options = {}) {
 
 // ../../tag-ontology/packages/tag-ontology/dist/vault/settings.js
 import { existsSync as existsSync3, statSync as statSync4 } from "node:fs";
-import { dirname as dirname4, isAbsolute as isAbsolute4, join as join4, resolve as resolve4 } from "node:path";
+import { dirname as dirname4, isAbsolute as isAbsolute4, join as join5, resolve as resolve4 } from "node:path";
 var SettingsError = class extends VaultError {
 };
 var PARA = ["projects", "areas", "resources", "archives"];
@@ -16441,21 +16465,21 @@ var isFile = (path) => {
 };
 function kindOf(folder2) {
   try {
-    const raw = JSON.parse(readText(join4(folder2, "config.json")));
+    const raw = JSON.parse(readText(join5(folder2, "config.json")));
     return isRecord(raw) ? raw.kind : void 0;
   } catch {
     return void 0;
   }
 }
-var isProject = (folder2) => kindOf(join4(folder2, ".tow")) === "project";
+var isProject = (folder2) => kindOf(join5(folder2, ".tow")) === "project";
 function vaultLayout(folder2) {
-  if (kindOf(join4(folder2, "tow")) === "vault")
+  if (kindOf(join5(folder2, "tow")) === "vault")
     return "tow";
-  if (kindOf(join4(folder2, ".tow")) === "vault")
+  if (kindOf(join5(folder2, ".tow")) === "vault")
     return "dot";
-  if (isFile(join4(folder2, "tow.json")) || isFile(join4(folder2, "Category-Dictionary.md")))
+  if (isFile(join5(folder2, "tow.json")) || isFile(join5(folder2, "Category-Dictionary.md")))
     return "legacy";
-  const dictionary = join4(folder2, "Tag-Dictionary.json");
+  const dictionary = join5(folder2, "Tag-Dictionary.json");
   if (!isFile(dictionary))
     return "plain";
   try {
@@ -16468,10 +16492,10 @@ function vaultLayout(folder2) {
 var settingsFile = (layout) => ({ tow: "tow/config.json", dot: ".tow/config.json", legacy: "tow.json", plain: null })[layout];
 function readVaultSettings(root, layout = vaultLayout(root)) {
   const defaults = layout === "tow" ? VAULT_DEFAULTS : layout === "dot" ? defaultsIn(".tow") : ROOT_DEFAULTS, file = settingsFile(layout);
-  if (file === null || layout === "legacy" && !existsSync3(join4(root, file)))
+  if (file === null || layout === "legacy" && !existsSync3(join5(root, file)))
     return { ...defaults };
   try {
-    return parseVaultSettings(JSON.parse(readText(join4(root, file))), defaults);
+    return parseVaultSettings(JSON.parse(readText(join5(root, file))), defaults);
   } catch (error) {
     throw new SettingsError(`${file}: ${messageOf(error)}`, { cause: error });
   }
@@ -16530,7 +16554,7 @@ function findVault({ cwd, home, env, root }) {
   return connected === null ? null : found(connected, "user");
 }
 function userVault(home) {
-  const file = join4(home, ".tow", "config.json");
+  const file = join5(home, ".tow", "config.json");
   let raw;
   try {
     raw = JSON.parse(readText(file));
@@ -16547,15 +16571,15 @@ function userVault(home) {
 
 // src/agents.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { accessSync, chmodSync, constants, existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync, readdirSync as readdirSync4, readFileSync as readFileSync5, renameSync as renameSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { accessSync, chmodSync as chmodSync2, constants, existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync, readdirSync as readdirSync4, readFileSync as readFileSync5, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { delimiter, join as join6 } from "node:path";
+import { delimiter, join as join7 } from "node:path";
 
 // src/places.ts
 import { spawnSync } from "node:child_process";
 import { existsSync as existsSync4, statSync as statSync5 } from "node:fs";
 import { homedir } from "node:os";
-import { basename as basename3, dirname as dirname5, isAbsolute as isAbsolute5, join as join5, relative as relative4, resolve as resolve5 } from "node:path";
+import { basename as basename3, dirname as dirname5, isAbsolute as isAbsolute5, join as join6, relative as relative4, resolve as resolve5 } from "node:path";
 var ConfigError = class extends VaultError {
 };
 var NoVaultError = class extends ConfigError {
@@ -16618,17 +16642,17 @@ function resolveProject(cwd, vault) {
     for (const folder2 of foldersUp(current2, homedir())) {
       const below = pathWithin(top, folder2);
       if (below === null) break;
-      const home = join5(main2, below);
+      const home = join6(main2, below);
       if (isProject(home)) return { project: { root: folder2, home }, registered: true };
     }
   }
   if (own !== void 0) return { project: { root: own, home: own }, registered: true };
   const root = top ?? current2;
-  return { project: { root, home: root }, registered: existsSync4(join5(root, ".tow", "config.json")) };
+  return { project: { root, home: root }, registered: existsSync4(join6(root, ".tow", "config.json")) };
 }
 function requireProject({ home }) {
   if (!isProject(home)) throw new ConfigError(`not a TOW project; run tow project init first: ${home}`);
-  const folder2 = join5(home, ".tow");
+  const folder2 = join6(home, ".tow");
   if (!isFolder(folder2) || realPlace(folder2) !== folder2) throw new ConfigError(`project .tow must be a folder inside the project: ${home}`);
 }
 
@@ -16642,9 +16666,9 @@ var CMD = `@rem ${MARK.slice(3)}\r
 @node "%~dp0tow" %*\r
 `;
 var versionsIn = (root) => {
-  const folder2 = join6(root, "plugins", "cache", MARKETPLACE, "tow");
+  const folder2 = join7(root, "plugins", "cache", MARKETPLACE, "tow");
   try {
-    return readdirSync4(folder2).map((name) => join6(folder2, name));
+    return readdirSync4(folder2).map((name) => join7(folder2, name));
   } catch {
     return [];
   }
@@ -16653,7 +16677,7 @@ var AGENTS = {
   claude: {
     name: "Claude Code",
     command: "claude",
-    folders: () => versionsIn(process.env.CLAUDE_CONFIG_DIR || join6(homedir2(), ".claude")),
+    folders: () => versionsIn(process.env.CLAUDE_CONFIG_DIR || join7(homedir2(), ".claude")),
     install: [["plugin", "marketplace", "add", REPOSITORY], ["plugin", "install", PLUGIN]],
     update: [["plugin", "marketplace", "update", MARKETPLACE], ["plugin", "update", PLUGIN]],
     remove: ["plugin", "uninstall", PLUGIN]
@@ -16661,7 +16685,7 @@ var AGENTS = {
   codex: {
     name: "Codex",
     command: "codex",
-    folders: () => versionsIn(process.env.CODEX_HOME || join6(homedir2(), ".codex")),
+    folders: () => versionsIn(process.env.CODEX_HOME || join7(homedir2(), ".codex")),
     install: [["plugin", "marketplace", "add", REPOSITORY, "--ref", "main"], ["plugin", "add", PLUGIN]],
     update: [["plugin", "marketplace", "upgrade", MARKETPLACE], ["plugin", "add", PLUGIN]],
     remove: ["plugin", "remove", PLUGIN]
@@ -16669,7 +16693,7 @@ var AGENTS = {
   antigravity: {
     name: "Antigravity",
     command: "agy",
-    folders: () => [join6(homedir2(), ".gemini", "config", "plugins", "tow")],
+    folders: () => [join7(homedir2(), ".gemini", "config", "plugins", "tow")],
     install: [["plugin", "install", `https://github.com/${REPOSITORY}`]],
     // Installing again replaces the installed one.
     update: [["plugin", "install", `https://github.com/${REPOSITORY}`]],
@@ -16678,7 +16702,7 @@ var AGENTS = {
 };
 function versionOf(folder2) {
   try {
-    return String(JSON.parse(readFileSync5(join6(folder2, "plugin.json"), "utf8")).version);
+    return String(JSON.parse(readFileSync5(join7(folder2, "plugin.json"), "utf8")).version);
   } catch {
     return null;
   }
@@ -16688,7 +16712,7 @@ var compareVersions = (a, b) => {
   const [x, y] = [parts2(a), parts2(b)];
   return x[0] - y[0] || (x[1] ?? 0) - (y[1] ?? 0) || (x[2] ?? 0) - (y[2] ?? 0);
 };
-var installed = (agent) => agent.folders().filter((folder2) => !existsSync5(join6(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
+var installed = (agent) => agent.folders().filter((folder2) => !existsSync5(join7(folder2, ".orphaned_at"))).map(versionOf).filter((version) => version !== null).sort(compareVersions).at(-1) ?? null;
 var searchPath = () => (process.env.PATH ?? "").split(delimiter).filter(Boolean);
 var runs = (file) => {
   try {
@@ -16701,16 +16725,16 @@ var runs = (file) => {
 function onPath(command, suits = () => true) {
   const endings = WINDOWS ? [".exe", ".cmd", ".bat", ""] : [""];
   for (const folder2 of searchPath()) for (const ending of endings) {
-    const file = join6(folder2, command + ending);
+    const file = join7(folder2, command + ending);
     if (runs(file) && suits(file)) return file;
   }
   return null;
 }
-var folder = () => join6(homedir2(), ".local", "bin");
+var folder = () => join7(homedir2(), ".local", "bin");
 var launchers = (plugin2) => [
   // The same file serves Git Bash on Windows, which reads the first line; cmd and PowerShell need a .cmd file.
-  { path: join6(folder(), "tow"), text: readFileSync5(join6(plugin2, "scripts", "launcher.js"), "utf8").replaceAll("\r\n", "\n") },
-  ...WINDOWS ? [{ path: join6(folder(), "tow.cmd"), text: CMD }] : []
+  { path: join7(folder(), "tow"), text: readFileSync5(join7(plugin2, "scripts", "launcher.js"), "utf8").replaceAll("\r\n", "\n") },
+  ...WINDOWS ? [{ path: join7(folder(), "tow.cmd"), text: CMD }] : []
 ];
 var current = (path) => {
   try {
@@ -16747,11 +16771,11 @@ function register(plugin2, apply2) {
       mkdirSync(folder(), { recursive: true });
       const temporary = `${path}.${process.pid}.tmp`;
       try {
-        writeFileSync3(temporary, text2, { flag: "wx" });
-        chmodSync(temporary, 493);
-        renameSync3(temporary, path);
+        writeFileSync2(temporary, text2, { flag: "wx" });
+        chmodSync2(temporary, 493);
+        renameSync2(temporary, path);
       } finally {
-        rmSync3(temporary, { force: true });
+        rmSync2(temporary, { force: true });
       }
     }
     console.log(`tow command: ${apply2 ? "registered at" : "would register"} ${path}`);
@@ -16837,7 +16861,7 @@ function unregister(plugin2, apply2) {
     if (text2 === null) console.log(`tow command: nothing at ${path}`);
     else if (!isOurs(text2)) console.log(`tow command: ${path} belongs to another program and was left as it is`);
     else {
-      if (apply2) rmSync3(path);
+      if (apply2) rmSync2(path);
       console.log(`tow command: ${apply2 ? "removed" : "would remove"} ${path}`);
     }
   }
@@ -17018,12 +17042,20 @@ Removes the tow command that tow install registered, and says how to remove the 
 
 // src/check.ts
 import { existsSync as existsSync8 } from "node:fs";
-import { join as join13 } from "node:path";
+import { join as join14 } from "node:path";
 
 // src/dictionaries.ts
-import { join as join7 } from "node:path";
-var PROJECT_DICTIONARY = join7(".tow", "tag-dictionary.json");
-var DOCUMENTS = [join7(".tow", "documents.json"), join7(".tow", "documents.local.json")];
+import { join as join8 } from "node:path";
+var PROJECT_DICTIONARY = join8(".tow", "tag-dictionary.json");
+var DOCUMENTS = [join8(".tow", "documents.json"), join8(".tow", "documents.local.json")];
+function readEntries({ root, home }, name) {
+  const entries = {};
+  for (const [key, entry] of Object.entries(readObject(join8(home, name), true))) {
+    const path = plainPath(root, key);
+    entries[path] = Object.hasOwn(entries, path) ? { ...entry, tags: [.../* @__PURE__ */ new Set([...entries[path].tags ?? [], ...entry.tags ?? []])] } : entry;
+  }
+  return entries;
+}
 function readTags(file) {
   if (!isFile2(file)) return null;
   readText(file);
@@ -17034,8 +17066,8 @@ function readTags(file) {
   }
   return raw;
 }
-var vaultTags = (vault, cfg) => readTags(join7(vault.root, cfg.tagDictionary));
-var projectTags = (project) => readTags(join7(project.home, PROJECT_DICTIONARY)) ?? {};
+var vaultTags = (vault, cfg) => readTags(join8(vault.root, cfg.tagDictionary));
+var projectTags = (project) => readTags(join8(project.home, PROJECT_DICTIONARY)) ?? {};
 function joinTags(vault, project) {
   const joined = { ...vault, ...project };
   const names2 = new Set(Object.keys(joined).map((name) => name.toLowerCase()));
@@ -17079,7 +17111,7 @@ function fromVault(vault, project, tags) {
   return added;
 }
 function readCategories(vault, cfg) {
-  const file = join7(vault.root, cfg.categoryDictionary);
+  const file = join8(vault.root, cfg.categoryDictionary);
   if (!isFile2(file)) return null;
   if (file.endsWith(".json")) return new Set(Object.keys(readObject(file)));
   try {
@@ -17097,27 +17129,27 @@ function knownCategory(categories, value) {
 
 // src/dict.ts
 import { accessSync as accessSync3, constants as constants3, existsSync as existsSync7, readFileSync as readFileSync8 } from "node:fs";
-import { join as join12 } from "node:path";
+import { join as join13 } from "node:path";
 
 // src/files.ts
 import { accessSync as accessSync2, constants as constants2, existsSync as existsSync6, readdirSync as readdirSync5, realpathSync as realpathSync2, statSync as statSync6 } from "node:fs";
-import { dirname as dirname6, join as join8 } from "node:path";
+import { dirname as dirname6, join as join9 } from "node:path";
 var GIT_UNAVAILABLE = "vault: git is missing or refused this folder, so .gitignore can't be applied; the vault was not searched";
 var byCodeUnit2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-var names = (out) => out.split("\0").filter(Boolean);
-var insideGit = (folder2) => existsSync6(join8(folder2, ".git")) || dirname6(folder2) !== folder2 && insideGit(dirname6(folder2));
-var vaultScope = (root, cfg) => cfg.scope === "para" ? PARA.map((key) => cfg[key]).filter((name) => isFolder(join8(root, name))) : ["."];
+var names = (root, out) => out.split("\0").filter(Boolean).map((path) => plainPath(root, path));
+var insideGit = (folder2) => existsSync6(join9(folder2, ".git")) || dirname6(folder2) !== folder2 && insideGit(dirname6(folder2));
+var vaultScope = (root, cfg) => cfg.scope === "para" ? PARA.map((key) => cfg[key]).filter((name) => isFolder(join9(root, name))) : ["."];
 function walk(root, enter) {
   const found = [];
   const visit2 = (folder2) => {
     let entries;
     try {
-      entries = readdirSync5(join8(root, folder2), { withFileTypes: true });
+      entries = readdirSync5(join9(root, folder2), { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
-      const name = plainName(join8(root, folder2), entry.name), path = folder2 ? `${folder2}/${name}` : name;
+      const name = plainName(join9(root, folder2), entry.name), path = folder2 ? `${folder2}/${name}` : name;
       if (entry.name.startsWith(".")) continue;
       if (entry.isDirectory()) {
         if (enter(path)) visit2(path);
@@ -17137,7 +17169,7 @@ function vaultFiles(root, cfg) {
   const check = git(root, "rev-parse", "--is-inside-work-tree");
   if (check?.ok && check.out.trim() === "true") {
     const listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...folders);
-    if (listed?.ok) return [...new Set(names(listed.out).filter(visible))].sort(byCodeUnit2);
+    if (listed?.ok) return [...new Set(names(root, listed.out).filter(visible))].sort(byCodeUnit2);
   }
   if (insideGit(root)) return null;
   return walk(root, (path) => path !== "tow" && (!para || path.includes("/") || folders.includes(path))).filter(visible).sort(byCodeUnit2);
@@ -17146,7 +17178,7 @@ function plainFiles(root, paths) {
   const base = realPlace(root), files = [];
   let closed = 0;
   for (const path of paths) {
-    const file = join8(base, path);
+    const file = join9(base, path);
     try {
       if (!statSync6(file).isFile() || realpathSync2(file) !== file) continue;
       accessSync2(file, constants2.R_OK);
@@ -17161,22 +17193,22 @@ function plainFiles(root, paths) {
 var strings = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
 function globs(patterns) {
   const known = { "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]" };
-  const rules = patterns.map((pattern) => new RegExp(`^${pattern.replace(/^\.\//, "").replace(/\/+$/, "").replace(/\*\*\/|\*\*|[\\^$.*+?()[\]{}|]/g, (sign) => known[sign] ?? `\\${sign}`)}$`, "u"));
-  return (path) => rules.some((rule) => rule.test(path));
+  const rules = patterns.flatMap((pattern) => [pattern, pattern.normalize("NFC")]).map((pattern) => new RegExp(`^${pattern.replace(/^\.\//, "").replace(/\/+$/, "").replace(/\*\*\/|\*\*|[\\^$.*+?()[\]{}|]/g, (sign) => known[sign] ?? `\\${sign}`)}$`, "u"));
+  return (path) => rules.some((rule) => rule.test(path) || rule.test(path.normalize("NFC")));
 }
 function projectFiles(project) {
   requireProject(project);
-  const { docs = [], exclude = [] } = readObject(join8(project.home, ".tow", "config.json"));
+  const { docs = [], exclude = [] } = readObject(join9(project.home, ".tow", "config.json"));
   if (!strings(docs) || !strings(exclude)) throw new ConfigError("project config docs and exclude must be lists of strings");
-  const excluded = globs(exclude), scope = docs.map((doc) => doc.replace(/\/+$/, ""));
+  const excluded = globs(exclude), scope = docs.map((doc) => plainPath(project.root, doc.replace(/\/+$/, "")));
   const files = walk(project.root, (path) => !excluded(path)).filter((path) => !excluded(path) && (!scope.length || scope.some((doc) => path === doc || path.startsWith(`${doc}/`)))).sort(byCodeUnit2);
   if (gitTop(project.root) === null) return { tracked: [], other: files };
   const tracked = git(project.root, "ls-files", "-z");
   if (!tracked?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(tracked)}`);
-  const known = new Set(names(tracked.out));
+  const known = new Set(names(project.root, tracked.out));
   const others = git(project.root, "ls-files", "-z", "--others");
   if (!others?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(others)}`);
-  const loose = new Set(names(others.out));
+  const loose = new Set(names(project.root, others.out));
   return { tracked: files.filter((path) => known.has(path)), other: files.filter((path) => !known.has(path) && loose.has(path)) };
 }
 function gitTop(root) {
@@ -17192,15 +17224,15 @@ function isIgnored(root, path) {
 }
 function trackedFiles(root, path) {
   if (gitTop(root) === null) return [];
-  const result = git(root, "--literal-pathspecs", "ls-files", "-z", "--", path);
+  const result = git(root, "--literal-pathspecs", "ls-files", "-z", "--", path, path.normalize("NFD"));
   if (!result?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(result)}`);
-  return names(result.out);
+  return names(root, result.out);
 }
 function listProject(project) {
   const { tracked, other } = projectFiles(project), inGit = gitTop(project.root) !== null;
   const listed = inGit ? git(project.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard") : null;
   if (inGit && !listed?.ok) throw new ConfigError(`Git failed while determining project file status: ${problem(listed)}`);
-  const ignored = new Set(names(listed?.out ?? ""));
+  const ignored = new Set(names(project.root, listed?.out ?? ""));
   for (const path of tracked) console.log(`tracked ${path}`);
   for (const path of other) if (!ignored.has(path)) console.log(`untracked ${path}`);
   for (const path of other) if (ignored.has(path)) console.log(`ignored ${path}`);
@@ -17210,7 +17242,7 @@ var problem = (result) => result === null ? "git executable is unavailable" : re
 
 // src/note.ts
 import { lstatSync as lstatSync4, readFileSync as readFileSync6 } from "node:fs";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 var import_yaml2 = __toESM(require_dist2(), 1);
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function block(note) {
@@ -17326,7 +17358,7 @@ function merge(original, start, yaml, changed, lines2) {
   return original.slice(from(0), from(head)) + lines2(changed.slice(head, changed.length - tail)) + original.slice(from(yaml.length - tail), from(yaml.length));
 }
 function readNote(root, path) {
-  const file = join9(root, path), stats = lstatSync4(file, { throwIfNoEntry: false });
+  const file = join10(root, path), stats = lstatSync4(file, { throwIfNoEntry: false });
   if (!stats?.isFile()) throw new ConfigError(stats ? `${path} is not a plain file` : `${path} doesn't exist`);
   const bytes2 = readFileSync6(file);
   try {
@@ -17340,13 +17372,13 @@ var writeNote = ({ file, bytes: bytes2 }, text2) => {
 };
 
 // src/set.ts
-import { join as join11 } from "node:path";
+import { join as join12 } from "node:path";
 
 // src/projects.ts
 import { createHash as createHash2 } from "node:crypto";
-import { lstatSync as lstatSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync7, rmdirSync, rmSync as rmSync4 } from "node:fs";
+import { lstatSync as lstatSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync7, rmdirSync, rmSync as rmSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { join as join10 } from "node:path";
+import { join as join11 } from "node:path";
 var GITIGNORE = {
   local: `# Created by TOW: keeps .tow/ out of Git (local mode).
 # To commit .tow/ (shared mode), replace the line below with: documents.local.json
@@ -17359,9 +17391,9 @@ documents.local.json
 function initProject({ root, home }, vault, mode, exclude, apply2) {
   if (vaultLayout(root) !== "plain") throw new ConfigError(`this folder is a vault, not a project: ${root}`);
   if (isSamePlace(root, homedir3())) throw new ConfigError("the home folder can't be a project");
-  if (home !== root) throw new ConfigError(`this worktree already uses ${join10(home, ".tow")}`);
+  if (home !== root) throw new ConfigError(`this worktree already uses ${join11(home, ".tow")}`);
   const folder2 = vault.layout === "tow" ? "tow" : vault.layout === "dot" ? ".tow" : null;
-  const manual = folder2 && join10(vault.root, folder2, "tags.md");
+  const manual = folder2 && join11(vault.root, folder2, "tags.md");
   const files = {
     ".tow/.gitignore": GITIGNORE[mode],
     ".tow/config.json": `${JSON.stringify({ kind: "project", ...exclude.length ? { exclude } : {} }, null, 2)}
@@ -17371,28 +17403,28 @@ function initProject({ root, home }, vault, mode, exclude, apply2) {
     ...manual && isFile2(manual) ? { ".tow/tags.md": readText(manual) } : {}
   };
   for (const path of Object.keys(files)) {
-    if (lstatSync5(join10(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
-    if (!isInside(root, join10(root, path))) throw new ConfigError(`${path} leads out of the project`);
+    if (lstatSync5(join11(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
+    if (!isInside(root, join11(root, path))) throw new ConfigError(`${path} leads out of the project`);
   }
   const inGit = gitTop(root) !== null;
   if (inGit && mode === "shared" && Object.keys(files).some((path) => isIgnored(root, path))) {
     throw new ConfigError("Git ignores .tow/, so it can't be shared; remove that ignore rule first");
   }
   if (inGit && mode === "local" && trackedFiles(root, ".tow").length) throw new ConfigError("local mode is not possible while .tow/ has files in Git");
-  const had = lstatSync5(join10(root, ".tow"), { throwIfNoEntry: false }) !== void 0, created = [];
+  const had = lstatSync5(join11(root, ".tow"), { throwIfNoEntry: false }) !== void 0, created = [];
   if (apply2) {
     try {
-      mkdirSync2(join10(root, ".tow"), { recursive: true });
+      mkdirSync2(join11(root, ".tow"), { recursive: true });
       for (const [path, text2] of Object.entries(files)) {
-        createFile(join10(root, path), text2);
+        createFile(join11(root, path), text2);
         created.push(path);
       }
       const secret = mode === "local" ? ".tow/config.json" : ".tow/documents.local.json";
       if (inGit && !isIgnored(root, secret)) throw new ConfigError(`Git doesn't ignore ${secret} in spite of .tow/.gitignore; nothing was kept`);
     } catch (error) {
-      for (const path of created) rmSync4(join10(root, path), { force: true });
+      for (const path of created) rmSync3(join11(root, path), { force: true });
       if (!had) try {
-        rmdirSync(join10(root, ".tow"));
+        rmdirSync(join11(root, ".tow"));
       } catch {
       }
       throw error;
@@ -17406,18 +17438,18 @@ function initProject({ root, home }, vault, mode, exclude, apply2) {
 var isShared = (home) => gitTop(home) !== null && !isIgnored(home, ".tow/config.json");
 function digest(root, path) {
   try {
-    return createHash2("sha256").update(readFileSync7(join10(root, path))).digest("hex");
+    return createHash2("sha256").update(readFileSync7(join11(root, path))).digest("hex");
   } catch (error) {
     throw new ConfigError(`can't read ${path}: ${messageOf2(error)}`);
   }
 }
-var isDocument = (root, path) => path.endsWith(".md") && isStoredPath(path) && isInside(root, join10(root, path));
+var isDocument = (root, path) => path.endsWith(".md") && isStoredPath(path) && isInside(root, join11(root, path));
 var tagsOf = (entry) => Array.isArray(entry?.tags) ? entry.tags.filter((tag) => typeof tag === "string") : [];
 var shownName = (name) => name.replaceAll("\\", "/");
 function tagDocuments(project, vault, documents, apply2) {
   requireProject(project);
   const { root, home } = project, own = projectTags(project), shared = isShared(home);
-  const old = DOCUMENTS.map((name) => readObject(join10(home, name), true)), next = old.map((entries) => ({ ...entries }));
+  const old = DOCUMENTS.map((name) => readEntries(project, name)), next = old.map((entries) => ({ ...entries }));
   for (const [path, tags] of Object.entries(documents)) {
     if (!isDocument(root, path)) throw new ConfigError(`${path} is not a .md document of the project`);
     const unknown2 = tags.find((tag) => !Object.hasOwn(own, tag) && !Object.hasOwn(vault ?? {}, tag));
@@ -17446,7 +17478,7 @@ function tagDocuments(project, vault, documents, apply2) {
     return 0;
   }
   const save = (name, entries) => {
-    replaceFile(join10(home, name), serialize(entries));
+    replaceFile(join11(home, name), serialize(entries));
   };
   if (added.length) save(PROJECT_DICTIONARY, dictionary);
   for (const index of [0, 1]) if (Object.keys(next[index]).length && changes[index].length) save(DOCUMENTS[index], { ...old[index], ...next[index] });
@@ -17466,7 +17498,7 @@ function projectFindings(project, vault) {
   const { root, home } = project, own = projectTags(project), shared = isShared(home);
   const reports = [];
   for (const [index, name] of DOCUMENTS.entries()) {
-    for (const [path, entry] of Object.entries(readObject(join10(home, name), true))) {
+    for (const [path, entry] of Object.entries(readEntries(project, name))) {
       if (typeof entry?.sha256 !== "string" || !isDocument(root, path)) continue;
       const exists = hasFile(root, path), findings = [];
       if (shared && index === 0 && exists && !trackedFiles(root, path).length) findings.push(`local-entry-in-shared ${path}`);
@@ -17553,7 +17585,7 @@ function setInVault(vault, cwd, paths, changes, apply2) {
     if (path.startsWith("..") || !path.endsWith(".md") || path.split("/").some((part) => part.startsWith(".")) || path.startsWith("tow/")) {
       throw new ConfigError(`${given} is not a note of the vault`);
     }
-    if (realPlace(join11(vault.root, path)) !== join11(vault.root, path)) throw new ConfigError(`${path} is or goes through a link`);
+    if (realPlace(join12(vault.root, path)) !== join12(vault.root, path)) throw new ConfigError(`${path} is or goes through a link`);
     const note = readNote(vault.root, path);
     return { note, ...edit(note, changes, rules) };
   });
@@ -17575,7 +17607,7 @@ function setInProject(project, vault, cwd, paths, changes, apply2) {
     throw new ConfigError("project documents are not edited: only their tags change, in .tow/, with --add tags=… and --remove tags=…");
   }
   const known = joinTags(vault ?? {}, projectTags(project));
-  const now = Object.assign({}, ...DOCUMENTS.map((name) => readObject(join11(project.home, name), true)));
+  const now = Object.assign({}, ...DOCUMENTS.map((name) => readEntries(project, name)));
   const documents = {};
   for (const given of paths) {
     const path = pathFrom(project.root, cwd, given);
@@ -17607,12 +17639,12 @@ function targetOf(source, cwd, vault, project) {
   const name = source ?? (inside ? "vault" : "project");
   if (name === "vault") {
     if (!vault || !cfg) throw new ConfigError("no vault found; run tow-setup");
-    return { name, file: realPlace(join12(vault.root, cfg.tagDictionary)), vault, cfg, project: null };
+    return { name, file: realPlace(join13(vault.root, cfg.tagDictionary)), vault, cfg, project: null };
   }
   if (name !== "project") throw new ConfigError("--source must be vault or project");
   if (!project) throw new ConfigError("there is no TOW project here; run the command in the vault or the project, or name one with --source");
   requireProject(project);
-  return { name, file: join12(project.home, PROJECT_DICTIONARY), vault, cfg, project };
+  return { name, file: join13(project.home, PROJECT_DICTIONARY), vault, cfg, project };
 }
 var FIELDS = { alias: "aliases", broader: "parents", related: "related" };
 function draftWith(draft, changes, resolve6) {
@@ -17782,7 +17814,7 @@ function notesWith(vault, cfg, from, to) {
   if (closed) console.log(`  no permission to read ${closed} note(s)`);
   const saves = [], inText = [], left = [];
   const { notes, issues } = readNotes(vault.root, { paths: files });
-  const unread = issues.flatMap((item) => item.path !== void 0 && readFileSync8(join12(vault.root, item.path), "utf8").toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
+  const unread = issues.flatMap((item) => item.path !== void 0 && readFileSync8(join13(vault.root, item.path), "utf8").toLowerCase().includes(from.toLowerCase()) ? [item.path] : []);
   if (unread.length) console.log(`  ${unread.length} note(s) with frontmatter that can't be read mention ${from}, and are left as they are: ${shown(unread)}`);
   for (const { path, frontmatter, tags, bodyTags } of notes) {
     if (bodyTags.some(has)) inText.push(path);
@@ -17828,7 +17860,7 @@ function changedInVault(vault, project) {
   return { renamed, differ };
 }
 function addCategory(vault, cwd, words, apply2) {
-  const [value, description] = words, file = join12(vault.root, readConfig(vault).categoryDictionary);
+  const [value, description] = words, file = join13(vault.root, readConfig(vault).categoryDictionary);
   if (value === void 0 || !description?.trim() || words.length !== 2) throw new ConfigError('dict category needs a value and what it means: tow dict category ai/rag "Retrieval-augmented generation"');
   if (apply2) requireInside2(vault, cwd, "dict category");
   if (!/^[^\s`/]+(\/[^\s`/]+)*$/u.test(value)) throw new ConfigError(`${value} is not a category: write one path without spaces, such as ai/rag`);
@@ -17895,7 +17927,7 @@ function checkProject(project, vault) {
   return found.length ? 1 : 0;
 }
 function checkVault(vault, cwd, given, json) {
-  const cfg = readConfig(vault), file = join13(vault.root, cfg.tagDictionary);
+  const cfg = readConfig(vault), file = join14(vault.root, cfg.tagDictionary);
   if (!given.length && !vaultScope(vault.root, cfg).length) {
     throw new ConfigError("the search scope is empty (no PARA folders), so no note was read; name notes or folders, or read every folder: " + scopeFix(vault));
   }
@@ -17904,7 +17936,7 @@ function checkVault(vault, cwd, given, json) {
   const wanted = given.map((path) => pathFrom(vault.root, cwd, path));
   const chosen2 = !given.length ? paths : wanted.flatMap((path) => {
     if (path.startsWith("..")) throw new ConfigError(`${path} is outside the vault`);
-    if (!path.endsWith(".md") && !isFolder(join13(vault.root, path))) throw new ConfigError(`${path} is not a note or a folder of the vault`);
+    if (!path.endsWith(".md") && !isFolder(join14(vault.root, path))) throw new ConfigError(`${path} is not a note or a folder of the vault`);
     return path.endsWith(".md") ? [path] : (paths ?? []).filter((item) => path === "" || item.startsWith(`${path}/`));
   });
   let read;
@@ -17965,7 +17997,7 @@ function checkVault(vault, cwd, given, json) {
 
 // src/search.ts
 import { existsSync as existsSync9 } from "node:fs";
-import { join as join14 } from "node:path";
+import { join as join15 } from "node:path";
 function searchIn(place, { conditions, words, limit, offset }) {
   const { raw, issues } = place.dictionary;
   const problems = issues.length ? issues : validate(raw, { names: "obsidian", errorsOnly: true });
@@ -18004,7 +18036,7 @@ function searchEverywhere(request, vault, project) {
       const paths = vaultFiles(vault.root, cfg);
       if (paths === null) unavailable.push(GIT_UNAVAILABLE);
       else search2("vault", vault.root, paths, () => {
-        const own = join14(vault.root, cfg.tagDictionary), file = isFile2(own) ? own : findDictionary(vault.root);
+        const own = join15(vault.root, cfg.tagDictionary), file = isFile2(own) ? own : findDictionary(vault.root);
         return {
           dictionary: existsSync9(file) ? readDictionary(file) : { raw: {}, issues: [] },
           // The Markdown form of the category dictionary is not a note.
@@ -18024,14 +18056,14 @@ function searchEverywhere(request, vault, project) {
     let paths, left, overlays, entries;
     try {
       const { tracked, other } = projectFiles(place);
-      overlays = DOCUMENTS.map((name) => join14(place.home, name)).filter(isFile2);
+      overlays = DOCUMENTS.map((name) => join15(place.home, name)).filter(isFile2);
       const tagged = new Set(overlays.flatMap((file) => Object.keys(readObject(file))));
       const chosen2 = other.filter((path) => tagged.has(path));
       paths = [...tracked, ...chosen2];
       left = other.length - chosen2.length;
       entries = joinTags(
-        vault && cfg ? readObject(join14(vault.root, cfg.tagDictionary), true) : {},
-        readObject(join14(place.home, PROJECT_DICTIONARY), true)
+        vault && cfg ? readObject(join15(vault.root, cfg.tagDictionary), true) : {},
+        readObject(join15(place.home, PROJECT_DICTIONARY), true)
       );
     } catch (error) {
       unavailable.push(`project: ${messageOf2(error)}`);
@@ -18045,8 +18077,8 @@ function searchEverywhere(request, vault, project) {
 }
 
 // src/send.ts
-import { closeSync as closeSync2, lstatSync as lstatSync6, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync9, rmdirSync as rmdirSync2, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "node:fs";
-import { dirname as dirname7, isAbsolute as isAbsolute6, join as join15 } from "node:path";
+import { closeSync as closeSync2, lstatSync as lstatSync6, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync9, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname7, isAbsolute as isAbsolute6, join as join16 } from "node:path";
 var NOTE_FOLDERS = ["projects", "areas", "resources", "inbox"];
 function bodyOf(content) {
   const text2 = content.toString("latin1"), lines2 = text2.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g);
@@ -18065,7 +18097,7 @@ function send(vault, draft, dest, source, transformed, apply2) {
   if (isAbsolute6(dest) || parts3.length < 2 || !folders.includes(parts3[0]) || !dest.endsWith(".md") || parts3.some((part) => part.startsWith("."))) {
     throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(", ")}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
   }
-  const target = join15(vault.root, ...parts3), folder2 = join15(vault.root, parts3[0]);
+  const target = join16(vault.root, ...parts3), folder2 = join16(vault.root, parts3[0]);
   const contained = () => isInside(vault.root, folder2) && isInside(folder2, target);
   if (!contained()) throw new ConfigError(`${dest} leads out of its note folder`);
   const read = (path) => {
@@ -18091,13 +18123,13 @@ Nothing was changed. Add --apply to do this.`);
     const handle = openSync2(target, "wx");
     made = true;
     try {
-      writeFileSync4(handle, content);
+      writeFileSync3(handle, content);
     } finally {
       closeSync2(handle);
     }
     if (!readFileSync9(target).equals(content)) throw new ConfigError(`${dest} was not written as it should be`);
   } catch (error) {
-    if (made) rmSync5(target, { force: true });
+    if (made) rmSync4(target, { force: true });
     if (first !== void 0) {
       try {
         for (let at = dirname7(target); isInside(first, at); at = dirname7(at)) rmdirSync2(at);
@@ -18113,7 +18145,7 @@ Nothing was changed. Add --apply to do this.`);
 // src/setup.ts
 import { lstatSync as lstatSync7, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync10, statSync as statSync7 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname8, isAbsolute as isAbsolute7, join as join16, normalize, relative as relative5, sep as sep3 } from "node:path";
+import { dirname as dirname8, isAbsolute as isAbsolute7, join as join17, normalize as normalize2, relative as relative5, sep as sep3 } from "node:path";
 function connect(given, cwd, apply2) {
   const fixed = process.env.TOW_VAULT, saved = fixed ? expanded(fixed, cwd) : userVault(homedir4());
   if (given === void 0) {
@@ -18123,7 +18155,7 @@ function connect(given, cwd, apply2) {
   const root = expanded(given, cwd);
   if (vaultLayout(root) === "plain") throw new ConfigError(`not a TOW vault yet: ${root}; tow --root <vault> init sets it up`);
   if (apply2) {
-    const file = join16(homedir4(), ".tow", "config.json");
+    const file = join17(homedir4(), ".tow", "config.json");
     mkdirSync4(dirname8(file), { recursive: true });
     replaceFile(file, `${JSON.stringify({ kind: "user", vault: root }, null, 2)}
 `);
@@ -18146,11 +18178,11 @@ function showConfig(vault) {
 }
 var PLUGIN_SETTINGS = ".obsidian/plugins/tag-ontology/data.json";
 function pluginPath(root) {
-  const { dictionaryPath, dictionaryPathExplicit } = readObject(join16(root, PLUGIN_SETTINGS), true);
+  const { dictionaryPath, dictionaryPathExplicit } = readObject(join17(root, PLUGIN_SETTINGS), true);
   return dictionaryPathExplicit === true && typeof dictionaryPath === "string" ? dictionaryPath : null;
 }
 function pluginWarning(root, cfg) {
-  if (!isFile2(join16(root, PLUGIN_SETTINGS))) return `plugin settings not checked (no ${PLUGIN_SETTINGS})`;
+  if (!isFile2(join17(root, PLUGIN_SETTINGS))) return `plugin settings not checked (no ${PLUGIN_SETTINGS})`;
   let dictionaryPath;
   try {
     dictionaryPath = pluginPath(root);
@@ -18164,8 +18196,8 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   const { root, layout } = vault;
   if (apply2) requireInside2(vault, cwd, "init --apply");
   if (scope !== void 0 && scope !== "para" && scope !== "vault") throw new ConfigError("--scope must be para or vault");
-  if (layout !== "tow" && isFile2(join16(root, "tow/config.json"))) throw new ConfigError(`tow/config.json is there but can't be read as the settings of a vault ({"kind": "vault"}); correct or remove it first`);
-  const cfg = readConfig(vault), old = settingsFile(layout), raw = old !== null && isFile2(join16(root, old)) ? readObject(join16(root, old)) : {};
+  if (layout !== "tow" && isFile2(join17(root, "tow/config.json"))) throw new ConfigError(`tow/config.json is there but can't be read as the settings of a vault ({"kind": "vault"}); correct or remove it first`);
+  const cfg = readConfig(vault), old = settingsFile(layout), raw = old !== null && isFile2(join17(root, old)) ? readObject(join17(root, old)) : {};
   if (scope !== void 0 && (layout === "tow" || raw.scope !== void 0) && cfg.scope !== scope) {
     throw new ConfigError(`this vault already has settings; set "scope": "${scope}" in ${old}`);
   }
@@ -18180,14 +18212,14 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   if (layout === "plain" && chosen2 !== null && !hasEntries(VAULT_DEFAULTS.tagDictionary, textAt(root, VAULT_DEFAULTS.tagDictionary))) settings.tagDictionary = chosen2;
   const { kind, ...rest } = settings, now = parseVaultSettings({ kind, ...rest }, VAULT_DEFAULTS);
   if (now.tagDictionary === now.categoryDictionary) throw new ConfigError(`the settings use ${now.tagDictionary} for two things`);
-  const starter = (name) => readFileSync10(join16(plugin2, "scripts", "starters", name), "utf8");
+  const starter = (name) => readFileSync10(join17(plugin2, "scripts", "starters", name), "utf8");
   const add = (path, file) => {
     if (!files.has(path)) files.set(path, file);
   };
   const list = cfg.categoryDictionary.endsWith(".md") ? cfg.categoryDictionary : "Category-Dictionary.md";
   for (const [key, first] of [["tagDictionary", "Tag-Dictionary.json"], ["categoryDictionary", list]]) {
     const path = now[key];
-    if (path !== VAULT_DEFAULTS[key] || !isFile2(join16(root, first))) continue;
+    if (path !== VAULT_DEFAULTS[key] || !isFile2(join17(root, first))) continue;
     if (layout !== "legacy" && (files.has(path) || hasEntries(path, textAt(root, path)))) continue;
     const text2 = textIn(root, first);
     if (hasEntries(first, text2)) files.set(path, { text: first.endsWith(".md") ? serialize(categoriesIn(text2)) : text2, from: first });
@@ -18195,7 +18227,7 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   add("tow/tags.md", { text: starter("tags.md") });
   add("tow/categories.md", { text: starter("categories.md") });
   for (const [path, file] of files) {
-    if (file.from === void 0 || !isFile2(join16(root, path)) || readFileSync10(join16(root, path)).equals(Buffer.from(file.text))) continue;
+    if (file.from === void 0 || !isFile2(join17(root, path)) || readFileSync10(join17(root, path)).equals(Buffer.from(file.text))) continue;
     if (path.endsWith(".json") && !hasEntries(path, textIn(root, path))) file.there = "fill";
     else throw new ConfigError(`${path} is already there and differs from ${file.from}; keep one of them, then run this again`);
   }
@@ -18208,17 +18240,17 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   const used = new Set([...files.values()].flatMap(({ from }) => from ?? []));
   const left = [...olderFiles(root), ...["tow/tag-dictionary.json", "tow/category-dictionary.json"].filter((path) => !files.has(path) && hasEntries(path, textAt(root, path)))].filter((path) => !used.has(path) && path !== old && !Object.values(now).some((other2) => isSame(root, path, other2)));
   if (layout !== "tow") files.set("tow/config.json", { text: Object.keys(rest).length ? `${JSON.stringify({ kind, ...rest }, null, 2)}
-` : '{"kind": "vault"}\n', ...old !== null && isFile2(join16(root, old)) ? { from: old } : {} });
+` : '{"kind": "vault"}\n', ...old !== null && isFile2(join17(root, old)) ? { from: old } : {} });
   if (older && scope === void 0 && raw.scope === void 0 && !vaultScope(root, now).length) {
     throw new ConfigError("this vault has none of the PARA folders, so searches would read no note; add --scope vault to search every folder, or --scope para to create the PARA folders");
   }
   const folders = now.scope === "para" && (scope === "para" || layout === "plain" || !vaultScope(root, now).length) ? [...PARA, "inbox"].map((key) => now[key]) : [];
   checkTargets(root, folders, [...files.keys()]);
-  for (const [path, { there }] of files) if (!there && isFile2(join16(root, path))) files.delete(path);
+  for (const [path, { there }] of files) if (!there && isFile2(join17(root, path))) files.delete(path);
   if (layout === "plain" && !vaultScope(root, now).length && hasOtherNotes(root, now)) {
     console.error('tow: this vault has notes outside the PARA folders; to keep its folders and search all of them, preview "tow init --scope vault" instead');
   }
-  if (layout === "plain" && isFile2(join16(root, "Tag-Dictionary.json")) && !olderFiles(root).includes("Tag-Dictionary.json")) console.error("tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one");
+  if (layout === "plain" && isFile2(join17(root, "Tag-Dictionary.json")) && !olderFiles(root).includes("Tag-Dictionary.json")) console.error("tow: Tag-Dictionary.json is the empty one that the plugin started with; the plugin uses tow/tag-dictionary.json once it exists, and you can delete the old one");
   const missing2 = folders.filter((path) => !isFolderAt(root, path)), would = apply2 ? "" : "would ";
   if (left.length) console.log(`TOW does not read these files: ${left.join(", ")}. Look whether they hold something you need before you delete them.`);
   const other = chosen2 !== null && !isSame(root, chosen2, now.tagDictionary) ? chosen2 : null;
@@ -18228,14 +18260,14 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
     return 0;
   }
   for (const path of missing2) {
-    if (apply2) mkdirSync4(join16(root, path), { recursive: true });
+    if (apply2) mkdirSync4(join17(root, path), { recursive: true });
     console.log(`${would}create${apply2 ? "d" : ""} ${path}/`);
   }
   for (const [path, { text: text2, from, there }] of files) {
     if (apply2) {
-      mkdirSync4(dirname8(join16(root, path)), { recursive: true });
-      if (there) replaceFile(realPlace(join16(root, path)), text2);
-      else createFile(join16(root, path), text2);
+      mkdirSync4(dirname8(join17(root, path)), { recursive: true });
+      if (there) replaceFile(realPlace(join17(root, path)), text2);
+      else createFile(join17(root, path), text2);
     }
     console.log(there === "add" ? `${would}add${apply2 ? "ed" : ""} the text of ${from} to ${path}` : there ? `${would}fill${apply2 ? "ed" : ""} ${path}, which had no entries, from ${from}` : `${would}create${apply2 ? "d" : ""} ${path}${from === void 0 ? "" : ` from ${from}`}`);
   }
@@ -18246,11 +18278,11 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   if (!apply2) console.log("Nothing was changed. Add --apply to do this.");
   return 0;
 }
-var isFolderAt = (root, path) => statSync7(join16(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
-var textAt = (root, path) => isFile2(join16(root, path)) ? textIn(root, path) : "";
+var isFolderAt = (root, path) => statSync7(join17(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
+var textAt = (root, path) => isFile2(join17(root, path)) ? textIn(root, path) : "";
 function textIn(root, path) {
-  if (!isInside(root, join16(root, path))) throw new ConfigError(`${path} leads out of the vault`);
-  return readText(join16(root, path));
+  if (!isInside(root, join17(root, path))) throw new ConfigError(`${path} leads out of the vault`);
+  return readText(join17(root, path));
 }
 var hasEntries = (path, text2) => path.endsWith(".md") ? Object.keys(categoriesIn(text2)).length > 0 : !/^\s*(\{\s*\})?\s*$/.test(text2);
 var olderNames = (root) => [
@@ -18258,12 +18290,12 @@ var olderNames = (root) => [
   "Tag-Dictionary.json",
   "Tag-Dictionary.md",
   "Category-Dictionary.md",
-  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join16(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => relative5(root, join16(entry.parentPath, entry.name)).split(sep3).join("/")).sort()
+  ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join17(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => relative5(root, join17(entry.parentPath, entry.name)).split(sep3).join("/")).sort()
 ];
 var olderFiles = (root) => olderNames(root).filter((path) => {
-  if (!lstatSync7(join16(root, path), { throwIfNoEntry: false })) return false;
+  if (!lstatSync7(join17(root, path), { throwIfNoEntry: false })) return false;
   try {
-    return path.endsWith(".md") || hasEntries(path, readFileSync10(join16(root, path), "utf8"));
+    return path.endsWith(".md") || hasEntries(path, readFileSync10(join17(root, path), "utf8"));
   } catch {
     return true;
   }
@@ -18275,12 +18307,12 @@ function pluginDictionary(root) {
   } catch {
     return null;
   }
-  if (path === null || isAbsolute7(path) || !path.endsWith(".json") || !isInside(root, join16(root, path))) return null;
-  return hasEntries(path, textAt(root, path)) ? normalize(path).split(sep3).join("/") : null;
+  if (path === null || isAbsolute7(path) || !path.endsWith(".json") || !isInside(root, join17(root, path))) return null;
+  return hasEntries(path, textAt(root, path)) ? normalize2(path).split(sep3).join("/") : null;
 }
 function isSame(root, a, b) {
-  const [one, two] = [a, b].map((path) => statSync7(join16(root, path), { bigint: true, throwIfNoEntry: false }));
-  return normalize(a) === normalize(b) || one !== void 0 && two !== void 0 && one.ino === two.ino && one.dev === two.dev;
+  const [one, two] = [a, b].map((path) => statSync7(join17(root, path), { bigint: true, throwIfNoEntry: false }));
+  return normalize2(a) === normalize2(b) || one !== void 0 && two !== void 0 && one.ino === two.ino && one.dev === two.dev;
 }
 function stopIfHidden(root, files, now, config, raw, chosen2) {
   for (const [key, name] of [["tagDictionary", "tag-dictionary.json"], ["categoryDictionary", "category-dictionary.json"]]) {
@@ -18297,23 +18329,23 @@ function stopIfHidden(root, files, now, config, raw, chosen2) {
 function copyDotFolder(root, settings, files) {
   for (const [key, value] of Object.entries(settings)) if (typeof value === "string") settings[key] = value.replace(/^\.tow(?=\/|$)/, "tow");
   const visit2 = (folder2) => {
-    for (const entry of readdirSync6(join16(root, folder2), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
+    for (const entry of readdirSync6(join17(root, folder2), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
       const path = `${folder2}/${entry.name}`;
       if (entry.isDirectory()) visit2(path);
       else if (!entry.isFile()) throw new ConfigError(`${path} is a link; replace it with the file first`);
       else if (path !== ".tow/config.json" && !(path.endsWith(".json") && !hasEntries(path, textIn(root, path)))) {
         if (/\.(md|json)$/.test(path)) textIn(root, path);
-        files.set(path.slice(1), { text: readFileSync10(join16(root, path)), from: path });
+        files.set(path.slice(1), { text: readFileSync10(join17(root, path)), from: path });
       }
     }
   };
   visit2(".tow");
 }
 function addRules(root, files, from, to) {
-  if (!isFile2(join16(root, from))) return;
+  if (!isFile2(join17(root, from))) return;
   textIn(root, from);
-  const body = bodyOf(readFileSync10(join16(root, from))).toString("utf8").replace(/\r\n?/g, "\n").replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, "");
-  const exists = isFile2(join16(root, to)), copied = files.get(to), base = exists ? textIn(root, to) : copied.from === void 0 ? copied.text.toString() : textIn(root, copied.from);
+  const body = bodyOf(readFileSync10(join17(root, from))).toString("utf8").replace(/\r\n?/g, "\n").replace(/^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, "");
+  const exists = isFile2(join17(root, to)), copied = files.get(to), base = exists ? textIn(root, to) : copied.from === void 0 ? copied.text.toString() : textIn(root, copied.from);
   if (!body || base.includes(body)) return;
   files.set(to, { text: `${base.replace(/\n+$/, "")}
 
@@ -18325,10 +18357,10 @@ ${body}
 function checkTargets(root, folders, files) {
   const all2 = [...folders, ...files].map((path) => path.replace(/^\.\//, ""));
   for (const [index, path] of all2.entries()) {
-    const isFolder2 = index < folders.length, found = lstatSync7(join16(root, path), { throwIfNoEntry: false }) && statSync7(join16(root, path), { throwIfNoEntry: false });
-    if (!isInside(root, join16(root, path))) throw new ConfigError(`${path} leads out of the vault`);
-    if (found === void 0 ? lstatSync7(join16(root, path), { throwIfNoEntry: false }) : isFolder2 ? !found.isDirectory() : !found.isFile()) throw new ConfigError(`${path} should be a ${isFolder2 ? "folder" : "file"}, and something else is there`);
-    for (let above = dirname8(path); above !== "."; above = dirname8(above)) if (!isFolderAt(root, above) && lstatSync7(join16(root, above), { throwIfNoEntry: false })) throw new ConfigError(`${above} should be a folder, and something else is there`);
+    const isFolder2 = index < folders.length, found = lstatSync7(join17(root, path), { throwIfNoEntry: false }) && statSync7(join17(root, path), { throwIfNoEntry: false });
+    if (!isInside(root, join17(root, path))) throw new ConfigError(`${path} leads out of the vault`);
+    if (found === void 0 ? lstatSync7(join17(root, path), { throwIfNoEntry: false }) : isFolder2 ? !found.isDirectory() : !found.isFile()) throw new ConfigError(`${path} should be a ${isFolder2 ? "folder" : "file"}, and something else is there`);
+    for (let above = dirname8(path); above !== "."; above = dirname8(above)) if (!isFolderAt(root, above) && lstatSync7(join17(root, above), { throwIfNoEntry: false })) throw new ConfigError(`${above} should be a folder, and something else is there`);
     if (!isFolder2 && all2.some((other, at) => at !== index && (other === path || other.startsWith(`${path}/`)))) throw new ConfigError(`the settings use ${path} for two things`);
   }
 }
@@ -18340,7 +18372,7 @@ var hasOtherNotes = (root, cfg) => {
 // src/main.ts
 var plugin = (() => {
   for (let folder2 = dirname9(fileURLToPath(import.meta.url)); folder2 !== dirname9(folder2); folder2 = dirname9(folder2)) {
-    if (isFile2(join17(folder2, "plugin.json"))) return folder2;
+    if (isFile2(join18(folder2, "plugin.json"))) return folder2;
   }
   throw new Error("plugin.json is missing; reinstall the TOW plugin");
 })();
@@ -18365,7 +18397,7 @@ var OPTIONS = {
   where: { type: "string", multiple: true }
 };
 var PAGING = { limit: { type: "string" }, offset: { type: "string" }, source: { type: "string" }, json: { type: "boolean" } };
-function parse3(command, args, options, allowPositionals = false) {
+function parse4(command, args, options, allowPositionals = false) {
   try {
     return parseArgs({ args, options, allowPositionals });
   } catch (error) {
@@ -18381,7 +18413,7 @@ function whole(name, text2, least, fallback) {
 }
 function search(command, args, root) {
   const byTags = command === "search-tags";
-  const { values, positionals } = parse3(command, args, { ...byTags ? {} : OPTIONS, ...PAGING }, byTags);
+  const { values, positionals } = parse4(command, args, { ...byTags ? {} : OPTIONS, ...PAGING }, byTags);
   const { limit, offset, source, json, ...conditions } = values;
   if (!byTags && !Object.keys(conditions).length) {
     throw new ConfigError("search needs at least one of --tags, --about, --title, --where, --path, --body\ntow help search explains them");
@@ -18451,7 +18483,7 @@ function main(argv) {
     return command === void 0 ? 2 : 0;
   }
   if (command === "--version") {
-    console.log(JSON.parse(readFileSync11(join17(plugin, "plugin.json"), "utf8")).version);
+    console.log(JSON.parse(readFileSync11(join18(plugin, "plugin.json"), "utf8")).version);
     return 0;
   }
   if (command === "help" && Object.hasOwn(FORMER, args.join(" "))) return unknown(args);
@@ -18463,11 +18495,11 @@ function main(argv) {
   if (command === "help") return unknown([asked2, ...args.slice(1)]);
   if (command === "search" || command === "search-tags") return search(command, args, root);
   if (command === "install" || command === "update") {
-    const { values } = parse3(command, args, { apply: { type: "boolean" }, agents: { type: "string" } });
+    const { values } = parse4(command, args, { apply: { type: "boolean" }, agents: { type: "string" } });
     return manage(command, plugin, values.apply ?? false, values.agents);
   }
   if (command === "set") {
-    const { positionals, values: { apply: apply2 = false } } = parse3(command, args, CHANGES, true);
+    const { positionals, values: { apply: apply2 = false } } = parse4(command, args, CHANGES, true);
     const { vault, project } = places(root), cwd = process.cwd(), changes = changesIn(command, args);
     if (!positionals.length || !changes.length) throw new ConfigError("set needs notes and at least one of --add, --remove, --set\ntow help set explains it");
     if (vault && (isInside(vault.root, cwd) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply2);
@@ -18477,12 +18509,12 @@ function main(argv) {
   if (command === "dict") {
     const [action, ...rest] = args;
     if (action === "category") {
-      const { values: values2, positionals: positionals2 } = parse3(command, rest, { apply: { type: "boolean" } }, true);
+      const { values: values2, positionals: positionals2 } = parse4(command, rest, { apply: { type: "boolean" } }, true);
       return addCategory(resolveVault(process.cwd(), root), process.cwd(), positionals2, values2.apply ?? false);
     }
     if (action === void 0 || !DICT_ACTIONS.includes(action)) throw new ConfigError(`dict needs one of ${DICT_ACTIONS.join(", ")}, category
 tow help dict explains them`);
-    const { values, positionals } = parse3(command, rest, { ...CHANGES, source: { type: "string" }, "no-alias": { type: "boolean" } }, true);
+    const { values, positionals } = parse4(command, rest, { ...CHANGES, source: { type: "string" }, "no-alias": { type: "boolean" } }, true);
     const { vault, project } = places(root), cwd = process.cwd();
     return dict(targetOf(values.source, cwd, vault, project?.registered ? project.project : null), cwd, {
       command: action,
@@ -18493,14 +18525,14 @@ tow help dict explains them`);
     });
   }
   if (command === "check") {
-    const { values, positionals } = parse3(command, args, { json: { type: "boolean" } }, true), { vault, project } = places(root), cwd = process.cwd();
+    const { values, positionals } = parse4(command, args, { json: { type: "boolean" } }, true), { vault, project } = places(root), cwd = process.cwd();
     if (vault && (root !== void 0 || isInside(vault.root, cwd) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
     if (!project?.registered) throw new NoVaultError("no vault found; run tow-setup");
     if (positionals.length || values.json) throw new ConfigError("in a project, check takes no notes and no --json: it checks every tagged document");
     return checkProject(project.project, vault && vaultTags(vault, readConfig(vault)));
   }
   if (command === "send") {
-    const { values: { source, transformed = false, apply: apply2 = false }, positionals: [draft, dest, ...more] } = parse3(command, args, { source: { type: "string" }, transformed: { type: "boolean" }, apply: { type: "boolean" } }, true);
+    const { values: { source, transformed = false, apply: apply2 = false }, positionals: [draft, dest, ...more] } = parse4(command, args, { source: { type: "string" }, transformed: { type: "boolean" }, apply: { type: "boolean" } }, true);
     if (dest === void 0 || more.length || source === void 0) throw new ConfigError("send needs a draft, a new path in the vault and --source\ntow help send explains it");
     return send(resolveVault(process.cwd(), root), draft, dest, source, transformed, apply2);
   }
@@ -18511,25 +18543,25 @@ tow help dict explains them`);
       return listProject(here(null).project);
     }
     if (action !== "init") return unknown([command, ...args]);
-    const { values: { mode, exclude = [], apply: apply2 = false } } = parse3(command, rest, { mode: { type: "string" }, exclude: { type: "string", multiple: true }, apply: { type: "boolean" } });
+    const { values: { mode, exclude = [], apply: apply2 = false } } = parse4(command, rest, { mode: { type: "string" }, exclude: { type: "string", multiple: true }, apply: { type: "boolean" } });
     if (mode !== "local" && mode !== "shared") throw new ConfigError("--mode must be local or shared\ntow help project explains them");
     const vault = resolveVault(process.cwd(), root);
     return initProject(here(vault).project, vault, mode, exclude, apply2);
   }
   if (command === "connect") {
-    const { values, positionals } = parse3(command, args, { apply: { type: "boolean" } }, true);
+    const { values, positionals } = parse4(command, args, { apply: { type: "boolean" } }, true);
     if (positionals.length > 1) throw new ConfigError("connect takes one vault folder");
     return connect(positionals[0], process.cwd(), values.apply ?? false);
   }
   if (command === "config") {
-    parse3(command, args, {});
+    parse4(command, args, {});
     return showConfig(resolveVault(process.cwd(), root));
   }
   if (command === "init") {
-    const { values: { scope, dictionaries = false, apply: apply2 = false } } = parse3(command, args, { scope: { type: "string" }, dictionaries: { type: "boolean" }, apply: { type: "boolean" } });
+    const { values: { scope, dictionaries = false, apply: apply2 = false } } = parse4(command, args, { scope: { type: "string" }, dictionaries: { type: "boolean" }, apply: { type: "boolean" } });
     return init(resolveVault(process.cwd(), root), process.cwd(), plugin, { ...scope === void 0 ? {} : { scope }, dictionaries, apply: apply2 });
   }
-  if (command === "uninstall") return unregister(plugin, parse3(command, args, { apply: { type: "boolean" } }).values.apply ?? false);
+  if (command === "uninstall") return unregister(plugin, parse4(command, args, { apply: { type: "boolean" } }).values.apply ?? false);
   return unknown([command, ...args]);
 }
 try {
