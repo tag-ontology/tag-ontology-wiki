@@ -159,7 +159,7 @@ vault 유지 관리만 할 때는 vault를 호스트 작업 폴더로 엽니다.
 
 에이전트는 `tow` 명령을 씁니다. `tow-setup`에서 한 번 등록하면 항상 설치된 플러그인을 실행하므로, 플러그인을 업데이트하면 명령도 함께 바뀝니다. `tow install`은 다른 에이전트에도 TOW를 설치하고 `tow update`는 모든 에이전트의 TOW를 업데이트합니다. 둘 다 `--apply`를 붙이기 전에는 할 일만 보여 줍니다. 등록하지 않아도 `node <plugin>/scripts/tow.js`로 똑같이 쓸 수 있습니다. 명령 목록은 `tow help`에 있습니다. 프로젝트 명령은 프로젝트에서 실행하고, 볼트를 지정할 때는 `--root <vault>`를 씁니다.
 
-TOW 0.9.1과 `tag-ontology` 0.9.0 모두 `doctor` 명령은 없습니다. 먼저 다음을 확인합니다.
+TOW 0.9.1과 `tag-ontology` 0.9.1 모두 `doctor` 명령은 없습니다. 먼저 다음을 확인합니다.
 
 ```bash
 node --version

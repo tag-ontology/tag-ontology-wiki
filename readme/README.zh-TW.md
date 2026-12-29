@@ -159,7 +159,7 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 代理使用 `tow` 指令。透過 `tow-setup` 註冊一次後，它一律執行已安裝的外掛程式，因此更新外掛程式就會更新指令。`tow install` 也會將 TOW 安裝到你的其他代理，`tow update` 則更新所有代理中的 TOW；加上 `--apply` 之前，兩者都只顯示計畫。不註冊也可以用 `node <plugin>/scripts/tow.js` 完成相同操作。`tow help` 會列出所有指令。專案指令在專案中執行；指定 vault 時使用 `--root <vault>`。
 
-TOW 0.9.1 和 `tag-ontology` 0.9.0 都沒有 `doctor` 指令。請先執行：
+TOW 0.9.1 和 `tag-ontology` 0.9.1 都沒有 `doctor` 指令。請先執行：
 
 ```bash
 node --version

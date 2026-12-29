@@ -160,7 +160,7 @@ La recherche est possible sans enregistrer le projet ni disposer de dictionnaire
 
 Les agents exécutent `tow`. `tow-setup` l'enregistre une fois ; il exécute ensuite toujours le plugin installé, si bien que mettre à jour le plugin met à jour la commande. `tow install` installe aussi TOW dans vos autres agents et `tow update` le met à jour dans tous ; les deux affichent leur plan tant que vous n'ajoutez pas `--apply`. Sans enregistrement, `node <plugin>/scripts/tow.js` fait la même chose. `tow help` liste les commandes. Exécutez les commandes de projet depuis le projet ; pour désigner un coffre, utilisez `--root <vault>`.
 
-Ni TOW 0.9.1 ni `tag-ontology` 0.9.0 ne possèdent de commande `doctor`. Commencez par :
+Ni TOW 0.9.1 ni `tag-ontology` 0.9.1 ne possèdent de commande `doctor`. Commencez par :
 
 ```bash
 node --version

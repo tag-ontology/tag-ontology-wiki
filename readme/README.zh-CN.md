@@ -159,7 +159,7 @@ agy plugin install https://github.com/tag-ontology/tag-ontology-wiki
 
 智能体使用 `tow` 命令。通过 `tow-setup` 注册一次后，它始终运行已安装的插件，因此更新插件就会更新命令。`tow install` 还会把 TOW 安装到你的其他智能体，`tow update` 会更新所有智能体中的 TOW；在加上 `--apply` 之前，两者都只显示计划。不注册也可以用 `node <plugin>/scripts/tow.js` 完成同样的操作。`tow help` 列出所有命令。项目命令在项目中运行；指定 vault 时使用 `--root <vault>`。
 
-TOW 0.9.1 和 `tag-ontology` 0.9.0 均没有 `doctor` 命令。先运行：
+TOW 0.9.1 和 `tag-ontology` 0.9.1 均没有 `doctor` 命令。先运行：
 
 ```bash
 node --version
