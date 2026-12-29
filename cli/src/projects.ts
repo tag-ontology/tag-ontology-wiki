@@ -1,12 +1,13 @@
 // Projects: `tow project init`, the tags of documents in .tow/ (`tow set`), and what `tow check` finds there.
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { serialize, validate, type RawDictionary } from 'tag-ontology';
 import { DOCUMENTS, fromVault, PROJECT_DICTIONARY, projectTags } from './dictionaries.ts';
-import { createFile, gitTop, isIgnored, replaceFile, trackedFiles, visibleNotes } from './files.ts';
-import { ConfigError, isFile, isInside, messageOf, readObject, readText, real, realTarget, requireProject, vaultLayout, type Project, type Vault } from './places.ts';
+import { createFile, hasFile, isStoredPath, replaceFile, vaultLayout } from 'tag-ontology/vault';
+import { gitTop, isIgnored, trackedFiles, visibleNotes } from './files.ts';
+import { ConfigError, isFile, isInside, isSamePlace, messageOf, readObject, readText, requireProject, type Project, type Vault } from './places.ts';
 
 export type Mode = 'local' | 'shared';
 
@@ -23,7 +24,7 @@ documents.local.json
 
 export function initProject({ root, home }: Project, vault: Vault, mode: Mode, exclude: string[], apply: boolean): number {
   if (vaultLayout(root) !== 'plain') throw new ConfigError(`this folder is a vault, not a project: ${root}`);
-  if (root === real(homedir())) throw new ConfigError('the home folder can\'t be a project');
+  if (isSamePlace(root, homedir())) throw new ConfigError('the home folder can\'t be a project');
   if (home !== root) throw new ConfigError(`this worktree already uses ${join(home, '.tow')}`);
   const folder = vault.layout === 'tow' ? 'tow' : vault.layout === 'dot' ? '.tow' : null;
   const manual = folder && join(vault.root, folder, 'tags.md');
@@ -35,7 +36,7 @@ export function initProject({ root, home }: Project, vault: Vault, mode: Mode, e
   };
   for (const path of Object.keys(files)) {
     if (lstatSync(join(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
-    if (!isInside(realTarget(join(root, path)), root)) throw new ConfigError(`${path} leads out of the project`);
+    if (!isInside(root, join(root, path))) throw new ConfigError(`${path} leads out of the project`);
   }
   const inGit = gitTop(root) !== null;
   if (inGit && mode === 'shared' && Object.keys(files).some(path => isIgnored(root, path))) {
@@ -73,18 +74,7 @@ function digest(root: string, path: string): string {
   }
 }
 
-// Whether the document has exactly this name, also where the disk doesn't tell a.md from A.md.
-function existsExactly(root: string, path: string): boolean {
-  let folder = root;
-  for (const part of path.split('/')) {
-    try { if (!readdirSync(folder).includes(part)) return false; } catch { return false; }
-    folder = join(folder, part);
-  }
-  return isFile(folder);
-}
-
-const isDocument = (root: string, path: string): boolean =>
-  path.endsWith('.md') && !path.startsWith('/') && !/\\/.test(path) && !path.split('/').some(part => !part || part === '.' || part === '..') && isInside(realTarget(join(root, path)), root);
+const isDocument = (root: string, path: string): boolean => path.endsWith('.md') && isStoredPath(path) && isInside(root, join(root, path));
 
 type Entries = Record<string, { tags?: unknown; sha256?: unknown }>;
 const tagsOf = (entry: { tags?: unknown } | undefined): string[] => Array.isArray(entry?.tags) ? entry.tags.filter(tag => typeof tag === 'string') : [];
@@ -102,7 +92,7 @@ export function tagDocuments(project: Project, vault: RawDictionary | null, docu
     if (unknown !== undefined) throw new ConfigError(`${path} has the tag ${unknown}, which no dictionary has; register it with tow dict add, or take it off with --remove`);
     for (const entries of next) delete entries[path];
     if (!tags.length) continue;
-    if (!existsExactly(root, path)) throw new ConfigError(`there is no document with exactly this name: ${path}`);
+    if (!hasFile(root, path)) throw new ConfigError(`there is no document with exactly this name: ${path}`);
     // In a shared project, the tags of a document that is not in Git stay out of Git too.
     next[shared && !trackedFiles(root, path).length ? 1 : 0]![path] = { tags, sha256: digest(root, path) };
   }
@@ -148,7 +138,7 @@ export function projectFindings(project: Project, vault: RawDictionary | null): 
   for (const [index, name] of DOCUMENTS.entries()) {
     for (const [path, entry] of Object.entries(readObject(join(home, name), true) as Entries)) {
       if (typeof entry?.sha256 !== 'string' || !isDocument(root, path)) continue;
-      const exists = existsExactly(root, path), findings: string[] = [];
+      const exists = hasFile(root, path), findings: string[] = [];
       if (shared && index === 0 && exists && !trackedFiles(root, path).length) findings.push(`local-entry-in-shared ${path}`);
       if (!exists) findings.push(`missing ${path}`);
       else if (digest(root, path) !== entry.sha256) findings.push(`stale ${path}`);

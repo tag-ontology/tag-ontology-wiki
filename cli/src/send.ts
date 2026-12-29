@@ -2,7 +2,7 @@
 import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { checkDraft } from './set.ts';
-import { ConfigError, isInside, messageOf, readConfig, real, realTarget, type Vault } from './places.ts';
+import { ConfigError, isInside, messageOf, readConfig, type Vault } from './places.ts';
 
 const NOTE_FOLDERS = ['projects', 'areas', 'resources', 'inbox'] as const;
 
@@ -27,7 +27,7 @@ export function send(vault: Vault, draft: string, dest: string, source: string, 
     throw new ConfigError(`send needs a new .md path under a note folder of the vault (${folders.join(', ')}); to send elsewhere, set projects, areas, resources or inbox to that folder in the vault's config`);
   }
   const target = join(vault.root, ...parts), folder = join(vault.root, parts[0]!);
-  const contained = () => isInside(realTarget(folder), vault.root) && isInside(realTarget(target), realTarget(folder));
+  const contained = () => isInside(vault.root, folder) && isInside(folder, target);
   if (!contained()) throw new ConfigError(`${dest} leads out of its note folder`);
 
   const read = (path: string): Buffer => {
@@ -54,7 +54,7 @@ export function send(vault: Vault, draft: string, dest: string, source: string, 
     if (made) rmSync(target, { force: true });
     // Only the folders made here, and only while they are empty.
     if (first !== undefined) {
-      try { for (let at = dirname(target); isInside(real(at), real(first)); at = dirname(at)) rmdirSync(at); } catch { /* It holds something. */ }
+      try { for (let at = dirname(target); isInside(first, at); at = dirname(at)) rmdirSync(at); } catch { /* It holds something. */ }
     }
     throw error;
   }

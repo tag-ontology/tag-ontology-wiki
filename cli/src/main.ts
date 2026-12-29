@@ -4,13 +4,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { SearchError, type Conditions } from 'tag-ontology';
+import { VaultError } from 'tag-ontology/vault';
 import { manage, unregister } from './agents.ts';
 import { COMMAND_HELP, HELP } from './help.ts';
 import { checkProject, checkVault } from './check.ts';
 import { addCategory, dict, targetOf, type Request as DictRequest } from './dict.ts';
 import { vaultTags } from './dictionaries.ts';
 import { listProject } from './files.ts';
-import { ConfigError, isFile, isInside, messageOf, NoVaultError, readConfig, real, resolveProject, resolveVault, type Vault } from './places.ts';
+import { ConfigError, isFile, isInside, messageOf, NoVaultError, readConfig, resolveProject, resolveVault, type Vault } from './places.ts';
 import { initProject } from './projects.ts';
 import { searchEverywhere, type Request } from './search.ts';
 import { send } from './send.ts';
@@ -142,7 +143,7 @@ function main(argv: string[]): number {
     const { positionals, values: { apply = false } } = parse(command, args, CHANGES, true);
     const { vault, project } = places(root), cwd = process.cwd(), changes = changesIn(command, args);
     if (!positionals.length || !changes.length) throw new ConfigError('set needs notes and at least one of --add, --remove, --set\ntow help set explains it');
-    if (vault && (isInside(real(cwd), vault.root) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply);
+    if (vault && (isInside(vault.root, cwd) || !project?.registered)) return setInVault(vault, cwd, positionals, changes, apply);
     if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
     return setInProject(project.project, vault && vaultTags(vault, readConfig(vault)), cwd, positionals, changes, apply);
   }
@@ -161,7 +162,7 @@ function main(argv: string[]): number {
   }
   if (command === 'check') {
     const { values, positionals } = parse(command, args, { json: { type: 'boolean' } }, true), { vault, project } = places(root), cwd = process.cwd();
-    if (vault && (root !== undefined || isInside(real(cwd), vault.root) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
+    if (vault && (root !== undefined || isInside(vault.root, cwd) || !project?.registered)) return checkVault(vault, cwd, positionals, values.json ?? false);
     if (!project?.registered) throw new NoVaultError('no vault found; run tow-setup');
     if (positionals.length || values.json) throw new ConfigError('in a project, check takes no notes and no --json: it checks every tagged document');
     return checkProject(project.project, vault && vaultTags(vault, readConfig(vault)));
@@ -200,7 +201,7 @@ function main(argv: string[]): number {
 try {
   process.exitCode = main(process.argv.slice(2));
 } catch (error) {
-  const wrong = error instanceof ConfigError || error instanceof SearchError || error instanceof Error && 'syscall' in error;
+  const wrong = error instanceof VaultError || error instanceof SearchError || error instanceof Error && 'syscall' in error;
   console.error(`tow: ${messageOf(error)}`);
   process.exitCode = wrong ? 2 : 70;
 }
