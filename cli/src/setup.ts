@@ -143,7 +143,7 @@ export function init(vault: Vault, cwd: string, plugin: string, { scope, diction
   }
   const sources = [...new Set([...files.values()].flatMap(({ from }) => from ?? []))];
   if (sources.length) {
-    console.log(`The old files stay as they are, and TOW ${apply ? 'no longer reads' : 'would no longer read'} them: ${sources.join(', ')}. They can be deleted once every device has the Tag Ontology plugin 0.10.1 or later.`);
+    console.log(`The old files stay as they are, and TOW ${apply ? 'no longer reads' : 'would no longer read'} them: ${sources.join(', ')}. They can be deleted once every device has the Tag Ontology plugin 0.10.1 or later${other === null ? '' : ', with its setting changed'}.`);
   }
   if (!apply) console.log('Nothing was changed. Add --apply to do this.');
   return 0;
@@ -182,7 +182,7 @@ function pluginDictionary(root: string): string | null {
 
 // Also by another spelling, or through a link.
 function isSame(root: string, a: string, b: string): boolean {
-  const [one, two] = [a, b].map(path => statSync(join(root, path), { throwIfNoEntry: false }));
+  const [one, two] = [a, b].map(path => statSync(join(root, path), { bigint: true, throwIfNoEntry: false }));
   return normalize(a) === normalize(b) || one !== undefined && two !== undefined && one.ino === two.ino && one.dev === two.dev;
 }
 

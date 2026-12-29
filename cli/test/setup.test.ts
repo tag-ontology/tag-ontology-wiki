@@ -167,6 +167,11 @@ test("a new vault goes on with the dictionary chosen in the plugin", context => 
   assert.match(setUp(context, { ...plugin, 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': { ai: { description: 'AI', broader: [] } } }).ok('init'), /plugin uses another dictionary, Meta\/My-Tags\.json/);
 });
 
+test('the dictionary that the plugin still uses is not called free to delete', context => {
+  const { ok } = setUp(context, { '.obsidian/plugins/tag-ontology/data.json': { dictionaryPath: 'Tag-Dictionary.json', dictionaryPathExplicit: true }, 'Tag-Dictionary.json': TAGS, '01_Projects/a.md': NOTE });
+  assert.match(ok('init', '--apply'), /plugin uses another dictionary, Tag-Dictionary\.json[^]*0\.10\.1 or later, with its setting changed\./);
+});
+
 test('older files that are not taken over are named, but not those in use or of a project', context => {
   const { ok, file } = setUp(context, { 'tow/config.json': { kind: 'vault', scope: 'vault' }, 'tow/tags.md': 'new\n', 'Tag-Dictionary.md': 'old\n', 'Category-Dictionary.md': '- `ai` : AI\n', '.tow/categories.md': 'x' });
   assert.match(ok('init', '--apply'), /does not read these files: Tag-Dictionary\.md, \.tow\/categories\.md\./);

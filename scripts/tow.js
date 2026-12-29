@@ -10692,7 +10692,7 @@ function init(vault, cwd, plugin2, { scope, dictionaries, apply: apply2 }) {
   }
   const sources = [...new Set([...files.values()].flatMap(({ from }) => from ?? []))];
   if (sources.length) {
-    console.log(`The old files stay as they are, and TOW ${apply2 ? "no longer reads" : "would no longer read"} them: ${sources.join(", ")}. They can be deleted once every device has the Tag Ontology plugin 0.10.1 or later.`);
+    console.log(`The old files stay as they are, and TOW ${apply2 ? "no longer reads" : "would no longer read"} them: ${sources.join(", ")}. They can be deleted once every device has the Tag Ontology plugin 0.10.1 or later${other === null ? "" : ", with its setting changed"}.`);
   }
   if (!apply2) console.log("Nothing was changed. Add --apply to do this.");
   return 0;
@@ -10730,7 +10730,7 @@ function pluginDictionary(root) {
   return hasEntries(path, textAt(root, path)) ? normalize(path).split(sep6).join("/") : null;
 }
 function isSame(root, a, b) {
-  const [one, two] = [a, b].map((path) => statSync4(join14(root, path), { throwIfNoEntry: false }));
+  const [one, two] = [a, b].map((path) => statSync4(join14(root, path), { bigint: true, throwIfNoEntry: false }));
   return normalize(a) === normalize(b) || one !== void 0 && two !== void 0 && one.ino === two.ino && one.dev === two.dev;
 }
 function stopIfHidden(root, files, now, config, raw, chosen2) {
