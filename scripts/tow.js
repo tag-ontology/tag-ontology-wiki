@@ -16430,7 +16430,7 @@ function readNotes(root, options = {}) {
 }
 
 // ../../tag-ontology/packages/tag-ontology/dist/vault/settings.js
-import { existsSync as existsSync3, readFileSync as readFileSync5, statSync as statSync4 } from "node:fs";
+import { existsSync as existsSync3, lstatSync as lstatSync3, readFileSync as readFileSync5, statSync as statSync4 } from "node:fs";
 import { dirname as dirname4, isAbsolute as isAbsolute4, join as join5, resolve as resolve4 } from "node:path";
 var SettingsError = class extends VaultError {
 };
@@ -16493,6 +16493,8 @@ function vaultLayout(folder2) {
   }
 }
 function requireReadable(folder2) {
+  if (kindOf(join5(folder2, "tow")) === "vault" || isProject(folder2))
+    return;
   for (const name of ["tow/config.json", ".tow/config.json"]) {
     const file = join5(folder2, name);
     let text2 = "";
@@ -16500,7 +16502,7 @@ function requireReadable(folder2) {
       text2 = readFileSync5(file, "utf8");
       JSON.parse(text2);
     } catch (error) {
-      if (!existsSync3(file) || name === ".tow/config.json" && !/"kind"\s*:\s*"vault"/.test(text2))
+      if (lstatSync3(file, { throwIfNoEntry: false })?.isDirectory() !== false || name === ".tow/config.json" && !/"kind"\s*:\s*"vault"/.test(text2))
         continue;
       throw new SettingsError(`${file} is there but can't be read as the settings of a vault: ${messageOf(error)}; correct it first`, { cause: error });
     }
@@ -16611,7 +16613,7 @@ var inDocs = (path, docs) => !docs.length || docs.map((doc) => doc.replace(/\/+$
 
 // src/agents.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { accessSync, chmodSync as chmodSync2, constants, existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync, readdirSync as readdirSync4, readFileSync as readFileSync6, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { accessSync, chmodSync as chmodSync2, constants, existsSync as existsSync5, lstatSync as lstatSync4, mkdirSync, readdirSync as readdirSync4, readFileSync as readFileSync6, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { delimiter, join as join7 } from "node:path";
 
@@ -16783,7 +16785,7 @@ var current = (path) => {
   try {
     return readFileSync6(path, "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return lstatSync3(path, { throwIfNoEntry: false }) ? "" : null;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return lstatSync4(path, { throwIfNoEntry: false }) ? "" : null;
     throw new ConfigError(`can't read ${path}: ${messageOf2(error)}`);
   }
 };
@@ -17285,7 +17287,7 @@ function listProject(project) {
 var problem = (result) => result === null ? "git executable is unavailable" : result.error || "git failed";
 
 // src/note.ts
-import { lstatSync as lstatSync4, readFileSync as readFileSync7 } from "node:fs";
+import { lstatSync as lstatSync5, readFileSync as readFileSync7 } from "node:fs";
 import { join as join10 } from "node:path";
 var import_yaml2 = __toESM(require_dist2(), 1);
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -17402,7 +17404,7 @@ function merge(original, start, yaml, changed, lines2) {
   return original.slice(from(0), from(head)) + lines2(changed.slice(head, changed.length - tail)) + original.slice(from(yaml.length - tail), from(yaml.length));
 }
 function readNote(root, path) {
-  const file = join10(root, path), stats = lstatSync4(file, { throwIfNoEntry: false });
+  const file = join10(root, path), stats = lstatSync5(file, { throwIfNoEntry: false });
   if (!stats?.isFile()) throw new ConfigError(stats ? `${path} is not a plain file` : `${path} doesn't exist`);
   const bytes2 = readFileSync7(file);
   try {
@@ -17420,7 +17422,7 @@ import { join as join12 } from "node:path";
 
 // src/projects.ts
 import { createHash as createHash2 } from "node:crypto";
-import { lstatSync as lstatSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync8, rmdirSync, rmSync as rmSync3 } from "node:fs";
+import { lstatSync as lstatSync6, mkdirSync as mkdirSync2, readFileSync as readFileSync8, rmdirSync, rmSync as rmSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { join as join11 } from "node:path";
 var GITIGNORE = {
@@ -17447,7 +17449,7 @@ function initProject({ root, home }, vault, mode, exclude, apply2) {
     ...manual && isFile2(manual) ? { ".tow/tags.md": readText(manual) } : {}
   };
   for (const path of Object.keys(files)) {
-    if (lstatSync5(join11(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
+    if (lstatSync6(join11(root, path), { throwIfNoEntry: false })) throw new ConfigError(`${path} already exists in the project`);
     if (!isInside(root, join11(root, path))) throw new ConfigError(`${path} leads out of the project`);
   }
   const inGit = gitTop(root) !== null;
@@ -17455,7 +17457,7 @@ function initProject({ root, home }, vault, mode, exclude, apply2) {
     throw new ConfigError("Git ignores .tow/, so it can't be shared; remove that ignore rule first");
   }
   if (inGit && mode === "local" && trackedFiles(root, ".tow").length) throw new ConfigError("local mode is not possible while .tow/ has files in Git");
-  const had = lstatSync5(join11(root, ".tow"), { throwIfNoEntry: false }) !== void 0, created = [];
+  const had = lstatSync6(join11(root, ".tow"), { throwIfNoEntry: false }) !== void 0, created = [];
   if (apply2) {
     try {
       mkdirSync2(join11(root, ".tow"), { recursive: true });
@@ -18121,7 +18123,7 @@ function searchEverywhere(request, vault, project) {
 }
 
 // src/send.ts
-import { closeSync as closeSync2, existsSync as existsSync10, lstatSync as lstatSync6, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync10, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { closeSync as closeSync2, existsSync as existsSync10, lstatSync as lstatSync7, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync10, rmdirSync as rmdirSync2, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { dirname as dirname7, isAbsolute as isAbsolute6, join as join16 } from "node:path";
 var NOTE_FOLDERS = ["projects", "areas", "resources", "inbox"];
 function bodyOf(content) {
@@ -18155,7 +18157,7 @@ function send(vault, draft, dest, source, transformed, apply2) {
   const content = read(draft), original = read(source);
   if (!transformed && !bodyOf(content).equals(bodyOf(original))) throw new ConfigError("the draft's text is not the text of the source; --transformed allows it when the user asked for a change");
   checkDraft(vault, content.toString("utf8"));
-  if (lstatSync6(target, { throwIfNoEntry: false })) throw new ConfigError(`${dest} already exists; choose another name`);
+  if (lstatSync7(target, { throwIfNoEntry: false })) throw new ConfigError(`${dest} already exists; choose another name`);
   if (!apply2) {
     console.log(`would create ${dest}
 Nothing was changed. Add --apply to do this.`);
@@ -18188,7 +18190,7 @@ Nothing was changed. Add --apply to do this.`);
 }
 
 // src/setup.ts
-import { lstatSync as lstatSync7, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync11, statSync as statSync7 } from "node:fs";
+import { lstatSync as lstatSync8, mkdirSync as mkdirSync4, readdirSync as readdirSync6, readFileSync as readFileSync11, statSync as statSync7 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
 import { dirname as dirname8, isAbsolute as isAbsolute7, join as join17, normalize as normalize2, relative as relative5, sep as sep3 } from "node:path";
 function connect(given, cwd, apply2) {
@@ -18338,7 +18340,7 @@ var olderNames = (root) => [
   ...isProject(root) || !isFolderAt(root, ".tow") ? [] : readdirSync6(join17(root, ".tow"), { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => plainPath(root, relative5(root, join17(entry.parentPath, entry.name)).split(sep3).join("/"))).sort()
 ];
 var olderFiles = (root) => olderNames(root).filter((path) => {
-  if (!lstatSync7(join17(root, path), { throwIfNoEntry: false })) return false;
+  if (!lstatSync8(join17(root, path), { throwIfNoEntry: false })) return false;
   try {
     return path.endsWith(".md") || hasEntries(path, readFileSync11(join17(root, path), "utf8"));
   } catch {
@@ -18403,10 +18405,10 @@ ${body}
 function checkTargets(root, folders, files) {
   const all2 = [...folders, ...files].map((path) => path.replace(/^\.\//, ""));
   for (const [index, path] of all2.entries()) {
-    const isFolder2 = index < folders.length, found = lstatSync7(join17(root, path), { throwIfNoEntry: false }) && statSync7(join17(root, path), { throwIfNoEntry: false });
+    const isFolder2 = index < folders.length, found = lstatSync8(join17(root, path), { throwIfNoEntry: false }) && statSync7(join17(root, path), { throwIfNoEntry: false });
     if (!isInside(root, join17(root, path))) throw new ConfigError(`${path} leads out of the vault`);
-    if (found === void 0 ? lstatSync7(join17(root, path), { throwIfNoEntry: false }) : isFolder2 ? !found.isDirectory() : !found.isFile()) throw new ConfigError(`${path} should be a ${isFolder2 ? "folder" : "file"}, and something else is there`);
-    for (let above = dirname8(path); above !== "."; above = dirname8(above)) if (!isFolderAt(root, above) && lstatSync7(join17(root, above), { throwIfNoEntry: false })) throw new ConfigError(`${above} should be a folder, and something else is there`);
+    if (found === void 0 ? lstatSync8(join17(root, path), { throwIfNoEntry: false }) : isFolder2 ? !found.isDirectory() : !found.isFile()) throw new ConfigError(`${path} should be a ${isFolder2 ? "folder" : "file"}, and something else is there`);
+    for (let above = dirname8(path); above !== "."; above = dirname8(above)) if (!isFolderAt(root, above) && lstatSync8(join17(root, above), { throwIfNoEntry: false })) throw new ConfigError(`${above} should be a folder, and something else is there`);
     if (!isFolder2 && all2.some((other, at) => at !== index && (other === path || other.startsWith(`${path}/`)))) throw new ConfigError(`the settings use ${path} for two things`);
   }
 }
