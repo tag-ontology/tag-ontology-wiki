@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { place, WINDOWS, write } from './helpers.ts';
+import { git, namesIn, place, WINDOWS, write } from './helpers.ts';
 
 const TAGS = { rag: { description: 'RAG', broader: [] } }, NOTE = '---\ntags: [rag]\n---\nx\n';
 
@@ -19,10 +19,10 @@ function setUp(context: TestContext, files: Record<string, unknown>) {
 test('init shows and then creates the files and PARA folders of a new vault', context => {
   const { vault, ok, file } = setUp(context, {});
   assert.match(ok('init'), /would create 01_Projects\/[^]*would create tow\/config\.json\nNothing was changed/);
-  assert.deepEqual(readdirSync(vault), []);
+  assert.deepEqual(namesIn(vault), []);
   ok('init', '--apply');
-  assert.deepEqual(readdirSync(vault).sort(), ['00_Inbox', '01_Projects', '02_Areas', '03_Resources', '04_Archives', 'tow']);
-  assert.deepEqual(readdirSync(join(vault, 'tow')).sort(), ['categories.md', 'category-dictionary.json', 'config.json', 'tag-dictionary.json', 'tags.md']);
+  assert.deepEqual(namesIn(vault), ['00_Inbox', '01_Projects', '02_Areas', '03_Resources', '04_Archives', 'tow']);
+  assert.deepEqual(namesIn(join(vault, 'tow')), ['categories.md', 'category-dictionary.json', 'config.json', 'tag-dictionary.json', 'tags.md']);
   assert.equal(file('tow/config.json'), '{"kind": "vault"}\n');
   writeFileSync(join(vault, 'tow/tags.md'), 'mine');
   assert.equal(ok('init', '--apply'), 'nothing to create\n');
@@ -33,7 +33,7 @@ test('init --scope vault keeps the folders, and dictionaries come only when aske
   const { vault, ok, no, has } = setUp(context, { 'Notes/a.md': NOTE });
   assert.match(ok('init'), /notes outside the PARA folders/);
   ok('init', '--scope', 'vault', '--apply');
-  assert.deepEqual(readdirSync(vault).sort(), ['Notes', 'tow']);
+  assert.deepEqual(namesIn(vault), ['Notes', 'tow']);
   assert.equal(has('tow/tag-dictionary.json'), false);
   ok('init', '--dictionaries', '--apply');
   assert.equal(has('tow/tag-dictionary.json') && has('tow/category-dictionary.json'), true);
@@ -58,7 +58,7 @@ test('init does not follow links out of the vault', { skip: WINDOWS }, context =
   mkdirSync(out);
   symlinkSync(out, join(vault, 'tow'));
   no(/leads out/, 'init', '--apply');
-  assert.deepEqual(readdirSync(out), []);
+  assert.deepEqual(namesIn(out), []);
 });
 
 test("a vault that only the Obsidian plugin used before 0.10 can be searched after init, and its files stay", context => {
@@ -89,9 +89,11 @@ test('the Markdown dictionaries and settings of TOW 0.4 become the new files', c
 });
 
 test('a vault with its files in .tow/ gets them in tow/', context => {
-  const { ok, file, has } = setUp(context, {
+  const { vault, ok, file, has } = setUp(context, {
     '.tow/config.json': { kind: 'vault', tagDictionary: '.tow/mine.json', inbox: 'In' }, '.tow/mine.json': TAGS, '.tow/tags.md': 'rules\n', '.tow/sub/x.txt': 'x', '01_Projects/a.md': NOTE,
   });
+  // What macOS keeps beside a file on a USB disk, as another system sees it.
+  writeFileSync(join(vault, '.tow/._mine.json'), Buffer.from([0, 5, 22, 7, 255]));
   ok('init', '--apply');
   assert.deepEqual(JSON.parse(file('tow/config.json')), { kind: 'vault', tagDictionary: 'tow/mine.json', inbox: 'In' });
   assert.deepEqual([file('tow/mine.json'), file('tow/tags.md'), file('tow/sub/x.txt')], [file('.tow/mine.json'), 'rules\n', 'x']);
@@ -274,4 +276,71 @@ test('names from before 0.8.0 are gone and say what to use', context => {
     assert.match(tow(vault, ['help', name]).out, /^Usage: tow/, name);
     assert.equal(tow(vault, [name, '--help']).out, tow(vault, ['help', name]).out);
   }
+});
+
+test('folders in the settings are found by either form of their name', context => {
+  const loose = (text: string) => text.normalize('NFD');
+  const { vault, ok } = setUp(context, { 'tow/config.json': { kind: 'vault', projects: loose('프로젝트'), projectArchive: loose('보관') }, 'tow/tag-dictionary.json': TAGS, '프로젝트/a.md': NOTE, '프로젝트/x/보관/b.md': NOTE });
+  if (!existsSync(join(vault, loose('프로젝트')))) { context.skip('two names are two folders on this disk'); return; }
+  const found = () => assert.match(ok('search', '--tags', 'rag'), /1 found[^]*프로젝트\/a\.md/);
+  found();
+  write(vault, { 'd.md': NOTE });
+  for (const [at, folder] of [loose('프로젝트'), '프로젝트'].entries()) ok('send', join(vault, 'd.md'), `${folder}/새${at}.md`, '--source', join(vault, 'd.md'));
+  // Git can hold the other form too.
+  git(vault, 'init', '-q');
+  git(vault, 'config', 'core.precomposeunicode', 'false');
+  git(vault, 'update-index', '--add', '--cacheinfo', `100644,${git(vault, 'hash-object', '-w', '프로젝트/a.md').trim()},${loose('프로젝트/a.md')}`);
+  found();
+});
+
+test('a note folder that is not there yet is made by its name in the settings', context => {
+  const { vault, ok, has } = setUp(context, { 'tow/config.json': { kind: 'vault', projects: '프로젝트' }, 'd.md': NOTE, 'tow/tag-dictionary.json': TAGS });
+  ok('send', join(vault, 'd.md'), '프로젝트/a.md'.normalize('NFD'), '--source', join(vault, 'd.md'), '--apply');
+  assert.equal(has('프로젝트/a.md'), true);
+});
+
+test('an older vault keeps its dictionary, named in the settings in another form', context => {
+  const loose = (text: string) => text.normalize('NFD');
+  for (const [set, disk] of [['사전', loose('사전')], [loose('사전'), '사전']]) {
+    const { vault, ok, file } = setUp(context, { '.tow/config.json': { kind: 'vault', tagDictionary: `.tow/${set}.json` }, [`.tow/${disk}.json`]: TAGS, '01_Projects/a.md': NOTE });
+    if (!existsSync(join(vault, `.tow/${set}.json`))) { context.skip('two names are two files on this disk'); return; }
+    assert.doesNotMatch(ok('init', '--apply'), /does not read/);
+    assert.equal(JSON.parse(file('tow/config.json')).tagDictionary, 'tow/사전.json');
+    assert.match(ok('search', '--tags', 'rag'), /1 found/);
+  }
+});
+
+test('a vault with broken settings never gives way to the connected one', context => {
+  const { at, home, tow, vault, no } = setUp(context, { 'tow/tag-dictionary.json': TAGS, 'n.md': NOTE });
+  const other = write(join(at, 'other'), { 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': TAGS, '01_Projects/a.md': NOTE });
+  write(home, { '.tow/config.json': { kind: 'user', vault: other } });
+  const before = readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8');
+  for (const [settings, message] of [[Buffer.from('{"kind": "vault", "inbox": "\xb0\xa1"}', 'latin1'), /not UTF-8 text/], [Buffer.from('{"kind": "vault",'), /tow.config\.json is there but can't be read/]] as const) {
+    writeFileSync(join(vault, 'tow/config.json'), settings);
+    for (const args of [['send', 'n.md', '01_Projects/new.md', '--source', 'n.md', '--apply'], ['dict', 'add', 'neu', '--set', 'description=x', '--source', 'vault', '--apply'], ['search', '--tags', 'rag']]) {
+      const { code, err } = tow(vault, args);
+      assert.equal(code, 2, args.join(' '));
+      assert.match(err, message);
+      no(message, ...args);
+    }
+  }
+  assert.deepEqual([namesIn(join(other, '01_Projects')), readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8')], [['a.md'], before]);
+});
+
+test('connect and missing-kind vault settings stop at tow/config.json', context => {
+  const { at, home, tow, vault, no } = setUp(context, { 'tow/config.json': { scope: 'vault' }, 'tow/tag-dictionary.json': TAGS, 'n.md': NOTE });
+  const other = write(join(at, 'other'), { 'tow/config.json': { kind: 'vault' }, 'tow/tag-dictionary.json': TAGS, '01_Projects/a.md': NOTE });
+  write(home, { '.tow/config.json': { kind: 'user', vault: other } });
+  const before = readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8');
+  for (const args of [['send', 'n.md', '01_Projects/new.md', '--source', 'n.md', '--apply'], ['dict', 'add', 'neu', '--set', 'description=x', '--source', 'vault', '--apply']]) {
+    const { code, err } = tow(vault, args);
+    assert.equal(code, 2, args.join(' '));
+    assert.match(err, /kind: must be "vault"/);
+    no(/kind: must be "vault"/, ...args);
+  }
+  assert.deepEqual([namesIn(join(other, '01_Projects')), readFileSync(join(other, 'tow/tag-dictionary.json'), 'utf8')], [['a.md'], before]);
+  const broken = write(join(at, 'broken'), { 'tow/config.json': '{"kind": "vault",', 'tow/tag-dictionary.json': TAGS });
+  const conn = tow(at, ['connect', broken]);
+  assert.equal(conn.code, 2);
+  assert.match(conn.err, /tow[\\/]config\.json is there but can't be read/);
 });

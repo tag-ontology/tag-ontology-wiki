@@ -55,7 +55,7 @@ Run the relevant command in your terminal:
 | Codex | `codex plugin list --json` | Use `$` or `/skills` and select `tow-query` |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-Confirm `tow`, version `0.9.0`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
+Confirm `tow`, version `0.9.1`, and its enabled state where shown. In the new session's skill selector, check for `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, and `tow-send-vault`. Claude's `plugin details` lists its components; `claude plugin list --json` also gives the installed path and enabled state. Codex's install result gives `installedPath`; its plugin list is not a skill inventory. Antigravity's list gives `path` and the discovered skills.
 
 ## Configure the vault
 
@@ -171,7 +171,7 @@ tow --root "/absolute/path/to/vault" config
 tow --root "/absolute/path/to/vault" check
 ```
 
-`tow --version` prints `0.9.0`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
+`tow --version` prints `0.9.1`. If `tow` isn't found, use `node "<installed plugin>/scripts/tow.js"` in its place, or register it with `tow-setup`.
 
 | Check | Meaning |
 | --- | --- |

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DocumentSearch, isWellFormed, Ontology, SearchError, validate, type Conditions, type DocumentCard, type Issue, type NextSearch, type RawDictionary, type TagCard } from 'tag-ontology';
 import { findDictionary, OverlayError, overlayIssues, PathError, readDictionary, readNotes, readOverlay } from 'tag-ontology/vault';
-import { DOCUMENTS, joinTags, PROJECT_DICTIONARY } from './dictionaries.ts';
+import { DOCUMENTS, joinTags, PROJECT_DICTIONARY, readEntries } from './dictionaries.ts';
 import { GIT_UNAVAILABLE, plainFiles, projectFiles, vaultFiles, vaultScope } from './files.ts';
 import { ConfigError, isFile, messageOf, readConfig, readObject, type Config, type Project, type Vault } from './places.ts';
 
@@ -90,7 +90,7 @@ export function searchEverywhere(request: Request, vault: Vault | null, project:
     try {
       const { tracked, other } = projectFiles(place);
       overlays = DOCUMENTS.map(name => join(place.home, name)).filter(isFile);
-      const tagged = new Set(overlays.flatMap(file => Object.keys(readObject(file))));
+      const tagged = new Set(DOCUMENTS.flatMap(name => Object.keys(readEntries(place, name))));
       // A document outside Git is read only when the user had it tagged.
       const chosen = other.filter(path => tagged.has(path));
       paths = [...tracked, ...chosen];
