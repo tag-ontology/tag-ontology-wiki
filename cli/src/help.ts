@@ -16,8 +16,7 @@ Projects:
 Setup:
   connect       Show or set the personal vault connection
   config        Print the settings in effect
-  init          Create missing vault setup files and folders
-  migrate       Move the files of an older vault into tow/
+  init          Create the files TOW uses in a vault, also from those of an older one
   install       Register the tow command and install TOW in the other agents
   update        Update TOW in every agent
   uninstall     Remove the tow command
@@ -100,6 +99,48 @@ Options:
   --limit <n>             Results from each place (default: 10)
   --offset <n>            Results to skip
   --json                  Every detail
+`,
+  project: `Usage: tow project init --mode local|shared [--exclude <glob>]... [--apply]
+       tow project files
+
+init registers the project around the current folder: it creates .tow/ with an empty tag dictionary, and needs a vault.
+Shows what it would do until you add --apply. Documents are never edited.
+  --mode local      Git ignores .tow/
+  --mode shared     .tow/ can be committed; the tags of documents that are not in Git stay out of it
+  --exclude <glob>  Leave out folders or documents, such as node_modules; repeatable
+
+files lists the Markdown documents by name with their Git status: tracked, untracked or ignored. It opens none of them.
+Tag documents with tow set, and look for changed ones with tow check.
+`,
+  send: `Usage: tow send <draft> <path in the vault> --source <file> [--transformed] [--apply]
+
+Creates a new note in the vault from a draft with frontmatter. Shows what it would do until you add --apply, and never
+writes over a note. The path starts with a note folder of the vault, such as 03_Resources/RAG.md.
+
+  --source <file>  The original. The draft's text must be the same, byte for byte
+  --transformed    Allow another text, when the user asked for a change
+
+Tags and categories must be in the vault's dictionaries, by their own names.
+`,
+  connect: `Usage: tow connect [<vault>] [--apply]
+
+Shows which vault commands in other folders use, or sets it in ~/.tow/config.json with --apply. TOW_VAULT comes first
+when it is set, and a vault around the current folder before both.
+`,
+  config: `Usage: tow [--root <vault>] config
+
+Prints the settings in effect, where the vault was found, and whether the Tag Ontology plugin uses the same dictionary.
+`,
+  init: `Usage: tow [--root <vault>] init [--scope para|vault] [--dictionaries] [--apply]
+
+Creates the files that TOW uses in a vault, in tow/, and never writes over one. Shows them until you add --apply. Run it
+in the vault. In a vault that has files of an older TOW or plugin, at the root or in .tow/, it makes the new ones from
+them and leaves the old ones as they are.
+
+  --scope vault    Keep the vault's own folders, and search all of them
+  --scope para     Use the PARA folders 01_Projects, 02_Areas, 03_Resources and 04_Archives, and create them (default;
+                   a vault that has some of them gets the others only with this option)
+  --dictionaries   With --scope vault: also create empty dictionaries that are missing
 `,
   install: `Usage: tow install [--agents <names>] [--apply]
 

@@ -346,7 +346,7 @@ See [evaluation](evaluation.md) for scenarios, preserved boundaries, versions, a
 
 ### Distribution artifacts
 
-The [Release workflow](../.github/workflows/release.yml) automates this procedure. Run it manually with the version, the reviewed commit, a title and the notes. [`release_assets.py`](../.github/scripts/release_assets.py) refuses a commit whose manifests and Python project declare another version. It builds both archives below and checks their integrity, helper mode, symlinks and native root manifest, then writes `SHA256SUMS`. The workflow attaches all three to a **draft** release targeting that commit; publishing the draft creates its `v<version>` tag. It refuses an existing release or tag. Host validators (`claude plugin validate --strict`, `agy plugin validate --strict`) still run outside it.
+The [Release workflow](../.github/workflows/release.yml) automates this procedure. Run it manually with the version, the reviewed commit, a title and the notes. [`release-assets.mjs`](../.github/scripts/release-assets.mjs) refuses a commit whose manifests declare another version. It builds both archives below and checks for missing files and symlinks, then writes `SHA256SUMS`. The workflow attaches all three to a **draft** release targeting that commit; publishing the draft creates its `v<version>` tag. It refuses an existing release or tag. Host validators (`claude plugin validate --strict`, `agy plugin validate --strict`) still run outside it.
 
 Keep archives outside the repository; a bundled ZIP would itself be an extra binary for directory review. Export committed files with executable modes preserved:
 

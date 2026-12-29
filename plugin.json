@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "tow",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Give your agent one dictionary of your tags and categories: suggest and check tags, change frontmatter without touching the text of a note, and find notes in an Obsidian vault and in projects.",
   "author": {
     "name": "NamhyeonKo",
@@ -17,7 +17,7 @@
       "interface": {
         "displayName": "TOW",
         "shortDescription": "One tag dictionary for agents",
-        "longDescription": "Keeps one dictionary of your tags, with their other names and hierarchy, and one of your categories if you want it. Your agent suggests tags from it, registers new ones when you agree, finds notes through it, and changes frontmatter while the text of every note stays as it is. Works in an Obsidian vault and from projects, whose documents are tagged in .tow/ and never edited. Requires local vault access, Node.js 22.18+ and, for some commands, Python 3.10+. Your agent host processes opened content and controls permissions. TOW has no hosted backend.",
+        "longDescription": "Keeps one dictionary of your tags, with their other names and hierarchy, and one of your categories if you want it. Your agent suggests tags from it, registers new ones when you agree, finds notes through it, and changes frontmatter while the text of every note stays as it is. Works in an Obsidian vault and from projects, whose documents are tagged in .tow/ and never edited. Requires local vault access and Node.js 22.18+. Your agent host processes opened content and controls permissions. TOW has no hosted backend.",
         "developerName": "NamhyeonKo",
         "category": "Productivity",
         "capabilities": ["Suggest and set tags", "Keep a tag dictionary", "Check frontmatter", "Search vault and project", "Tag project documents", "Send notes to vault"],

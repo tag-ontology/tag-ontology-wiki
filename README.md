@@ -16,7 +16,7 @@
 
 A plugin that makes your agent use **your** tags and categories. It keeps one dictionary of tags with their other names and hierarchy, suggests tags from it, finds notes through it, and changes frontmatter without touching a word of the note. It works in your Obsidian vault and from any coding project, in Claude Code, Codex, and Google Antigravity.
 
-> **Version:** 0.8.0.
+> **Version:** 0.9.0.
 
 ## Why TOW?
 
@@ -81,7 +81,6 @@ This is a strong habit, not a lock: an agent that ignores its instructions can s
 - Git, for installation from GitHub
 - Node.js 22.18 or later
 - Obsidian CLI is optional; native search requires it enabled and the target vault accessible in the running app. File search remains available without it
-- Python 3.10 or later, for the commands other than search, installation and updates (standard library only)
 
 The skills read the vault files you scope and apply only the changes you approve. Your agent host processes opened note content under its own model and privacy settings. TOW has no hosted backend; nothing is downloaded when a command runs, and the host controls file access.
 
@@ -155,16 +154,15 @@ connected vault, read matching notes before summarizing them, and return their
 source, paths, match reasons, and count. Do not modify files.
 ```
 
-Search works without project registration or dictionaries; project tagging requires project `.tow/` metadata. The personal connection lives in `$TOW_VAULT` or `~/.tow/config.json`, never in project files. A vault containing the current directory takes precedence over either personal connection; use `--root` to select explicitly. Inside a vault, queries remain vault-only. For optional vault organization, `tow-setup` asks whether you want PARA and preserves your existing layout/schema. New vault settings live in `tow/config.json`; older `.tow/` and legacy 0.4.x vaults remain readable until migrated to `tow/`; migration carries legacy Markdown rule documents into `tow/tags.md` / `tow/categories.md`, so update links to the old files if they are removed. See the [setup guide](docs/installation.md#configure-the-vault) and [project connection instructions](docs/installation.md#connect-a-vault-to-a-project).
+Search works without project registration or dictionaries; project tagging requires project `.tow/` metadata. The personal connection lives in `$TOW_VAULT` or `~/.tow/config.json`, never in project files. A vault containing the current directory takes precedence over either personal connection; use `--root` to select explicitly. Inside a vault, queries remain vault-only. For optional vault organization, `tow-setup` asks whether you want PARA and preserves your existing layout/schema. New vault settings live in `tow/config.json`; older `.tow/` and legacy 0.4.x vaults remain readable, and `tow init` makes the files in `tow/` from theirs. See the [setup guide](docs/installation.md#configure-the-vault) and [project connection instructions](docs/installation.md#connect-a-vault-to-a-project).
 
 ## CLI and setup checks
 
 Agents run `tow`. `tow-setup` registers it once, and it then always runs the installed plugin, so updating the plugin updates the command. `tow install` also installs TOW in your other agents, and `tow update` updates it in all of them; both show their plan until you add `--apply`. Without registering, `node <plugin>/scripts/tow.js` does the same. `tow help` lists the commands. For project commands, run it from the project; vault-targeted commands may use `--root <vault>`.
 
-Neither TOW 0.8.0 nor `tag-ontology` 0.8.0 has a `doctor` command. Start with:
+Neither TOW 0.9.0 nor `tag-ontology` 0.8.0 has a `doctor` command. Start with:
 
 ```bash
-python3 --version
 node --version
 tow --version
 ```
@@ -181,7 +179,7 @@ Then follow the [setup checks](docs/installation.md#check-the-setup). `tow check
 | [Troubleshooting](docs/troubleshooting.md) | Session refresh, a `tow` command that is not found, and which vault or project is searched |
 | [FAQ](docs/faq.md) | PARA/frontmatter requirements, privacy, `tow/` vs `.tow/`, and what TOW doesn't do |
 | [Architecture](docs/architecture.md) | Host → skill → `tow` → `tag-ontology` execution model |
-| [Development Guide](docs/development.md) | Local `uv`/pytest checks, CLI integration tests, and repository map |
+| [Development Guide](docs/development.md) | Local checks, tests, and repository map |
 | [Keeping notes in order](docs/methodology.md) | What to tag, the rules the skills follow, and a layout you can use |
 | [Evaluation & Verification Limits](docs/evaluation.md) | Recorded host evaluation scenarios and verification scope |
 

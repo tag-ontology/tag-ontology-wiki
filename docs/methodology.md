@@ -76,7 +76,7 @@ updated: 2026-10-19
 | `<project>/.tow/` | `config.json` (`docs`, `exclude`), the project's `tag-dictionary.json`, and `documents.json` with the tags of its documents. A Git worktree uses the `.tow/` of the folder it was made from |
 | `~/.tow/config.json` or `$TOW_VAULT` | Which vault belongs to you, for work in other folders |
 
-`tow` finds the vault in this order: `--root`, the vault around the current folder, `$TOW_VAULT`, `~/.tow/config.json`. It never guesses from Obsidian. Vaults that keep these files in `.tow/` or at their root still work; `tow migrate` moves them.
+`tow` finds the vault in this order: `--root`, the vault around the current folder, `$TOW_VAULT`, `~/.tow/config.json`. It never guesses from Obsidian. Vaults that keep these files in `.tow/` or at their root still work; `tow init` makes the new files from them.
 
 `tow/config.json` holds only what differs from these defaults:
 

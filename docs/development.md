@@ -5,56 +5,39 @@ This guide covers local development, testing, and skill authoring for **TOW (`ta
 ## Prerequisites
 
 - **Git**
-- **Python:** `3.10` or later (`scripts/tow.py` uses the standard library only)
-- **[uv](https://docs.astral.sh/uv/getting-started/installation/):** for dev dependencies (`ruff`, `pyright`, `pytest`)
-- **Node.js `22.18+`** and npm: for `cli/`, the source of `scripts/tow.js`, and for the integration tests
+- **Node.js `22.18+`** and npm
 
 ## Setup & Verification
 
 ```bash
 git clone https://github.com/tag-ontology/tag-ontology-wiki.git
-cd tag-ontology-wiki
-uv sync --locked
-uv run ruff check
-uv run ruff format --check
-uv run pyright
-uv run pytest
-```
-
-### The `tow` Command (`cli/`)
-
-`scripts/tow.js` and `scripts/tag-ontology.js` are built from `cli/` and committed, because an agent installs the repository as it is. Change the TypeScript source, then build and commit both:
-
-```bash
-cd cli
+cd tag-ontology-wiki/cli
 npm ci
-npm run build   # writes ../scripts/tow.js and ../scripts/tag-ontology.js
-npm run check   # types, and that the committed files are what the source builds
-npm test
+npm run build   # writes ../scripts/tow.js
+npm run check   # types, and that the committed file is what the source builds
+npm test        # the commands, the skills, the guides and the release archives
 ```
 
-To use your checkout from anywhere, run `TOW_HOME=/path/to/tag-ontology-wiki tow …`. To run the Python commands with another build of the core:
+`scripts/tow.js` is built from `cli/` and committed, because an agent installs the repository as it is. Change the TypeScript source, then build and commit both.
 
-```bash
-TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/packages/tag-ontology/dist/cli/main.js" uv run pytest
-```
+To use your checkout from anywhere, run `TOW_HOME=/path/to/tag-ontology-wiki tow …`.
 
-All tests copy `tests/fixtures/vault` into temporary directories—never point tests at a personal Obsidian vault.
+Tests run in temporary directories with a home folder of their own. Never point them at a personal Obsidian vault.
 
 ## Repository Layout
 
 | Path | Responsibility |
 | --- | --- |
 | `skills/` | The five `SKILL.md` files |
-| `cli/` | TypeScript source and tests of `tow` |
-| `scripts/` | What the plugin runs: `tow.js` and `tag-ontology.js` (built), `launcher.js` (what `tow install` registers), `tow.py` and its modules, starter templates |
+| `cli/` | TypeScript source of `tow`, and the tests of the whole plugin |
+| `scripts/` | What the plugin runs: `tow.js` (built), `launcher.js` (what `tow install` registers), starter templates |
 | `docs/methodology.md` | **Read by skills at run time**: keep its path and headings stable |
 | `docs/installation.md`, `usage.md`, `reference.md`, `development.md` | Human-facing standardized documentation |
 | `readme/` | Reader translations of `README.md` (`ko`, `zh-CN`, `zh-TW`, `ja`, `es`, `fr`) |
-| `tests/` | Unit, packaging, documentation, and CLI integration tests |
+| `tests/fixtures/` | Synthetic vaults for the evaluations with agents |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | Host plugin and marketplace manifests |
 
 ## Important Contributor Constraints
 
-- **Keep README editions in sync:** `tests/test_documentation.py` verifies that all `readme/README.<lang>.md` editions keep exact install/update commands, skill tables, and valid relative links.
-- **Verify skill behavior on synthetic fixtures:** Automated Python checks do not prove an LLM follows prompt rules; follow [Evaluation](evaluation.md) and [Preservation Evaluation](preservation-evaluation.md) when modifying skill instructions.
+- **Keep README editions in sync:** `cli/test/package.test.ts` verifies that all `readme/README.<lang>.md` editions keep exact install/update commands, skill tables, and valid relative links.
+- **Verify skill behavior on synthetic fixtures:** Automated checks do not prove an LLM follows prompt rules; follow [Evaluation](evaluation.md) and [Preservation Evaluation](preservation-evaluation.md) when modifying skill instructions.

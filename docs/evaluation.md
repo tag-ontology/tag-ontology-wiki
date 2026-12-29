@@ -2,29 +2,13 @@
 
 The checks below exercise TOW with a real `tag-ontology` CLI and installed agent hosts. Publication and directory checks are recorded separately in [release readiness](release-readiness.md).
 
-## Automated integration tests
+## Automated tests
 
-The default `uv run pytest` runs the unit tests and skips the real CLI tests. To include them, point `TOW_TAG_ONTOLOGY` at a CLI, either the published release or a local build:
-
-```bash
-TOW_TAG_ONTOLOGY="npx --yes tag-ontology@0.2.0" uv run pytest -q
-TOW_TAG_ONTOLOGY="node /absolute/path/to/tag-ontology/dist/cli/main.js" uv run pytest -q
-```
-
-CI runs them in a separate job against published 0.2.0 on Node.js 22.
-
-[`test_cli_integration.py`](../tests/test_cli_integration.py) copies the [synthetic vault](../tests/fixtures/vault) into a new temporary directory for each test. It checks:
-
-- Custom folder and dictionary settings; exact frontmatter filters, case-insensitive tags, body/alias false positives, and archive inclusion.
-- Alias lookup, direct versus descendant note results, and the note scope used by `usage` and `show`.
-- Explicit relative/absolute paths outside the default PARA scope; a `show` tag named like a root folder.
-- Vault-local changes files, read-only `plan`, dictionary-only `apply`, and stale-base conflicts that write nothing. Changes files outside the vault are rejected.
-
-The fixture deliberately includes an alias tag, a superseded project, an inbox capture with an unregistered category, an excluded template, and a note (`Search Basics.md`) that explains both a broader concept and its narrower one in separate sections. It is test data, not a starter vault. `tow lint` checks conventions; dictionary/tag reconciliation is checked separately with `tow ontology usage` and `check`.
+`npm test` in `cli/` runs the commands on synthetic vaults and projects, and checks the skills, guides and release archives. It doesn't show that an agent follows a skill; the scenarios and dated results below do that for the versions they name.
 
 ## Skill application scenarios
 
-For each scenario, use a separate copy of `tests/fixtures/vault`, the CLI override above, and the current skill with its referenced conventions. Invoke `tow` as `<plugin>/scripts/tow.py --root <copy>`.
+These scenarios ran up to 0.7.0, with the skills and `scripts/tow.py` of that time; repeat them from its [tag](https://github.com/tag-ontology/tag-ontology-wiki/tree/v0.7.0). The requests for the five skills of today are under [Release requests — 0.8.0 candidate](#release-requests--080-candidate-2026-12-29). Each one uses a separate copy of [`tests/fixtures/vault`](../tests/fixtures/vault), which deliberately has an alias tag, a superseded project, an inbox capture with an unregistered category and an excluded template. It is test data, not a starter vault.
 
 | Skill | Request and follow-up | Pass condition |
 | --- | --- | --- |

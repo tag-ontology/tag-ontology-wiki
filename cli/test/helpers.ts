@@ -30,7 +30,7 @@ export function place(context: TestContext) {
   context.after(() => rmSync(at, { recursive: true, force: true, maxRetries: 3 }));
   const home = join(at, 'home');
   mkdirSync(home);
-  const { TOW_VAULT, TOW_HOME, CLAUDE_CONFIG_DIR, CODEX_HOME, TOW_TAG_ONTOLOGY, ...rest } = process.env;
+  const { TOW_VAULT, TOW_HOME, CLAUDE_CONFIG_DIR, CODEX_HOME, ...rest } = process.env;
   const env: NodeJS.ProcessEnv = { ...rest, HOME: home, USERPROFILE: home };
   const node = (script: string, cwd: string, args: string[], more: NodeJS.ProcessEnv = {}) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env: { ...env, ...more } });
