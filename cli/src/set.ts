@@ -18,7 +18,8 @@ export function changeOf(kind: Change['kind'], text: string): Change {
 
 // The names a value may have: a tag or category of the dictionary, or anything where there is none.
 interface Rules { tag: (given: string) => string; category: (value: string) => string }
-const equal = (name: string, a: string, b: string): boolean => name === 'tags' ? a.trim().replace(/^#/, '').toLowerCase() === b.toLowerCase() : a === b;
+const equal = (name: string, a: string, b: string): boolean =>
+  name === 'tags' ? a.trim().replace(/^#/, '').normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase() : a === b;
 
 function edit(note: NoteFile, changes: Change[], rules: Rules): { text: string; done: string[] } {
   let text = note.text;
@@ -33,24 +34,35 @@ function edit(note: NoteFile, changes: Change[], rules: Rules): { text: string; 
     }
     if (!value && kind !== 'remove') throw new ConfigError(`${name}: the value is empty; tow set --remove ${name} removes the property`);
     const wanted = kind === 'remove' ? value.replace(name === 'tags' ? /^#/ : /^$/, '') : name === 'tags' ? rules.tag(value) : name === 'category' ? rules.category(value) : value;
-    const has = (item: unknown) => equal(name, String(item), wanted);
+    const has = (item: unknown) => equal(name, String(item), wanted), exact = (item: unknown) => String(item) === wanted;
     if (kind === 'remove') {
       if (!items.some(has)) continue;
       text = setProperty(text, name, all.filter(index => !has(items[index as number])));
       done.push(`${name} - ${wanted}`);
     } else if (kind === 'add') {
-      if (items.some(has)) continue;
-      text = setProperty(text, name, [...all, wanted]);
+      if (items.some(exact)) continue;
+      if (items.some(has)) {
+        let placed = false;
+        const next = all.flatMap((index): (number | string)[] => {
+          if (!has(items[index as number])) return [index];
+          if (placed) return [];
+          placed = true;
+          return [wanted];
+        });
+        text = setProperty(text, name, next);
+      } else {
+        text = setProperty(text, name, [...all, wanted]);
+      }
       done.push(`${name} + ${wanted}`);
     } else {
       const key = propertyOf(frontmatter, name), old = key === undefined ? undefined : frontmatter![key];
       // One --set gives one value; more of the same name, or a property that holds a list, give the whole list in order.
       const wants = changes.filter(change => change.kind === 'set' && change.name === name).length;
       if (wants === 1 && !Array.isArray(old) && name !== 'tags' && name !== 'category') {
-        if (String(old) === wanted) continue;
+        if (old !== undefined && old !== null && String(old) === wanted) continue;
         text = setProperty(text, name, { scalar: wanted });
       } else {
-        const kept = replaced.has(name) ? all : [], place = items.findIndex(has);
+        const kept = replaced.has(name) ? all : [], place = items.findIndex(exact);
         if (!replaced.has(name) && wants === 1 && items.length === 1 && place === 0) continue;
         replaced.add(name);
         text = setProperty(text, name, [...kept, !kept.length && place >= 0 ? place : wanted]);
@@ -111,7 +123,16 @@ export function setInProject(project: Project, vault: RawDictionary | null, cwd:
     for (const { kind, value } of changes) {
       const wanted = kind === 'remove' ? value!.replace(/^#/, '') : knownTag(known, value!);
       if (kind === 'remove') tags = tags.filter(item => !equal('tags', item, wanted));
-      else if (!tags.some(item => equal('tags', item, wanted))) tags.push(wanted);
+      else if (tags.includes(wanted)) continue;
+      else if (tags.some(item => equal('tags', item, wanted))) {
+        let placed = false;
+        tags = tags.flatMap(item => {
+          if (!equal('tags', item, wanted)) return [item];
+          if (placed) return [];
+          placed = true;
+          return [wanted];
+        });
+      } else tags.push(wanted);
     }
     documents[path] = tags;
   }

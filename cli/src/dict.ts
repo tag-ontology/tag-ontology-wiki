@@ -7,7 +7,7 @@ import { noteWrite, planOverlayRename, readDictionary, readNotes, replaceFile, w
 import { aliasesOf, freeTag, fromVault, nameOf, PROJECT_DICTIONARY, projectTags, readTags, vaultTags } from './dictionaries.ts';
 import { plainFiles, vaultFiles } from './files.ts';
 import { itemsOf, readNote, setProperty, type NoteFile } from './note.ts';
-import { ConfigError, isInside, readConfig, readObject, readText, realPlace, requireProject, type Config, type Project, type Vault } from './places.ts';
+import { ConfigError, isFolder, isInside, readConfig, readObject, readText, realPlace, requireProject, resolveProject, type Config, type Project, type Vault } from './places.ts';
 import { requireInside, type Change } from './set.ts';
 
 export interface Target {
@@ -21,7 +21,7 @@ export interface Target {
 
 export function targetOf(source: string | undefined, cwd: string, vault: Vault | null, project: Project | null): Target {
   const cfg = vault && readConfig(vault), inside = vault !== null && isInside(vault.root, cwd);
-  const name = source ?? (inside ? 'vault' : 'project');
+  const name = source ?? (inside || vault?.source === 'root' || !project ? 'vault' : 'project');
   if (name === 'vault') {
     if (!vault || !cfg) throw new ConfigError('no vault found; run tow-setup');
     return { name, file: realPlace(join(vault.root, cfg.tagDictionary!)), vault, cfg, project: null };
@@ -35,7 +35,7 @@ export function targetOf(source: string | undefined, cwd: string, vault: Vault |
 const FIELDS = { alias: 'aliases', broader: 'parents', related: 'related' } as const;
 
 // The draft with the --set, --add and --remove values of the command line.
-function draftWith(draft: Draft, changes: Change[], resolve: (tag: string) => string): Draft {
+function draftWith(draft: Draft, changes: Change[], resolve: (tag: string, kind: Change['kind']) => string): Draft {
   const next = structuredClone(draft);
   for (const { kind, name, value } of changes) {
     if (!value) throw new ConfigError(`--${kind} ${name} needs a value`);
@@ -46,7 +46,7 @@ function draftWith(draft: Draft, changes: Change[], resolve: (tag: string) => st
     }
     const field = Object.hasOwn(FIELDS, name) ? FIELDS[name as keyof typeof FIELDS] : undefined;
     if (!field || kind === 'set') throw new ConfigError(`${name}: a tag has --set description=…, and --add or --remove alias=…, broader=… and related=…`);
-    const item = field === 'aliases' ? value : resolve(value);
+    const item = field === 'aliases' ? value : resolve(value, kind);
     if (kind === 'remove') {
       if (!next[field].includes(item)) throw new ConfigError(`${draft.name} has no ${name} ${item}`);
       next[field] = next[field].filter(other => other !== item);
@@ -72,6 +72,9 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   const { vault, cfg, project } = target;
   const need = { add: 1, edit: 1, rename: 2, merge: 2, remove: 1, show: 1, import: 1 }[command];
   if (words.length !== need) throw new ConfigError(`dict ${command} needs ${need === 2 ? 'two tags' : command === 'import' ? 'a project folder' : 'one tag'}; tow help dict explains it`);
+  if (changes.length && !['add', 'edit'].includes(command)) throw new ConfigError(`dict ${command} does not take --add, --remove or --set`);
+  if (!alias && !['rename', 'merge'].includes(command)) throw new ConfigError('--no-alias is only for dict rename and dict merge');
+  if (apply && command === 'show') throw new ConfigError('dict show only reads; it does not take --apply');
   // Adding a tag for a note that is sent from a project is all that may reach the vault from outside.
   if (target.name === 'vault' && !['add', 'show'].includes(command) && !isInside(vault!.root, cwd)) {
     throw new ConfigError(`dict ${command} changes the vault; run it inside ${vault!.root}`);
@@ -96,17 +99,18 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   const steps: DictionaryChange[] = [];
   let rename: { from: string; to: string } | undefined;
   let topLevel: string | undefined;
+  const resolve = (tag: string, kind: Change['kind']): string => {
+    if (kind === 'remove') return nameOf(base, tag) ?? tag.replace(/^#/, '');
+    const found = nameOf(base, tag) ?? nameOf(above, tag);
+    if (found === undefined) throw new ConfigError(`${tag} is not in the tag dictionary`);
+    if (!Object.hasOwn(base, found)) base = { ...base, ...fromVault(above, base, [found]) };
+    return found;
+  };
   if (command === 'add') {
     const name = freeTag(first), taken = nameOf(now, name), vaults = nameOf(above, name);
     if (taken !== undefined) throw new ConfigError(taken === name ? `${name} is already in the dictionary` : `${name} is already there as ${taken}; use that tag`);
     if (vaults !== undefined) throw new ConfigError(`the vault has ${vaults}; tag the document with it, and it is added here with its broader tags`);
     if (!isKebabName(name) && /^[\x20-\x7e]+$/.test(name)) throw new ConfigError(`${name}: write tag names in lowercase letters and digits joined by hyphens`);
-    const resolve = (tag: string): string => {
-      const found = nameOf(base, tag) ?? nameOf(above, tag);
-      if (found === undefined) throw new ConfigError(`${tag} is not in the tag dictionary`);
-      if (!Object.hasOwn(base, found)) base = { ...base, ...fromVault(above, base, [found]) };
-      return found;
-    };
     const draft = draftWith({ ...emptyDraft(), name }, changes, resolve);
     if (!draft.description) throw new ConfigError(`say what ${name} means: --set description="…"`);
     steps.push({ kind: 'add', draft });
@@ -114,11 +118,13 @@ export function dict(target: Target, cwd: string, { command, words, changes, ali
   } else if (command === 'edit') {
     const tag = known(first);
     if (!changes.length) throw new ConfigError('say what to change; tow help dict explains it');
-    steps.push({ kind: 'edit', tag, draft: draftWith(draftOf(now, tag), changes, known) });
+    steps.push({ kind: 'edit', tag, draft: draftWith(draftOf(now, tag), changes, resolve) });
   } else if (command === 'remove') {
     steps.push({ kind: 'delete', tag: known(first) });
   } else if (command === 'import') {
-    const place = { root: realPlace(first), home: realPlace(first) };
+    const targetPath = realPlace(first);
+    const found = isFolder(targetPath) ? resolveProject(targetPath, vault?.root ?? null) : null;
+    const place = found?.registered ? found.project : { root: targetPath, home: targetPath };
     requireProject(place);
     const own = projectTags(place), more = Object.keys(own).filter(tag => nameOf(now, tag) === undefined);
     base = { ...now, ...fromVault(own, now, more) };
@@ -201,16 +207,26 @@ function all(writes: Write[]): void {
 function merging(tags: RawDictionary, from: string, to: string, alias: boolean): DictionaryChange[] {
   const source = draftOf(tags, from), target = draftOf(tags, to), not = (...names: string[]) => (tag: string) => !names.includes(tag);
   const union = (...lists: string[][]) => [...new Set(lists.flat())];
+  // Ancestors of `to` between `from` and `to` stay on `from` so deleting `from` reparents them upward instead of making a cycle.
+  const ancestorsOfTo = new Set<string>(), queue = [...target.parents];
+  while (queue.length) {
+    const item = queue.pop()!;
+    if (item === to || ancestorsOfTo.has(item)) continue;
+    ancestorsOfTo.add(item);
+    if (Object.hasOwn(tags, item)) queue.push(...tags[item]!.broader ?? []);
+  }
+  const keepOnFrom = source.children.filter(tag => tag !== to && ancestorsOfTo.has(tag));
+  const moveToTarget = source.children.filter(tag => !ancestorsOfTo.has(tag));
   const joined: Draft = {
     ...target,
     parents: union(target.parents.flatMap(tag => tag === from ? source.parents : [tag])).filter(not(to)),
-    children: union(target.children, source.children).filter(not(from, to)),
+    children: union(target.children, moveToTarget).filter(not(from, to)),
     related: union(target.related, source.related).filter(not(from, to)),
   };
   joined.related = joined.related.filter(tag => !joined.parents.includes(tag) && !joined.children.includes(tag));
-  // The old tag gives up its narrower tags first, or removing it would hand them its broader ones too.
+  // The old tag gives up its other narrower tags first, or removing it would hand them its broader ones too.
   return [
-    { kind: 'edit', tag: from, draft: { ...source, children: [], related: [] } },
+    { kind: 'edit', tag: from, draft: { ...source, children: keepOnFrom, related: [] } },
     { kind: 'edit', tag: to, draft: joined },
     { kind: 'delete', tag: from },
     ...alias ? [{ kind: 'edit', tag: to, draft: { ...joined, aliases: union(target.aliases, source.aliases, [from]).filter(name => name.toLowerCase() !== to.toLowerCase()) } } as const] : [],
@@ -285,7 +301,8 @@ export function addCategory(vault: Vault, cwd: string, words: string[], apply: b
   if (Object.hasOwn(entries, value)) throw new ConfigError(`${value} is already in the category dictionary`);
   if (apply) {
     if (readFileSync(file, 'utf8') !== before) throw new ConfigError('the dictionary changed while this ran; run the command again');
-    replaceFile(file, serialize({ ...entries, [value]: { description } } as unknown as RawDictionary));
+    const serialized = serialize({ ...entries, [value]: { description } } as unknown as RawDictionary);
+    replaceFile(file, before.includes('\r\n') ? serialized.replaceAll('\n', '\r\n') : serialized);
   }
   console.log(`${apply ? 'added' : 'would add'} ${JSON.stringify(value)}: ${description}`);
   if (!apply) console.log('Nothing was changed. Add --apply to do this.');

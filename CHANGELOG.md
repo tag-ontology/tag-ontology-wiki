@@ -4,6 +4,23 @@ All notable changes to **Tag Ontology Wiki (TOW)** are documented in this file.
 
 ## Unreleased
 
+## 0.9.3 — 2026-12-29
+
+Built on `tag-ontology` 0.9.2.
+
+### Fixed
+
+- **Alias-tagged notes in search (from `tag-ontology` 0.9.2):** `tow search` and `tow search-tags` now index alias-tagged notes under their canonical dictionary tag(s), so `--tags`, broader tags, `=tag` (matching the tag and its aliases without narrower tags), `search-tags`, and `about` agree without ghost alias tags. `tow check`, `usage`, and `Ontology` continue to flag aliases as non-canonical to match Obsidian.
+- **Unicode NFC/NFD tag matching (from `tag-ontology` 0.9.2):** Core tag/text comparisons and `tow set` tag matching now normalize to NFC alongside lowercase.
+- **`tow send` in `scope: "vault"` vaults and UTF-8 BOM sources:** In a `"scope": "vault"` vault, `tow send` now allows any non-hidden `.md` path outside `tow/`. Leading UTF-8 BOM bytes on frontmatter-less source files no longer break byte comparison.
+- **`tow check` on named folders and overlay entries without `sha256`:** Naming a folder in a PARA vault now scans non-ignored notes under that folder even outside the default search scope, fails with `GIT_UNAVAILABLE` if Git cannot be read, and prints the original path on outside-vault errors. In projects, `tow check` ignores `.gitignore`d, `exclude`d, and unreadable files when looking for moved documents, and still checks `missing`, `local-entry-in-shared`, and `unknown-tag` for entries lacking `sha256`.
+- **`tow set` value quoting, tag casing, and symlinks:** `tow set` now keeps ambiguous scalars (`1 # hi`, `true # ok`, `.nan`, `.inf`, `0x10`) quoted as strings, canonicalizes tag casing (and stray `#`) on `--add`/`--set` in vaults and projects, writes scalar `undefined`/`null` values properly, and refuses symlinked project documents.
+- **`tow dict` merging, editing, importing, options, and CRLF:** `tow dict merge` handles merging an ancestor 2+ hops above a descendant without creating a cycle; `tow dict edit --add broader`/`related` resolves vault tags in a project (without copying on `--remove`); `tow dict import` supports Git worktrees and subdirectories; unused options (`--add`/`--remove`/`--set`, `--no-alias`, `show --apply`) are rejected; `tow dict category` preserves CRLF.
+- **`--root <vault>` targeting and project search isolation:** `tow --root <vault> set` and `dict` target the vault from inside a registered project, `tow --root <vault> check <rel>` resolves relative paths against the vault, and `tow search --source project` falls back to the project dictionary when the vault dictionary is broken or conflicts.
+- **Help and skill guidance:** Clarified `=tag`, `scope: "vault"` `tow send`, named-folder `tow check`, vault-only `tow check --json`/paths, `tow init --apply` inside the vault, status/file-list triggers in `tow-setup`, and exact post-`---` bytes in `tow-send-vault`.
+
+[Full changelog](https://github.com/tag-ontology/tag-ontology-wiki/compare/v0.9.2...v0.9.3)
+
 ## 0.9.2 — 2026-12-29
 
 ### Fixed

@@ -55,7 +55,7 @@ Windows에서는 Git Bash, PowerShell, cmd에서 `tow`를 쓸 수 있습니다. 
 | Codex | `codex plugin list --json` | `$` 또는 `/skills`에서 `tow-query` 선택 |
 | Antigravity | `agy plugin list --json` | `/tow-query` |
 
-표시되는 항목에서 `tow`, 버전 `0.9.2`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, `tow-send-vault`가 있는지 확인합니다. Claude의 `plugin details`는 구성 요소를 보여 주고, `claude plugin list --json`은 설치 경로와 활성화 상태도 알려 줍니다. Codex의 설치 결과에는 `installedPath`가 있고, 플러그인 목록이 스킬 목록은 아닙니다. Antigravity의 목록에는 `path`와 찾은 스킬이 있습니다.
+표시되는 항목에서 `tow`, 버전 `0.9.3`, 활성화 상태를 확인하세요. 새 세션의 스킬 선택기에서 `tow-setup`, `tow-frontmatter`, `tow-dictionary`, `tow-query`, `tow-send-vault`가 있는지 확인합니다. Claude의 `plugin details`는 구성 요소를 보여 주고, `claude plugin list --json`은 설치 경로와 활성화 상태도 알려 줍니다. Codex의 설치 결과에는 `installedPath`가 있고, 플러그인 목록이 스킬 목록은 아닙니다. Antigravity의 목록에는 `path`와 찾은 스킬이 있습니다.
 
 ## 볼트 설정하기
 
@@ -171,7 +171,7 @@ tow --root "/absolute/path/to/vault" config
 tow --root "/absolute/path/to/vault" check
 ```
 
-`tow --version`은 `0.9.2`를 출력합니다. `tow`를 찾을 수 없으면 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
+`tow --version`은 `0.9.3`을 출력합니다. `tow`를 찾을 수 없으면 대신 `node "<설치된 플러그인>/scripts/tow.js"`를 쓰거나 `tow-setup`으로 등록하세요.
 
 | 점검 | 의미 |
 | --- | --- |
@@ -232,7 +232,7 @@ agy plugin list --json
 | 사전 누락 / 예상과 다른 검색 결과 | 볼트 지정 경로와 검색 범위를 확인하세요. 선택적 사전이 없어도 검색은 막히지 않습니다. 선택한 사전 초기화는 `tow init --dictionaries`로 미리 볼 수 있습니다. |
 | `search scope is empty` 경고 또는 오류 | 기본 `para` 범위에서 PARA 폴더를 찾지 못했습니다. 기존 레이아웃을 유지하려면 `"scope": "vault"`(`tow init --scope vault` 또는 설정 파일)를 사용하고, PARA 폴더를 만들려면 `tow init`으로 미리 보세요. |
 | `tow`를 찾을 수 없거나 없는 프로그램을 알려 줌 | [문제 해결](troubleshooting.md#tow-명령을-찾을-수-없음)을 참고하세요. |
-| `send destination must be … under a configured note folder` | `tow send`는 `"scope": "vault"`일 때도 `projects`, `areas`, `resources`, `inbox`로 지정된 폴더 아래에만 쓸 수 있습니다. 원하는 폴더로 보내려면 볼트 설정에서 이 키 중 하나를 해당 폴더 이름으로 지정하세요. |
+| `send needs a new .md path` | PARA 볼트에서는 `projects`, `areas`, `resources`, `inbox` 아래에만 쓸 수 있습니다. `"scope": "vault"` 볼트에서는 `tow/`와 숨김 폴더를 뺀 모든 `.md` 경로에 보낼 수 있습니다 |
 | 호스트 할당량 초과 또는 권한 거부 | 호스트에서 해결하되, 승인은 의도한 볼트와 명령 범위로만 제한해 유지하세요. |
 
 위 예시는 macOS의 Claude Code 2.1.310, Codex CLI 0.159.2, Antigravity CLI 1.4.12에서 확인되었습니다. 합성 볼트 검증 결과와 한계는 [평가](evaluation.md)를 참고하세요. 설치 명령 공식 참고 자료: [Claude Code](https://code.claude.com/docs/en/plugins/publish), [Codex](https://developers.openai.com/plugins/build/plugins), [Antigravity](https://antigravity.google/docs/plugins).

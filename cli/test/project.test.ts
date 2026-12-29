@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { git, namesIn, place, WINDOWS, write } from './helpers.ts';
@@ -240,4 +240,76 @@ test('project init with --root refuses a broken vault', context => {
   assert.equal(code, 2);
   assert.match(err, /tow[\\/]config\.json is there but can't be read/);
   assert.equal(existsSync(join(broken, '.tow/config.json')), false);
+});
+
+test('project check skips ignored/excluded/unreadable files for moved? and reports entries without sha256', context => {
+  const { project, ok, tow } = setUp(context);
+  ok(['project', 'init', '--mode', 'shared', '--exclude', 'skip', '--apply']);
+  ok(['set', 'a.md', '--add', 'tags=rag', '--apply']);
+  const aHash = createHash('sha256').update('# a\n').digest('hex');
+  write(project, {
+    '.gitignore': 'secret.md\nignored/\n',
+    'ignored/copy.md': '# a\n',
+    'skip/copy.md': '# a\n',
+    '.tow/documents.json': {
+      'a.md': { tags: ['rag'], sha256: aHash },
+      'new.md': { tags: ['bad-tag'] },
+      'gone.md': { tags: ['bad-gone'] },
+    },
+  });
+  const locked = join(project, 'locked.md');
+  const canLock = !WINDOWS && process.getuid?.() !== 0;
+  if (canLock) {
+    writeFileSync(locked, '# a\n');
+    chmodSync(locked, 0);
+  }
+  try {
+    renameSync(join(project, 'a.md'), join(project, 'renamed.md'));
+    const res = tow(project, ['check']);
+    assert.equal(res.code, 1, res.out + res.err);
+    assert.match(res.out, /missing a\.md\n {2}moved\? renamed\.md/);
+    assert.doesNotMatch(res.out, /ignored\/copy\.md|skip\/copy\.md|locked\.md/);
+    assert.match(res.out, /local-entry-in-shared new\.md/);
+    assert.match(res.out, /unknown-tag new\.md bad-tag/);
+    assert.match(res.out, /missing gone\.md/);
+    assert.match(res.out, /unknown-tag gone\.md bad-gone/);
+  } finally {
+    if (canLock) chmodSync(locked, 0o644);
+  }
+});
+
+test('project set rejects symlinks, and send supports UTF-8 BOM sources and scope: vault', context => {
+  const { at, vault, project, ok, no, tow } = setUp(context);
+  ok(['project', 'init', '--mode', 'local', '--apply']);
+  if (!WINDOWS) {
+    symlinkSync(join(project, 'a.md'), join(project, 'link.md'));
+    no(['set', 'link.md', '--add', 'tags=rag', '--apply'], /is or goes through a link/);
+  }
+
+  // UTF-8 BOM on a frontmatter-less source file matches a draft with frontmatter.
+  writeFileSync(join(project, 'bom-source.md'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('# Title\nbody\n')]));
+  write(project, { 'bom-draft.md': '---\ntags: [rag]\n---\n# Title\nbody\n' });
+  ok(['send', 'bom-draft.md', '03_Resources/from-bom.md', '--source', 'bom-source.md', '--apply']);
+  assert.equal(readFileSync(join(vault, '03_Resources/from-bom.md'), 'utf8'), '---\ntags: [rag]\n---\n# Title\nbody\n');
+
+  // scope: "vault" accepts custom folders and vault root, but still refuses tow/, hidden folders, escapes, and symlinks out.
+  write(vault, { 'tow/config.json': { kind: 'vault', scope: 'vault' } });
+  ok(['send', 'bom-draft.md', 'Notes/n.md', '--source', 'bom-source.md', '--apply']);
+  ok(['send', 'bom-draft.md', 'root.md', '--source', 'bom-source.md', '--apply']);
+  assert.equal(existsSync(join(vault, 'Notes/n.md')), true);
+  assert.equal(existsSync(join(vault, 'root.md')), true);
+  for (const dest of ['tow/x.md', '.hidden/x.md', '../x.md']) {
+    const res = tow(project, ['send', 'bom-draft.md', dest, '--source', 'bom-source.md', '--apply']);
+    assert.equal(res.code, 2, dest);
+    assert.match(res.err, /outside tow\/ and hidden folders/);
+  }
+  if (!WINDOWS) {
+    const outside = join(at, 'outside-vault');
+    mkdirSync(outside);
+    symlinkSync(outside, join(vault, 'Escape'));
+    const res = tow(project, ['send', 'bom-draft.md', 'Escape/x.md', '--source', 'bom-source.md', '--apply']);
+    assert.equal(res.code, 2);
+    assert.match(res.err, /leads out/);
+    assert.deepEqual(namesIn(outside), []);
+  }
 });
